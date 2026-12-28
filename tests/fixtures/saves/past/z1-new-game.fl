@@ -1,0 +1,47 @@
+
+[Player]
+descrip_strid = 1628
+
+tstamp = 31293910,3986032640
+name = 005400720065006e0074
+rank = 1
+house = 0.3, li_n_grp
+house = 0.1, li_p_grp
+house = -0.5, fc_b_grp
+money = 500
+num_kills = 0
+
+system = Aa01
+base = Aa01_01_Base
+ship_archetype = 2969197572
+equip = 2250956106, HpEngine01, 1
+visit = 8778, 65
+visit = 2761055938, 31
+log = 30000, 0
+
+interface = 3
+
+[mPlayer]
+can_dock = 1
+can_tl = 1
+total_cash_earned = 0.000000
+total_time_played = 630.000000
+sys_visited = 2744098305
+base_visited = 2947979524
+
+[StoryInfo]
+ship_bought = false
+Mission = Mission_01a
+MissionNum = 2
+delta_worth = -1.000000
+
+[Time]
+seconds = 660
+
+[Group]
+nickname = li_n_grp
+rep = 0.91, li_n_grp
+
+[locked_gates]
+locked_gate = 2395864064
+locked_gate = 2192009859

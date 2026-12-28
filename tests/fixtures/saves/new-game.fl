@@ -1,0 +1,30 @@
+
+[Player]
+descrip_strid = 0
+tstamp = 31154297, 2974221568
+name = Trent
+rank = 4
+house = -0.700000, li_n_grp
+house = 0.650000, li_p_grp
+money = 12345
+system = Aa01
+ship_archetype = 2969197572
+cargo = 2596081674, 12, , , 0
+visit = 2620, 65
+interface = 3
+
+[mPlayer]
+locked_gate = 2395864064
+can_dock = 2282106630
+vnpc = 2532469505, 2893612934, 0, 2
+
+[StoryInfo]
+ship_bought = false
+Mission = Mission_13
+
+[Time]
+seconds = 4711.5
+
+[locked_gates]
+npc_locked_gate = 2720267148
+locked_gate = 2395864064

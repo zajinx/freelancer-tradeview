@@ -1,0 +1,33 @@
+# build output
+build/
+out/
+*.dll
+*.pdb
+*.obj
+*.lib
+*.exp
+
+# IDE
+.vs/
+*.user
+CMakeUserPresets.json
+
+# study material fetched by scripts/fetch-references.ps1
+reference/
+
+# the built DLL (scripts\build.ps1 writes it); the settings file beside it is written by hand and ships
+dist/*
+!dist/TradeView.ini
+
+# tools' own folders and caches
+.remember/
+.claude/settings.local.json
+__pycache__/
+*.pyc
+
+# working notes of the development sessions: kept on this machine, not part of the public tree
+/CLAUDE.md
+/docs/superpowers/
+
+# tests that hold for one player's own saves only: kept on this machine, not part of the public tree
+/tests/private/

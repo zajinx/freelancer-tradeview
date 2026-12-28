@@ -1,0 +1,21 @@
+// The parts of the plugin that its data readers lean on, for testing those readers on their own:
+// the log, and where the index and the lore are kept. (Inside the plugin that is log.cpp and
+// game_data.cpp, which need the game.)
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "fldata/index.h"
+#include "fldata/lore.h"
+
+namespace stand_ins {
+
+std::vector<std::string>& Logged();  // every line since it was last cleared
+// What the readers find as the game's data. Either may be null: not read yet.
+void SetData(const fl::Index* index, const fl::Lore* lore);
+
+// Whether a logged line begins that way.
+bool LoggedLine(const char* beginning);
+
+}  // namespace stand_ins

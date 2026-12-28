@@ -1,0 +1,22 @@
+[Player]
+name = Trent
+rank = 0
+Description = NewPlayer
+
+money = 500
+
+system = Aa01
+pos = 1, 2, 3
+ship_archetype = Test_Fighter
+equip = test_engine_01, HpEngine01
+cargo = commodity_water, 12
+house = 0.65, li_n_grp
+
+[mPlayer]
+
+[StoryInfo]
+Mission = Mission_01a
+MissionNum = 1
+
+[locked_gates]
+locked_gate = 2885744709   ;Aa01_to_Bb01

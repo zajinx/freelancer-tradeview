@@ -1,0 +1,18 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "x86",
+      "displayName": "Win32 (x86), MSVC v143, static CRT",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "Win32",
+      "toolset": "v143",
+      "binaryDir": "${sourceDir}/build/x86"
+    }
+  ],
+  "buildPresets": [
+    { "name": "x86-debug", "configurePreset": "x86", "configuration": "Debug" },
+    { "name": "x86-release", "configurePreset": "x86", "configuration": "Release" }
+  ]
+}

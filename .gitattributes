@@ -1,0 +1,3 @@
+# Every file is stored exactly as it is. The project keeps LF line endings by its own rule, and the
+# test fixtures (game files, save games) must keep their bytes.
+* -text

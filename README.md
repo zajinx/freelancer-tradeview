@@ -1,0 +1,217 @@
+# TradeView for Freelancer: HD Edition
+
+TradeView adds a ship's computer to Freelancer: a window, opened in the game with F11, with trade routes for your
+ship, the market, news and rumours of every base, a search for goods, a star map, your standing with every faction and
+how to improve it, the risks of smuggling, and a log of your career, flight by flight. It knows your ship and where you
+have been from the game's save games, which it only reads; it changes nothing in the game or in your saves.
+
+![The Trade Routes page with one route picked](docs/wiki/images/trade-routes.png)
+<!-- PICTURE: docs/wiki/images/trade-routes.png: the same picture as on the wiki's page Home -->
+
+![The Map with that route on it](docs/wiki/images/map-route.png)
+<!-- PICTURE: docs/wiki/images/map-route.png: the same picture as on the wiki's page Map -->
+
+![The ship's log with one flight unfolded](docs/wiki/images/log-flights.png)
+<!-- PICTURE: docs/wiki/images/log-flights.png: the same picture as on the wiki's page The Ship's Log -->
+
+*Test runs with the real game's data, everything shown, and a made-up pilot. The Diagnostics tab is off in a normal
+install.*
+
+**Version 0.5.0.** It has been flown in the game by its author, at 2560 x 1600 with HD Edition's DxWrapper and ReShade. The
+corrections made since those flights (prices in whole credits, the wording of the log) are tested outside the game, in a
+stand-in for it, and have not been through the game yet.
+
+The [wiki](docs/wiki/Home.md) has a page for everything below. The archive of a release holds none of these documents, only a short
+`README.txt` about installing and removing.
+
+## Where to get it, and where to report a problem
+
+Download the latest release from ModDB or from the project's page on GitHub. Report problems in the same two places: as a
+comment on ModDB, or as an issue on GitHub. Add the [log](#when-something-goes-wrong), but look through it first: it names the folder
+of your saves, which usually contains your Windows user name, and your pilot.
+
+- **ModDB**: <https://www.moddb.com/mods/tradeview-ships-computer>
+- **GitHub**: <https://github.com/zajinx/freelancer-tradeview>, with the [issues](https://github.com/zajinx/freelancer-tradeview/issues)
+
+## What you need
+
+- Freelancer: HD Edition. The original game without it, and other mods, have not been tried.
+- TradeView: the latest release, or [built from the source](#building-from-source). The archive holds one folder, `TradeView-<version>`.
+  Unpack it anywhere, but not into the game.
+
+## Installing
+
+Close the game first. `<your Freelancer folder>` is the folder that holds `EXE` and `DATA`.
+
+**With the script:** open PowerShell in that folder and type, all on one line:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "<your Freelancer folder>"
+```
+
+Leave out a `\` at the end of the folder's name. Windows does not run scripts that were downloaded; `-ExecutionPolicy Bypass` allows
+this one, this once, and changes no setting. The line works in the Command Prompt too.
+
+The script asks whether to show only the bases you have visited or everything (or say it with `-Show visited` or `-Show all`),
+copies the two files to `EXE`, backs up `EXE\dacom.ini` and adds one line to it. Run it again to update: your settings
+are kept.
+
+**By hand:**
+
+1. Copy `EXE\dacom.ini` somewhere safe.
+2. Copy `TradeView.dll` and `TradeView.ini` from `dist` into `EXE`.
+3. In `EXE\dacom.ini`, in the section `[Libraries]`, add the line `TradeView.dll` after the last DLL named there.
+
+**If the game is under `C:\Program Files` or `C:\Program Files (x86)`,** only an administrator may write there. The script then stops,
+says so, and changes nothing. Start PowerShell as administrator, and by hand the editor too.
+
+**Removing it:** the same line with `-Uninstall` behind it, or delete the line in `dacom.ini` and the two files. This also deletes
+your settings. Nothing is left in your saves. Two things stay, and you can delete both: `EXE\dacom.ini.bak`, the backup, and the folder
+`%LOCALAPPDATA%\TradeView` with the log and the memory of your career.
+
+More: [Installing and removing](docs/wiki/Installing-and-Removing.md).
+
+## Using it
+
+**F11** opens and closes the window, **Esc** closes it. The game does not stop meanwhile.
+
+The top line says who you are and where, as of the game's newest save, and how much of the game the lists cover. At first the
+window shows only the bases you have landed on, so a new base appears after you have landed there and the game has saved. For
+everything, set `show = all`.
+
+| Tab | What it does |
+|---|---|
+| **Trade Routes** | What to buy where and where to sell it, best profit first, for your hold and your credits. Leaves out closed gates and hostile bases, and marks cargo that somebody on the way scans for |
+| **Stations** | One base: what it sells and buys, what it asks of you, its description, news and rumours |
+| **Items** | Find a good by name, and see who sells and who buys it |
+| **Map** | The game's star map with your place, the connections you know and the route or smuggling run you picked |
+| **Reputation** | How every faction regards you, how that changed, and what would improve it: bribes, jobs, fights, with places and about how many |
+| **Black Market** | Contraband: where it pays, three ways to fly it and how closely they are watched, whom to be on good terms with |
+| **Log** | Your career flight by flight, and a ledger: where the credits came from, your best runs, the goods you traded |
+
+The game writes over its own saves. TradeView remembers what each of them said, so that the log goes back further than your
+save folder: see [The Ship's Memory](docs/wiki/The-Ships-Memory.md).
+
+## Settings
+
+They are in `EXE\TradeView.ini` and are read when the game starts.
+
+| Line | Default | What it does |
+|---|---|---|
+| `show` | `visited` | `visited`: only where you have been. `all`: everything |
+| `hotkey` | `122` | The key, as a Windows key number. 122 is F11 |
+| `ui_scale` | `0` | Size of the text, 1 to 3. 0 takes it from the screen |
+| `font` | `game` | `game` or `system` |
+| `fade_ms` | `120` | Time to fade in, in thousandths of a second |
+| `sounds` | `game` | `game` or `off` |
+| `sound_volume` | `1.0` | On top of the game's own volume |
+| `remember` | `on` | `off`: the log and the charts know only the saves that are in the folder now |
+| `mouse_speed` | `1.0` | Speed of the pointer |
+| `mouse` | `auto` | `auto`, `dinput` or `window` |
+| `log_level` | `1` | Meant for how much goes into the log. In this version every value writes the same |
+| `diagnostics` | `1` | Measurements in the log |
+| `diagnostics_tab` | `0` | 1 shows them in a tab as well |
+
+More: [Settings](docs/wiki/Settings.md).
+
+## What it reads and writes
+
+**Reads:** the game's data files, your single-player save games, and the game's option file `PerfOptions.ini` for the
+sound volume.
+
+**Writes:** only in the folder `%LOCALAPPDATA%\TradeView`: its log, `TradeView.log`, and its memory, `computer.db`, with up to two small
+files beside it while it is in use. A memory that cannot be used is renamed, not deleted. The memory holds what your saves say, so your
+pilot's name, places and credits, and is not encrypted. Nothing is written into the game's folder or your saves. TradeView does not use
+the network. Every file it can make is listed in [How it works](docs/wiki/How-It-Works.md#what-it-writes).
+
+**In the running game** it changes no credits, no cargo, no standing and nothing else of the game's data. The calls for the picture and
+the mouse, and the messages for the game's window, pass through TradeView first. And there is one thing it asks of Windows: to keep 32 KB
+of the game's stack in reserve, which is memory that every running program works with. If TradeView ever used that memory up by a mistake
+of its own, the fault can then be caught and the window switched off, where otherwise the game would end. You notice nothing of it.
+
+## Not tested, and known limits
+
+- The last corrections of 0.5.0 have not been run in the game: prices in whole credits, the wording of a flight's amount in the
+  log, the build time in the log file, an owner without a name. The build before them has.
+- Prices are worked out from the game's files. Nobody has compared them with the trading screen yet.
+- Multiplayer has not been tried. TradeView knows only single-player saves, so on a server it would show the pilot of the newest of those.
+  A server may also refuse an added DLL, or have rules against helpers like this one.
+- HD Edition with dgVoodoo or the old Direct3D 8 file has not been tried, only DxWrapper with ReShade.
+- Everything about scans, patrols and bribes comes from the game's files and from studies of its code. None of it has been
+  checked in the game. "Quiet" and "watched" are estimates, and so is what radiation and minefields take off a ship.
+- A bribe never stops the law's scans.
+- The saves do not say where all credits came from. The log calls the rest "Other income": usually loot sold along the way, and mission
+  pay the saves do not name.
+- The log can be misled by two installs in which you began a game each, and by a computer's clock that was wrong.
+- What the story will do cannot be foreseen: it closes bases and changes standings.
+- Routes count jumps between systems. Distances inside a system and the time a trip takes are not counted.
+- Everything is as of the last save. By its code, the game saves by itself when you take off from a base, when you arrive in another
+  system, and when a game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end
+  it in space, it does not save, and when you land only where the story asks for it. Nobody has watched that in the game yet.
+
+## When something goes wrong
+
+The log is `%LOCALAPPDATA%\TradeView\TradeView.log`. The game replaces it at every start, so copy it first. Before you give it to
+anybody, look through it: it names the folders of the game and of your saves, usually with your Windows user name in them, and your
+pilot's name and credits.
+
+- **No window, no new log:** the game did not load the DLL. Look at the line in `dacom.ini`, and whether
+  `TradeView.dll` is still in `EXE`.
+- **The DLL is gone, or Windows blocks it:** an antivirus, or Windows 11's Smart App Control, may object to a new, unsigned DLL that
+  attaches itself to a game. Do not work around it. Allow the file only if you trust where it came from.
+- **No window, but a new log:** search it for `stays off` and `switched off`.
+- **Empty lists:** the line at the top of the window says why. Save the game once.
+
+More: [Troubleshooting and FAQ](docs/wiki/Troubleshooting-and-FAQ.md).
+
+## Building from source
+
+Visual Studio 2022 or its Build Tools with "Desktop development with C++". CMake comes with it.
+
+```powershell
+.\scripts\build.ps1              # writes dist\TradeView.dll
+.\scripts\run-unit-tests.ps1     # the tests of the library that reads the game's files
+.\scripts\run-host-test.ps1      # the tests of the window, in a stand-in for the game
+.\scripts\run-install-test.ps1   # the tests of install.ps1 (needs PowerShell 7)
+.\scripts\make-release.ps1       # builds once more and packs the archive that players download (PowerShell 7)
+.\scripts\run-release-test.ps1   # tests that archive (PowerShell 7)
+```
+
+No test starts the game or changes an install. With `-GameDir '<your Freelancer folder>'` the unit tests also read a real
+install; with `-Stack game -GameDir '<your Freelancer folder>'` the window is tested on copies of its DxWrapper and
+ReShade files.
+
+| Where | What |
+|---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | The rules for changing anything, and which tests to run |
+| [For modders and developers](docs/wiki/For-Modders-and-Developers.md) | The layout of the source, every test run, adding a tab |
+| [docs/design.md](docs/design.md) | How it is built and what was measured |
+| [docs/references.md](docs/references.md) | Where each fact comes from |
+
+## How it was made
+
+TradeView is written by AI. Anthropic's Claude models worked on it as agents: one planned the work, handed it out and put the parts
+together; others wrote the code, the tests and these documents. Each part of 0.5.0 was then examined by independent reviewers, agents on
+two different Claude models, and what they found went back to be put right. ZaJinx directs the work, decides what TradeView does, and
+flies it in the game.
+
+It is tested by automated tests, and in a stand-in for the game that loads the real DLL. What has not been tried in the game itself is
+under [Not tested, and known limits](#not-tested-and-known-limits).
+
+## Licence
+
+TradeView is made by ZaJinx and released under the **MIT licence**: see [LICENSE](LICENSE).
+
+It contains or uses work by others, under their own licences:
+
+| What | Licence | Used for |
+|---|---|---|
+| [Dear ImGui](https://github.com/ocornut/imgui) v1.91.9b, © Omar Cornut | MIT, `third_party/imgui/LICENSE.txt` | Drawing the window. Part of the DLL |
+| The font [ProggyClean](https://github.com/bluescan/proggyfonts), © 2004, 2005 Tristan Grimmer, which Dear ImGui brings along | MIT, `third_party/proggyclean/LICENSE.txt` | For when no other font can be read. Part of the DLL |
+| Two headers from [d3d8to9](https://github.com/crosire/d3d8to9), © Patrick Mours | BSD 2-Clause, `third_party/d3d8/LICENSE.md` | The declarations of Direct3D 8. None of its code is in the DLL |
+| [SQLite](https://www.sqlite.org/) 3.55.0 | Public domain, `third_party/sqlite/README.txt` | The ship's memory. Part of the DLL |
+
+Nothing was copied from FLUF (AGPL), FLHook or the Freelancer Decomp project; they were read to learn how the game works.
+
+Freelancer and Freelancer: HD Edition are the work of other people, and TradeView ships none of their files. The pictures
+above show the game's own artwork as it appears in the window.

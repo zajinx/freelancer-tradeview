@@ -1,0 +1,89 @@
+
+[MarkObj]
+name = Before_The_Player
+system = Ee01
+money = 1
+
+[Player]
+descrip_strid = 1628
+
+tstamp = 31296496,884877014
+name = 005a006f00eb
+rank = 16
+house = -0.87294, li_n_grp
+house = 0.9, co_be_grp
+house = 4.31206e-005, gd_im_grp
+house = 0, fc_uk_grp
+money = 8462
+num_kills = 0
+num_misn_successes = 0
+
+voice = trent_voice
+com_body = 3144214861
+
+system = Bb01
+base = Bb01_01_Base
+
+ship_archetype = 2969197572
+
+equip = 2250956106, HpEngine01, 1
+cargo = 2866206539, 20, , , 0
+cargo = 2327049609, 5, , , 0
+equip = 3173460160, HpWeapon01, 1
+cargo = 3173460160, 1, , 0.618437, 0
+cargo = 2265591951, 3, , , 1
+
+visit = 2761055938, 65
+log = 30005, 0
+
+interface = 3
+
+[mPlayer]
+locked_gate = 2395864064
+locked_gate = 2869513864
+locked_gate = 3032618570
+vnpc = 3176341570, 2306961223, 2, 0 ; Br04_01_Base, 0x89816f47
+can_dock = 1
+ship_type_killed = 2969197572, 4
+ship_type_killed = 2917601664, 137
+rm_completed = 0, 14
+rm_completed = 1, 5
+rm_completed = 7, 4
+rm_failed = 4, 2
+total_cash_earned = 0.000000
+total_time_played = 30816.000000
+sys_visited = 2945941506
+base_visited = 2897683912
+
+[MissionState]
+mission_accepted = 0
+
+[MsnSolarSave]
+name = A_Platform
+system = Cc01
+base = Cc01_01_Base
+rank = 99
+ship_archetype = 1
+cargo = 2532875145, 77
+
+[StoryInfo]
+ship_bought = true
+Mission = Mission_04
+MissionNum = 14
+
+[Time]
+seconds = 38127.6
+total_time_played = 5
+
+[Group]
+nickname = li_n_grp
+rep = 0.91, li_n_grp
+house = 0.5, li_n_grp
+name = 1234
+ship_type_killed = 1, 1000
+locked_gate = 2885744709
+
+[locked_gates]
+npc_locked_gate = 2720267148
+locked_gate = 2395864064
+locked_gate = 2192009859

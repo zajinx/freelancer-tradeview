@@ -1,0 +1,70 @@
+
+[Player]
+description = 00470061006d006d0061
+
+tstamp = 31293890,1685378560
+name = 005400720065006e0074
+rank = 2
+house = 0.3, li_n_grp
+house = 0.22, li_p_grp
+house = -0.62, fc_b_grp
+house = 0.001, gd_z_grp
+money = 10800
+num_kills = 0
+
+system = Cc01
+base = Cc01_01_Base
+location = 2255338497
+ship_archetype = 2969197572
+equip = 2250956106, HpEngine01, 1
+equip = 3173460160, HpWeapon01, 1
+cargo = 2532875145, 20, , , 0
+visit = 8778, 65
+visit = 2761055938, 31
+visit = 2885744709, 1
+visit = 2736347786, 1
+visit = 2869513864, 1
+visit = 2875038021, 31
+visit = 2919354573, 1
+visit = 2920864711, 31
+visit = 2720267148, 1
+log = 1231, 0
+log = 327731, 1, 65598, 70, 0
+log = 327681, 3, 529301744, 33, 0, 327682, 2, 3, 100, 0, 1000, 100, 1, 529301776, 33, 1, 328132, 1, 65600, 70, 0, 529301808, 33, 2, 327983, 0
+log = 30020, 0
+log = 30010, 0
+log = 30000, 0
+
+interface = 3
+
+[mPlayer]
+can_dock = 1
+can_tl = 1
+ship_type_killed = 2969197572, 5
+rm_completed = 7, 1
+rm_completed = 0, 1
+total_cash_earned = 0.000000
+total_time_played = 2400.000000
+sys_visited = 2744098305
+sys_visited = 2945941506
+sys_visited = 2879359491
+base_visited = 2947979524
+base_visited = 2897683912
+base_visited = 2914496908
+
+[StoryInfo]
+ship_bought = false
+Mission = No_Mission
+MissionNum = 5
+delta_worth = -1.000000
+
+[Time]
+seconds = 2550
+
+[Group]
+nickname = li_n_grp
+rep = 0.91, li_n_grp
+
+[locked_gates]
+locked_gate = 2395864064
+locked_gate = 2192009859

@@ -1,0 +1,16 @@
+// Cards.dll of the mini install: DLL index 2, so these are ids 131072 + n.
+// Infocards are HTML resources (type 23) holding UTF-16 XML, as in the game.
+1 23 "card_alpha.xml"
+2 23 "card_beta.xml"
+3 23 "card_gold.xml"
+// Factions and the bases they own (10 to 19).
+10 23 "card_faction_navy.xml"
+11 23 "card_base_alpha_facts.xml"
+12 23 "card_base_alpha_story.xml"
+13 23 "card_base_beta.xml"
+14 23 "card_base_ring.xml"
+// Rumours (ids 20 to 39 are kept for these).
+20 23 "card_rumour_gold.xml"
+21 23 "card_rumour_early.xml"
+22 23 "card_rumour_late.xml"
+23 23 "card_rumour_sold.xml"

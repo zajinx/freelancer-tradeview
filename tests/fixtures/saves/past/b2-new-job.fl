@@ -1,0 +1,75 @@
+
+[Player]
+description = 004e006500770020006a006f0062
+
+tstamp = 31294106,2172442624
+name = 005400720065006e0074
+rank = 3
+house = 0.3, li_n_grp
+house = 0.1, li_p_grp
+house = -0.5, fc_b_grp
+money = 7900
+num_kills = 0
+
+system = Bb01
+base = Bb01_01_Base
+location = 2473375237
+ship_archetype = 2969197572
+equip = 2250956106, HpEngine01, 1
+cargo = 2532875145, 10, , , 0
+visit = 8778, 65
+visit = 2761055938, 31
+visit = 2885744709, 1
+visit = 2736347786, 1
+visit = 2869513864, 1
+visit = 2875038021, 31
+log = 327681, 3, 545310432, 33, 0, 327682, 2, 3, 100, 0, 1500, 100, 1, 545310464, 33, 1, 328132, 1, 65600, 70, 0, 545310496, 33, 2, 327983, 0
+log = 30030, 0
+log = 30020, 0
+log = 30010, 0
+log = 30000, 0
+
+interface = 3
+
+[mPlayer]
+can_dock = 1
+can_tl = 1
+ship_type_killed = 2969197572, 3
+rm_completed = 7, 1
+rm_failed = 4, 1
+total_cash_earned = 0.000000
+total_time_played = 3000.000000
+sys_visited = 2744098305
+sys_visited = 2945941506
+base_visited = 2947979524
+base_visited = 2897683912
+
+[RandomMission]
+type = DestroyMission
+offer_group = 33711
+offer_base = 2897683912
+reward = 1500
+rep_reward = 0.15
+rep_hit = -0.15
+difficulty = 0.25
+enemy_group = 44322
+dest_sys = 2744098305
+objective_pos = 1, 2, 3
+objective_zone = 77
+
+[StoryInfo]
+ship_bought = false
+Mission = Mission_02
+MissionNum = 8
+delta_worth = -1.000000
+
+[Time]
+seconds = 3130
+
+[Group]
+nickname = li_n_grp
+rep = 0.91, li_n_grp
+
+[locked_gates]
+locked_gate = 2395864064
+locked_gate = 2192009859
