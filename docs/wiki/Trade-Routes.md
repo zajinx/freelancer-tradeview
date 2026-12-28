@@ -61,7 +61,7 @@ Point at a row to read it in full: what to pay, who owns each base, the way, and
 hold limits the load, it says so: "8,462 credits buy no more: the hold takes 35."
 
 ![Pointing at a route shows its details](images/route-details.png)
-<!-- PICTURE: images/route-details.png (replace): the Trade Routes tab, the pointer on a row whose details name somebody who scans for the cargo; only the table and the tooltip; large -->
+<!-- PICTURE: images/route-details.png: the Trade Routes tab, the pointer on a row whose details name somebody who wants the cargo; only the table and the whole of the tooltip; made-up pilot, everything shown -->
 
 Click a row to pick it. The details then stay in a strip under the list, and pointing at that row shows nothing more. The strip has five
 buttons:
@@ -141,7 +141,7 @@ have long left behind.
 | Nothing | Neither, or only factions that are less keen on it or friendly to you. The details name them |
 
 ![A round-trip list with red and amber marks](images/round-trips.png)
-<!-- PICTURE: images/round-trips.png (replace): the Trade Routes tab with Round trip ticked, red triangles and amber dots both to be seen; made-up pilot, everything shown; large -->
+<!-- PICTURE: images/round-trips.png: the Trade Routes tab with Round trip ticked, no route picked, red triangles and amber dots both to be seen, all eleven columns; made-up pilot, show = visited -->
 
 It counts a faction only in the systems where its ships fly along **patrol paths**, because those are the ships that look into
 holds. Convoys of freighters on the trade paths are among them. Point at a route to read who they are and where: "Robbers want it for

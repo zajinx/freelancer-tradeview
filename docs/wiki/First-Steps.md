@@ -19,9 +19,12 @@ When you close it, the game has both back.
 You can move the window by its title bar and make it larger or smaller at its edges. It has a smallest size, at which the pictures of
 all tabs still fit. It goes back to the middle when the screen size changes, and when the game is started again.
 
+The pages are laid out for screens of Full HD (1920 x 1080) and larger. On a small one, such as 800 x 600, nothing fails and everything
+stays within reach, but not everything has room: some columns are left out, and some pages have to be scrolled.
+
 ## The pages
 
-The window is called **NEURAL NET : SHIP'S COMPUTER**. Its tabs are its pages:
+The window is called **NEURAL NET : SHIP'S COMPUTER**. Behind that stands which version of TradeView it is. Its tabs are its pages:
 
 | Tab | What it is for |
 |---|---|
@@ -42,9 +45,9 @@ the page about it opens. In a list you pick from, the whole row can be clicked, 
 ## The line at the top
 
 ![The top of the window: the pilot's line and the tabs](images/header.png)
-<!-- PICTURE: images/header.png (replace): the top of the window only: title bar, the one line with the pilot on the left and "... bases in ... systems · save ..." on the right, the seven tabs with icons and names; made-up pilot, show = visited, no Diagnostics tab; cut from an 800x600 run -->
+<!-- PICTURE: images/header.png: the top of the window only: title bar, the one line with the pilot on the left and "... bases in ... systems · save ..." on the right, the seven tabs with icons and names; made-up pilot, show = visited -->
 
-*From a test run with made-up places.*
+*From a test run with a made-up pilot.*
 
 **On the left is you:** your name, level, credits, ship, the size of its hold, and the base where you are
 docked or the system you are in.
@@ -67,8 +70,8 @@ At first the window lists only what you have found yourself:
 - **a jump hole** if you know both systems and have flown through the hole. A hole you have only seen does not
   count: the list in the save that TradeView goes by holds the ones you have used.
 
-So a new base turns up after you have landed on it *and* the game has saved. By its code, the game saves by itself when you take off
-from the base again, or when you end the game while you are docked there, not when you land.
+So a new base turns up after you have landed on it *and* the game has saved. The game saves by itself when you take off from the base
+again, or when you end the game while you are docked there. By its code it does not save when you land.
 
 If the line says "No save game was found, so nothing counts as visited yet.", the lists are empty. Save the
 game once and look again.

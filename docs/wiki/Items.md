@@ -4,7 +4,7 @@ This page finds a good by name and shows who sells it and who buys it. A *good* 
 a commodity, a piece of equipment or a ship.
 
 ![The page for Gold](images/items-gold.png)
-<!-- PICTURE: images/items-gold.png (replace): the Items tab, "gold" typed into the search box, the page of Gold; large -->
+<!-- PICTURE: images/items-gold.png: the Items tab, "gold" typed into the search box, the page of Gold; made-up pilot, everything shown -->
 
 *A test run with everything shown and a made-up pilot.*
 
@@ -38,7 +38,7 @@ Click the name of a faction to open it in [Reputation](Reputation.md).
 Every base where you can buy it, cheapest first. **Level** and **Standing** are what the base asks of you.
 
 ![A turret that some bases will not sell to this pilot](images/items-out-of-reach.png)
-<!-- PICTURE: images/items-out-of-reach.png (replace): the Items tab, Justice Turret Mk II, the pointer on a dimmed line so that its tooltip gives the reason; the same pilot as in stations-market.png; large -->
+<!-- PICTURE: images/items-out-of-reach.png: the Items tab, Justice Turret Mk II, the pointer on a dimmed line so that its tooltip gives the reason; the same pilot as in stations-market.png; everything shown -->
 
 A dimmed line is out of your reach. Point at it to see why.
 

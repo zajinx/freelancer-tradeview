@@ -7,7 +7,7 @@ faction is a number from -1 to 1. At -0.60 or below the window calls it hostile,
 in between.
 
 ![The Reputation page with one faction picked](images/reputation.png)
-<!-- PICTURE: images/reputation.png: the Reputation tab, a faction picked that is neutral and has something under "Ways to improve it" (a bribe and jobs), a chart with several saves, and one line at the top of the page about a faction close to turning hostile; real game data, made-up pilot; 800x600 -->
+<!-- PICTURE: images/reputation.png: the Reputation tab, a faction picked that is neutral and has something under "Ways to improve it" (a bribe and jobs), a chart with several saves, and one line at the top of the page about a faction close to turning hostile; made-up pilot, show = visited -->
 
 ## At the top: what is at stake
 
@@ -69,7 +69,7 @@ and systems you have been to are named. If there are others, the page says how m
 are.
 
 ![The ways to improve a standing](images/reputation-ways.png)
-<!-- PICTURE: images/reputation-ways.png: the Reputation tab, the part "Ways to improve it" with at least two ways open to read, one green, one with a line "First:", and an amber warning; made-up pilot; large -->
+<!-- PICTURE: images/reputation-ways.png: the Reputation tab, only the part "Ways to improve it": a way in green, unfolded, and one with a line "First:" and an amber warning; made-up pilot, show = visited -->
 
 If nothing is listed, the page says why:
 

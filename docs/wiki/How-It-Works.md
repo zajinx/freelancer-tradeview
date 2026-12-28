@@ -97,13 +97,15 @@ only for `KERNEL32`, `USER32`, `SHELL32`, `WINMM` and `MSACM32`.
 
 ## What is not tested
 
-- Versions 0.4.0 and 0.5.0 in the real game. They are tested outside the game only.
+- What was changed in 0.5.0 after its author flew it, on 27 and 28 December 2026. It is tested outside the game only. Most of all: prices
+  are cut to whole credits, and a flight's amount in the log leaves out what was bought at its end.
 - Prices against the trading screen.
 - Bribes: neither the price nor the effect.
 - Scans: none of the rules on the page [Black Market](Black-Market.md).
-- When the game saves by itself. By its code it does so when you take off from a base, when you arrive in another system, and when a
-  game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end it in space, it
-  does not save. When you land it saves only where the story asks for it. Nobody has watched any of this in the game yet.
+- Some of when the game saves by itself. By its code it does so when you take off from a base, when you arrive in another system, and when
+  a game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end it in space, it
+  does not save. When you land it saves only where the story asks for it. In the flight with 0.5.0 it saved at take-off, on arriving and
+  on leaving Freelancer while docked. Nobody has watched the other cases yet.
 - What radiation, minefields and the like take off a ship.
 - **Multiplayer.** TradeView reads single-player saves only. On a server it would show the pilot of your newest single-player
   game, and a server can have its own prices. A server may also look at the files of whoever joins. Nobody knows what any of them makes

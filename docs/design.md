@@ -1,14 +1,14 @@
 # TradeView for Freelancer: HD Edition — design
 
-Last brought up to date: 2026-12-27, for version 0.5.0.
+Last brought up to date: 2026-12-28, for version 0.5.0.
 
 | Version | What it brought | State |
 |---|---|---|
 | 0.1.0 | Step 1: a window over the game | Run in the game |
 | 0.2.0 | Steps 2 and 3: the data files, and the tabs Trade Routes, Stations and Items | Run in the game |
 | 0.3.0 | Only what the player has visited; pictures of the goods | Run in the game |
-| 0.4.0 | The ship's computer: the pilot, factions, rumours, sounds, the game's look, Map, Log | Tested outside the game only |
-| 0.5.0 | Reputation, Black Market, a new Log, the ship's memory | Tested outside the game only |
+| 0.4.0 | The ship's computer: the pilot, factions, rumours, sounds, the game's look, Map, Log | Never run in the game by itself; what it brought was flown with 0.5.0 |
+| 0.5.0 | Reputation, Black Market, a new Log, the ship's memory | Run in the game: [0.5.0 in the game](#050-in-the-game-2026-12-27-and-28) |
 
 No file of the game or of HD Edition is changed except for the one line in `dacom.ini`.
 
@@ -406,7 +406,7 @@ to them. Facts, all [M] on the development machine by reading the files:
 | What is in them | `[mPlayer]`: `sys_visited`, `base_visited` (bases landed on), `holes_visited` (jump holes flown through), each the game's hash of a nickname |
 | `Restart.fl` | The template for a new game (nothing visited), rewritten at odd moments. Ignored |
 | The newest save looked at | 11 systems, 39 bases, 10 jump holes; every hash is a system, base or object of the install |
-| When the game saves | `AutoSave.fl` was rewritten within a minute of loading a game in the in-game run. By the game's code, read since: when the pilot leaves a base, after a jump, and when a game ends while the pilot is docked. See [references.md](references.md#when-the-game-writes-its-automatic-save) |
+| When the game saves | `AutoSave.fl` was rewritten within a minute of loading a game in the in-game run. By the game's code, read since: when the pilot leaves a base, after a jump, and when a game ends while the pilot is docked. The saves of the flight with 0.5.0 agree. See [references.md](references.md#when-the-game-writes-its-automatic-save) |
 
 `save_in_directory = true` should mean `EXE\..\SAVE` (from the FL++ documentation); that is [U],
 not seen in a real install yet.
@@ -432,7 +432,7 @@ listed, not what is loaded. Reading takes about 130 ms on a background thread, s
 nothing to save there, and "everything" stays one ini line away.
 
 Limits: the list follows the game's saves, so a base landed on appears after the game next
-saves. By its code that is when the pilot leaves the base again; nobody has watched it in flight yet. The newest save is taken to be the
+saves. That is when the pilot leaves the base again, by the game's code and in the flight with 0.5.0. The newest save is taken to be the
 game being played; loading an older save does not change the list until the game writes one. In
 multiplayer, or with no save at all, nothing counts as visited and the window says so, naming `show =
 all`. (The locked gates of the player's own game were not used in 0.3.0; since 0.4.0 they are.)
@@ -835,7 +835,8 @@ empty purse, the picked route that follows the saves, the empty career. Also fro
 With the findings of the last review fixed (2026-12-27, 01:43): 620 unit tests (11,465 checks with fixtures only,
 163,392 with the install and the saves), 22 overlay runs and the installer's test, 0 failed.
 
-Nothing in this section has been seen in the game.
+Version 0.4.0 itself was never run in the game. What it brought was opened there with 0.5.0:
+see [0.5.0 in the game](#050-in-the-game-2026-12-27-and-28).
 
 ### What the last review changed
 
@@ -858,7 +859,7 @@ folder. What they did find is fixed:
 ## Reputation, Black Market, the log and the memory: 0.5.0 (2026-12-27)
 
 0.5.0 looks at two things the first versions left out: time, and people. What happened between one save and the next, and
-what the factions make of it. **It has been tested outside the game only.** Nobody has flown with it yet.
+what the factions make of it. It was tested outside the game, and then [flown in it](#050-in-the-game-2026-12-27-and-28).
 
 | Part | Where | What it does |
 |---|---|---|
@@ -879,7 +880,7 @@ The words of the Reputation and the Black Market page are made in files that kno
 |---|---|---|
 | Who flies in a system may scan there | Only ships on a **patrol path** scan, convoys of freighters on the trade paths among them | The Scan column counts who flies such paths |
 | `holes_visited` holds the jump holes found | It holds the ones **flown through**, both ends at once; compared over the steps between 30 saves. Holes only seen are on the save's map list (`visit`) | The rule stays: a hole counts as known once it was flown through. The log can still say that one was found |
-| -0.6 and 0.6 are nowhere but in modders' tables | They are in no data file, but both are in the code of the game's `Content.dll` | Not yet seen at work in the game |
+| -0.6 and 0.6 are nowhere but in modders' tables | They are in no data file, but both are in the code of the game's `Content.dll` | Not tried in the game: nobody has gone to see at which number a base refuses |
 | What the number after `scan_for_cargo` means was inferred | 0 low, 1 medium, 2 high: which good is demanded when the hold has several | The same marks as before |
 | `AutoSave.fl` is written on landing | By the game's code it is not, unless the story asks for it. It is written when the pilot **leaves** a base, with all that was done there, on arriving in a system after a jump, and when a game ends while the pilot is docked. Not when it ends in space. Read, not watched in the game yet | The window no longer says when. The Log goes by it when it tells where something was traded |
 | The story closes gates only | It closes stations too, in the same list of the save | Such a station is no buyer in Trade Routes, no end of a smuggling run, and "First: wait" in Reputation |
@@ -1067,7 +1068,7 @@ on the data thread.
 | A plan for one faction | 0.24 ms, 0.58 at most; since the last fixes a page takes about a fifth longer | Drawing thread, when another faction is picked or a save is read |
 | All runs of the Black Market page | 9.5 to 14 ms with everything shown and nobody flying, 12 to 14 ms with the slowest real save | Drawing thread, when a save is read or the tab first comes up |
 
-The DLL grew from 1.6 to 2.6 MB with SQLite, and is 3.2 MB with everything. It is still one file. Besides `KERNEL32` and
+The DLL grew from 1.6 to 2.6 MB with SQLite, and is 3.4 MB with everything. It is still one file. Besides `KERNEL32` and
 `USER32` it now uses Windows' `SHELL32` (the Documents folder), `WINMM` and `MSACM32` (sounds).
 
 ### The window
@@ -1095,36 +1096,60 @@ The DLL grew from 1.6 to 2.6 MB with SQLite, and is 3.2 MB with everything. It i
 - **In a narrow window** nothing is squeezed until a name or a number breaks. Trade Routes and Reputation leave columns out. The tables of
   Black Market keep a least width and scroll sideways, and its list narrows from 300 to 210, times the scale.
 - **After a change of resolution** letters and controls are made anew at the size that goes with the new height, unless `ui_scale` is set. If
-  the game's font cannot be read again, the old size stays. Tried in the stand-in only, on plain Direct3D 8, not under DxWrapper.
+  the game's font cannot be read again, the old size stays. Tried in the stand-in only, on plain Direct3D 8 and on copies of the game's
+  DxWrapper and ReShade.
 - **Counts must not depend on the thread.** Direct3D 8 sets the drawing thread's old floating-point unit to single precision, and a
   `double` that a function returns goes through that unit. The same standing gave 26 steps in the tests and 25 in the window. Products
   and sums on which a count, a price or an order hangs go through `fl::Times` and `fl::Plus` (`fldata/doubles.h`).
 
 ### Tests of 0.5.0
 
-The first time all parts were together (2026-12-27, 06:22 to 07:23), every run was made:
+Two lists of runs are kept. The **whole** one has 26 window runs and is run once before a release is published. The **short** one has 16
+and is run before a build goes into the game for a flight. Both begin with the build and the unit tests, once with the made-up files only
+and once with a real install and real saves, and end with the installer's test. The whole one ends with the release's test. The windows
+alone are up for about 9 minutes in the short list and about 16 in the whole one. Where nothing else is said, a window run is at
+1920 x 1080. What each switch proves is on the page
+[For modders and developers](wiki/For-Modders-and-Developers.md#the-overlay-test).
 
-| Run | Result |
-|---|---|
-| Build | 0 warnings |
-| Unit tests, fixtures only | 748 tests, 114,134 checks, 0 failed, 78 skipped |
-| Unit tests with the install and its saves | 748 tests, 367,406 checks, 0 failed, 0 skipped |
-| Overlay: native; native `-SlowData`; native with the game's font; game | 428 checks each, 0 failed |
-| Overlay: native `-PlainLook`; native `-ShowAll` | 427; 335 checks, 0 failed |
-| Overlay: native `-Fault`; `-Fault -Throw`; `-SaveFaults` | 40; 40; 39 checks, 0 failed |
-| Overlay with the real data: everything shown; with the real saves; both again `-Large` | 251; 244; 192; 187 checks, 0 failed |
-| Overlay: native `-Large`, the made-up install in the game's font | 369 checks, 0 failed |
-| Overlay with the memory on (`-Remember`, two starts each): native; `-SlowData`; `-Fault`; game; real data with real saves; `-Large` | 474; 474; 81; 474; 281; 415 checks, 0 failed |
-| Overlay: `-Live read` native and game; `missing`; `fault`; `nogame`; `off`; `other` | 78 each; 33; 33; 35; 33; 33 checks, 0 failed |
-| `scripts\run-install-test.ps1` | 29 checks, 0 failed |
+The whole list on December 28, 2026, 08:38 to 09:49, on the code that the archive of 0.5.0 was built from. The second column says which runs are also in the short list:
 
-Then the findings of a review were fixed and the window was gone over once more. On the tree with all of that (11:53 to 12:18) the
-short set was run: build 0 warnings; 859 unit tests (193,642 checks with fixtures only, 445,328 with the install and saves); overlay native 467,
-`-Fault` 40, `-Live read` 78, real data with real saves 275, native `-Remember` 517 checks; 0 failed. **The full set has not been run on it
-yet.** A test of the release archive was added after that (`scripts\run-release-test.ps1`), and the installer's test has grown from 29 to
-107 checks.
+| Run | In the short list | Result |
+|---|---|---|
+| Build | yes | 0 warnings |
+| Unit tests, fixtures only | yes | 1,150 tests, 257,617 checks, 0 failed, 180 skipped |
+| Unit tests with the install and real saves | yes | 1,150 tests, 546,608 checks, 0 failed, 3 skipped |
+| native | yes | 520 checks, 0 failed |
+| native `-ShowAll` | yes | 423 checks, 0 failed |
+| native, the whole game shown (`-DataDir`) | yes | 322 checks, 0 failed |
+| native, the game's data and real saves, `-Remember`; two starts | yes | 394 checks, 0 failed |
+| game `-Remember`; two starts | yes | 574 checks, 0 failed |
+| native `-FirstRun -Brief` | yes | 171 checks, 0 failed |
+| native `-SlowData -Remember -Brief`; two starts | no | 231 checks, 0 failed |
+| native `-PlainLook -Brief`, the game's font there | no | 170 checks, 0 failed |
+| `-Large`, the game's data and real saves | yes | 280 checks, 0 failed |
+| `-Large`, the whole game shown | no | 247 checks, 0 failed |
+| `-Large`, the made-up install in the game's font | no | 445 checks, 0 failed |
+| `-Small` | no | 518 checks, 0 failed |
+| `-Small -Brief`, the whole game shown | no | 163 checks, 0 failed |
+| native `-Fault` | yes | 46 checks, 0 failed |
+| native `-Fault -Throw` | yes | 46 checks, 0 failed |
+| native `-Fault -Remember`; two starts | yes | 93 checks, 0 failed |
+| native `-SaveFaults` | yes | 50 checks, 0 failed |
+| game `-Fault` | yes | 46 checks, 0 failed |
+| game `-Fault -OutOfStack drawing` | yes | 50 checks, 0 failed |
+| native `-Live read` | yes | 82 checks, 0 failed |
+| native `-Live off` (the orders of key presses) | yes | 139 checks, 0 failed |
+| native `-Live other` | no | 137 checks, 0 failed |
+| native `-Live missing` | no | 37 checks, 0 failed |
+| native `-Live fault` | no | 37 checks, 0 failed |
+| native `-Live nogame` | no | 39 checks, 0 failed |
+| game `-Live read` | no | 82 checks, 0 failed |
+| `run-install-test.ps1` | yes | 107 checks, 0 failed |
+| `run-release-test.ps1` | no | 48 checks, 0 failed |
 
-<!-- NUMBERS: the full run on the final tree. A sentence with the day and the times, then a table like the one above: build; unit tests, fixtures only and with the install and its saves (tests, checks, failed, skipped); overlay at 1920 x 1080: native, game with -Remember, -ShowAll, -FirstRun -Brief, -SlowData -Remember -Brief, -PlainLook -Brief with the game's font there; native -Small, and -Small -Brief with the whole game; -Fault, -Fault -Throw, -Fault -OutOfStack (drawing, messages, mouse, mousedata), -SaveFaults, -Large, real data (whole game; real saves with -Remember; both again -Large), -Live (six kinds); run-install-test.ps1 (107 checks); run-release-test.ps1. Then take out "The full set has not been run on it yet." above, and this comment. -->
+The first time all parts of 0.5.0 were together (2026-12-27, 06:22 to 07:23) there were 748 unit tests and 27 window runs, on a screen of
+800 x 600, and 29 checks of the installer; 0 failed. The rest came with the findings of three rounds of reviews, and with what the flights
+in the game led to.
 
 **How the archive is made.** `make-release.ps1` first packed the DLL that lay in `dist`, if its version was right and no source was newer.
 That could be fooled: a DLL from other sources with the same version and a newer date got in, and a newer SQLite or a changed
@@ -1138,10 +1163,30 @@ other way.
 The test first made the archive that it tested, so the one that was uploaded would have been another. Now it can be given the file
 (`-Archive`). It is only read.
 
-A run in which the window belongs to a stand-in program says nothing about the game itself. **0.5.0 has not been flown yet.**
+A run in which the window belongs to a stand-in program says nothing about the game itself. For that there is the next part.
 
-Not established, and needed most: a flight with 0.5.0 in the game; a bribe, with the price asked and the standing after it; a scan; what a
-cloud takes off hull and equipment; and whether the game writes `AutoSave.fl` when its code says so, the end of a game among it.
+### 0.5.0 in the game (2026-12-27 and 28)
+
+Two flights by the author, in a real career, with `show = visited` and `remember = on`. What is said here was read off the plugin's log and the
+ship's memory afterwards.
+
+| | |
+|---|---|
+| First flight | December 27, 22:48 to 23:38, 50 minutes: 2560 x 1600, fullscreen, through DxWrapper, with ReShade; scale 1.48, text in the game's font, 28 px |
+| Data | Index ready in 116 ms, patrols read in 201 ms |
+| Window | Opened and closed nine times, and each of the seven pages brought up; 7,513 of 109,854 frames drawn with it open |
+| Memory | 21 new saves. Each was noticed within about 1 to 3 s and stored in 13 to 32 ms, and the history followed |
+| Faults | None: no clip rectangle refused, no state block failure, one device, released cleanly at the end |
+| Frame rate | 33 to 40 a second, with the window open as with it closed. The player calls that the usual pace of that computer. Nothing was measured without the plugin, so this is no promise |
+| Automatic saves | On taking off, on arriving in another system, at some points of the story, and just before the game was left while docked. See [references.md](references.md#when-the-game-writes-its-automatic-save) |
+| Second flight | December 28, 02:52 to 02:54, with what had been added since: "Clear", the version in the title bar, owners named by missions. A route was picked, shown on the Map and cleared, and so was a run of Black Market. One `Reset`, taken cleanly. No fault |
+
+**Changed after these flights,** and so tested outside the game only: prices are cut to whole credits (`fl::TraderPrice`), and what was bought at
+the base where a flight ended is named beside its amount in the Log and not counted in it.
+
+Not established, and needed most: the prices beside the trading screen; a bribe, with the price asked and the standing after it; a scan; what a
+cloud takes off hull and equipment; that a game ended in space leaves no automatic save, and an ordinary landing none; and a change of
+resolution in the game with the window open.
 
 ## Intent
 
@@ -1460,7 +1505,7 @@ everything, also settable by `scripts\install.ps1`), and the goods' pictures in 
 
 - **Status:** built as 0.3.0, passing off-game, and run in the game (see "After the MVP").
 
-**After that:** 0.4.0 and 0.5.0, each with a section of its own above. Neither has been run in the game yet.
+**After that:** 0.4.0 and 0.5.0, each with a section of its own above. 0.5.0, with all that 0.4.0 brought, has been run in the game.
 
 ---
 
@@ -1473,7 +1518,8 @@ everything, also settable by `scripts\install.ps1`), and the goods' pictures in 
    entries and we sit in front of it [M]; which read Freelancer uses and its cooperative level are
    still unknown, and the code handles both reads. Fallback is window messages.
 3. **`Reset` handling** — a single leaked default-pool object breaks alt-tab. Covered by the
-   off-game test for a windowed `Reset` [M]; a real alt-tab out of fullscreen is not.
+   off-game test for a windowed `Reset` [M]. In the game, 0.3.0 went through five and 0.5.0 through one, from fullscreen to
+   windowed and back among them.
 4. **Hook timing** — assumes the device is created after `[Libraries]` load (FLUF relies on the
    same). If not, the overlay stays off.
 5. **Fixed offsets** — the MVP uses none. Any later use must be gated on an exe version check.
@@ -1482,8 +1528,8 @@ everything, also settable by `scripts\install.ps1`), and the goods' pictures in 
    may be against a server's rules. The MVP shows the *local* data, which can differ from a
    server's economy. Document as single-player first.
 7. **Wine / Proton** — FLHDE supports it; untested for this plugin.
-8. **0.4.0 and 0.5.0 have not been run inside the game** — everything in them has been tested off-game
-   only. The versions up to 0.3.0 have been run in it.
+8. **0.5.0 has been in the game for one evening** — 50 minutes and then two, in one career on one computer. What was
+   changed after that has been tested off-game only.
 9. **Licences** — Dear ImGui and its font ProggyClean MIT, d3d8to9 headers BSD-2-Clause, SQLite public domain
    (`third_party/README.md`); FLUF AGPL-3.0 (not copied). No hooking library is used.
 10. **Pass-through objects** — `GetDevice` on a texture or surface returns the real device, not
@@ -1523,6 +1569,7 @@ flhde-tradeview/
 │  ├─ run-install-test.ps1      # tests install.ps1 against a made-up install under build\
 │  ├─ make-release.ps1          # builds the sources afresh and packs build\release\TradeView-<version>.zip
 │  ├─ run-release-test.ps1      # tests make-release.ps1: what is in the zip, that it installs and runs, when none is made
+│  ├─ take-pictures.ps1         # makes the wiki's pictures: the window in the stand-in, with a made-up pilot
 │  ├─ fetch-third-party.ps1     # re-fetches Dear ImGui and the Direct3D 8 headers, each file held to its SHA-256
 │  └─ fetch-references.ps1      # clones reference plugins into reference\ (git-ignored)
 ├─ third_party/                 # pinned versions, see third_party/README.md
@@ -1561,7 +1608,8 @@ flhde-tradeview/
 │  └─ tools/fldata_dump/main.cpp   # built only with build.ps1 -Tools; never run so far
 ├─ tests/
 │  ├─ host/                     # the stand-in for the game (builds as Freelancer.exe + rp8.dll), its checks (check_*.h),
-│  │                            #   and stand-ins for the game's own DLLs (fake_game/)
+│  │                            #   the walk for the wiki's pictures (pictures.h), and stand-ins for the game's own DLLs (fake_game/)
+│  ├─ pictures/                 # what the wiki's pictures are taken of: the steps, and the saves of a made-up career with their script
 │  ├─ fixtures/                 # hand-made .ini and BINI files, a five-system install, resource scripts, save games,
 │  │                            #   icons, sounds; most with the script that writes them
 │  ├─ testing.h, test_main.cpp  # the test harness and its runner

@@ -6,7 +6,7 @@ It is worked out from your save games. Each save is compared with the one before
 words. So the log knows a great deal, but not everything: see [What it cannot know](#what-it-cannot-know).
 
 ![The flights, with one unfolded](images/log-flights.png)
-<!-- PICTURE: images/log-flights.png: the Log tab, view Flights, the newest flight unfolded with entries under all three headings, the two views with the totals beside them and the "Show" boxes to be seen; made-up saves; 800x600 -->
+<!-- PICTURE: images/log-flights.png: the Log tab, view Flights, the newest flight unfolded with entries under all three headings, the two views with the totals beside them and the "Show" boxes to be seen; made-up saves -->
 
 ## The totals
 
@@ -21,7 +21,7 @@ Your level and your credits are in the line at the top of the window.
 
 A *flight* here goes from one base to the next: what you did at the base, the way, and the landing. The newest is at the top.
 
-By its code, the game saves by itself when you take off from a base, and when a game ends while you are docked. It does not save when you
+The game saves by itself when you take off from a base, and when a game ends while you are docked. By its code it does not save when you
 land. So what you buy at a base for the next trip can stand in the flight that brought you there, under its landing.
 
 | Column | Meaning |
@@ -107,7 +107,7 @@ on". They do not count in the ledger.
 ## Ledger
 
 ![The ledger](images/log-ledger.png)
-<!-- PICTURE: images/log-ledger.png: the Log tab, view Ledger, "Credits in and out", the chart with several level marks, and at least one row under "Best runs"; made-up saves; large -->
+<!-- PICTURE: images/log-ledger.png: the Log tab, view Ledger, "Credits in and out", the chart with several level marks, and at least one row under "Best runs"; made-up saves -->
 
 ### Credits in and out
 
@@ -184,14 +184,15 @@ see why.
 - **The pay of a mission** that was taken and finished between two saves.
 - **Why a standing jumped** when the story changed it.
 
-The more often the game saves, the more exact the log is. By its code, it saves by itself when you take off from a base, when you arrive
-in another system, and when a game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer.
-If you end it in space, it does not save. It does not save when you land either, unless the story asks for it. That was read, not
-watched: nobody has checked it in the game yet. So if you want the log to be exact, save when you land.
+The more often the game saves, the more exact the log is. It saves by itself when you take off from a base, when you arrive in another
+system, and when a game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end
+it in space, it does not save. It does not save when you land either, unless the story asks for it. That was read in the game's code. In
+the flight with 0.5.0 it saved at take-off, on arriving in a system, at some points of the story and on leaving the game while docked. The
+rest nobody has watched yet. So if you want the log to be exact, save when you land.
 
-The prices are those in the game's files, in whole credits as at the trader. A used piece of equipment is reckoned at 0.3 of its price and a used ship at 0.8,
-figures that come from studies of the game's code. In the one real case they could be compared with, they came out to the
-credit.
+The prices are those in the game's files, in whole credits, cut as the game cuts them. A used piece of equipment is reckoned at 0.3 of its
+price and a used ship at 0.8, figures that come from studies of the game's code. In the one real case they could be compared with, they
+came out to the credit.
 
 ## When there is nothing to read
 

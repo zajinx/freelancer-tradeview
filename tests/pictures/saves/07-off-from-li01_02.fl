@@ -1,0 +1,119 @@
+
+[Player]
+descrip_strid = 1628
+
+tstamp = 31294911,133769344
+name = 005400720065006e0074
+rank = 3
+house = 0.4722, li_n_grp
+house = 0.5166, li_lsf_grp
+house = 0.4645, li_p_grp
+house = 0, br_n_grp
+house = 0, br_p_grp
+house = 0, ku_n_grp
+house = 0, ku_p_grp
+house = 0, rh_n_grp
+house = 0, rh_p_grp
+house = 0, co_alg_grp
+house = 0, co_be_grp
+house = 0, br_m_grp
+house = 0, co_nws_grp
+house = 0.0614, co_hsp_grp
+house = 0.4413, co_ic_grp
+house = -0.3, co_khc_grp
+house = -0.3, co_kt_grp
+house = 0, rh_m_grp
+house = 0.4204, co_me_grp
+house = 0.3724, co_ni_grp
+house = 0.0224, co_os_grp
+house = -0.3, co_rs_grp
+house = -0.3, co_shi_grp
+house = 0.5369, co_ss_grp
+house = 0, co_ti_grp
+house = 0.3903, co_vr_grp
+house = -0.3, fc_bd_grp
+house = -0.3, fc_b_grp
+house = -0.65, fc_c_grp
+house = -0.3, fc_fa_grp
+house = -0.3, fc_g_grp
+house = -0.3, fc_gc_grp
+house = -0.3, fc_h_grp
+house = -0.136, fc_j_grp
+house = -0.7802, fc_lh_grp
+house = -0.7823, fc_lr_grp
+house = -0.3, fc_lwb_grp
+house = -0.65, fc_m_grp
+house = -0.6167, fc_ou_grp
+house = -0.65, fc_rh_grp
+house = 0, fc_or_grp
+house = -0.65, fc_u_grp
+house = -0.6692, fc_x_grp
+house = 0, gd_gm_grp
+house = -0.65, fc_n_grp
+house = 0, gd_im_grp
+house = 0, gd_z_grp
+house = 0.027, gd_bh_grp
+money = 1002
+num_kills = 0
+
+system = Li01
+base = Li01_02_Base
+ship_archetype = 2704647112
+equip = 3157844289, HpEngine01, 1
+equip = 3095221699, HpCloak01, 1
+equip = 2723858309, , 1
+equip = 2799531210, , 1
+equip = 3108339080, HpShield01, 1
+equip = 2265531853, HpHeadlight, 1
+equip = 3219265993, HpWeapon01, 1
+equip = 3219265993, HpWeapon02, 1
+cargo = 2596081674, 6, , , 0
+cargo = 2911012559, 6, , , 0
+cargo = 2810414853, 33, , , 0
+visit = 8778, 65
+visit = 2830511361, 41
+visit = 2293643521, 41
+visit = 2830554369, 41
+visit = 2963174661, 41
+visit = 2660778562, 41
+visit = 3197648450, 41
+visit = 2660809282, 41
+log = 30000, 0
+
+interface = 3
+
+[mPlayer]
+can_dock = 1
+can_tl = 1
+ship_type_killed = 2917601664, 10
+rm_completed = 0, 2
+total_cash_earned = 0.000000
+total_time_played = 5166.000000
+sys_visited = 2208796239
+base_visited = 2804956685
+base_visited = 2805988874
+base_visited = 2804923906
+
+[RandomMission]
+type = DestroyMission
+offer_group = 21524
+offer_base = 2805988874
+reward = 2400
+rep_reward = 0.15
+rep_hit = -0.15
+difficulty = 0.25
+enemy_group = 36813
+dest_sys = 2208796239
+objective_pos = 1, 2, 3
+objective_zone = 77
+
+[StoryInfo]
+ship_bought = true
+Mission = No_Mission
+MissionNum = 41
+delta_worth = -1.000000
+
+[Time]
+seconds = 5216.66
+
+[locked_gates]

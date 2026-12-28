@@ -2,8 +2,8 @@
 
 The map shows the systems, how they are connected, where you are, and the way of the route or the smuggling run you picked.
 
-![The map with a route from Tau-23 to New Berlin](images/map-route.png)
-<!-- PICTURE: images/map-route.png (replace): the Map tab with the route of trade-routes.png on it, nothing pointed at; everything shown, so that the six systems left out are gone; large -->
+![The map with a route from New York to Omicron Alpha](images/map-route.png)
+<!-- PICTURE: images/map-route.png: the Map tab with the route of trade-routes.png on it, nothing pointed at; made-up pilot, everything shown -->
 
 *A test run with everything shown and a made-up pilot.*
 
@@ -40,6 +40,9 @@ A run of the page [Black Market](Black-Market.md#three-ways-to-fly) comes here i
 quietest. Where the run takes a jump hole and there is a gate beside it, the hole is drawn. Only one way is on the map at a time.
 Pick a route in Trade Routes to have that one back.
 
+![The map with a smuggling run from Omicron Beta to New Berlin](images/map-smuggling-run.png)
+<!-- PICTURE: images/map-smuggling-run.png: the Map tab with the run of black-market.png on it, nothing pointed at; made-up pilot, everything shown -->
+
 The text beside the map names the commodity, the two bases, the jumps and the systems on the way. If the way leads
 through a connection that is closed to you, it says so. With nothing picked it says "Pick a route in Trade Routes, or a run in Black
 Market, to see its way here."
@@ -51,7 +54,7 @@ button stands in front of the route's line under it. The game's own Nav Map is n
 ## Pointing at a system
 
 ![Pointing at New York](images/map-pointing.png)
-<!-- PICTURE: images/map-pointing.png (replace): the Map tab, the pointer on New York, its page beside the map; everything shown; large -->
+<!-- PICTURE: images/map-pointing.png: the Map tab, the pointer on New York, its page beside the map, Planet Manhattan in it several times; made-up pilot, everything shown -->
 
 Point at a system to see:
 

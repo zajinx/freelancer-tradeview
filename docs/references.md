@@ -1,7 +1,7 @@
 # References and facts for TradeView
 
 Companion to [design.md](design.md). Everything here was read from sources on 2026-12-26, except
-"The ship's computer: facts and sources", which was added on 2026-12-27 for version 0.5.0. The
+"The ship's computer: facts and sources", which was added on 2026-12-27 and 28 for version 0.5.0. The
 checks in the first section were then run on the development machine the same day; their results
 are in the design under "Measured on the development machine" and "Step 1 as built".
 
@@ -130,7 +130,8 @@ Read while building step 1, for how they hook and count references (nothing copi
 
 What was established while building 0.5.0: the history (`fldata/snapshot`, `lineage`, `events`, `ledger`), standing (`reprules`,
 `repplan`), smuggling (`contraband`, `exposure`, `smuggle`), the store, and `plugin/live`. The pages Reputation, Black Market and Log
-rest on it. **None of it has been watched in the running game.**
+rest on it. **Of all this only the automatic saves have been watched in the running game, and those in part:** see
+[When the game writes its automatic save](#when-the-game-writes-its-automatic-save).
 
 The sources, by the letter used in the tables:
 
@@ -283,7 +284,7 @@ reward of an odd amount in between cannot be ruled out there.
 | The game charges the listed prices, and gives 0.8 of them for a traded-in ship, its engine and power plant | S | One ship trade that comes out to the credit (-1,625). One case |
 | Used equipment fetches 0.3 | D, C (see [Prices](#prices)) | Not tested by itself |
 | `visit` flags: 1 seen, 31 a base's own object after landing, 41 and 45 a zone entered, 65 a faction met | S | Read off the data |
-| When the game writes `AutoSave.fl`: on leaving a base, after a jump, and when a game ends while the pilot is docked. See [below](#when-the-game-writes-its-automatic-save) | C, S | Read in the code, and two saves agree with the first and with what the story asks for. **Not watched in the game yet** |
+| When the game writes `AutoSave.fl`: on leaving a base, after a jump, and when a game ends while the pilot is docked. See [below](#when-the-game-writes-its-automatic-save) | C, S | Read in the code; two saves agree with the first and with what the story asks for. Watched in part in the flight of 2026-12-27 |
 
 #### When the game writes its automatic save
 
@@ -301,7 +302,13 @@ Read on 2026-12-27 in copies of this install's `Server.dll` (loaded at `06CE0000
 It is left out at the four bases that forbid it, and once after a failed mission. Of the 30 saves two are docked without a room, one of
 each kind: one with the title 32100, made on landing, and `AutoSave.fl` with the title 1628, made by the code for leaving a base.
 
-**None of this has been watched in the game.** At the end of a game there are two calls, one after the other. The second logs the pilot
+**In the game it was watched in part,** in the flight of 2026-12-27: 50 minutes with the ship's memory on, which kept every save it saw.
+Saves were made on taking off (docked, no room), on arriving in another system (in space), at some points of the story, and just before
+the game was left while docked. A new automatic save first has a name like `Save` with four characters behind it, and then becomes
+`AutoSave.fl`. **Not watched:** a game that ends in space, going back to the main menu or loading another game, and that an ordinary
+landing leaves no save.
+
+At the end of a game there are two calls, one after the other. The second logs the pilot
 out and makes no save in single player. The first one, the leaving of the base, does.
 
 ### The star map

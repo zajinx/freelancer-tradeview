@@ -155,6 +155,10 @@ do not find: those were working files and are not in the project. Leave these na
 (the default) and at 2560 x 1600 (`-Large`). The pages are laid out for these sizes and larger ones. At 800 x 600 (`-Small`) not everything
 has room; there it only matters that nothing fails and that everything can be reached.
 
+**The pictures in the wiki** are made by a script, with a made-up pilot. When a page looks different from its picture, run
+`.\scripts\take-pictures.ps1 -GameDir '<your Freelancer folder>'` and look at each picture before you commit it. See
+[The pictures in this wiki](docs/wiki/For-Modders-and-Developers.md#the-pictures-in-this-wiki).
+
 ## Making a release
 
 1. Set the version in `src\plugin\version.h`, `CMakeLists.txt`, `README.md` and `docs\release\README.txt`, and begin a new part in

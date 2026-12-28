@@ -14,12 +14,12 @@ have been from the game's save games, which it only reads; it changes nothing in
 ![The ship's log with one flight unfolded](docs/wiki/images/log-flights.png)
 <!-- PICTURE: docs/wiki/images/log-flights.png: the same picture as on the wiki's page The Ship's Log -->
 
-*Test runs with the real game's data, everything shown, and a made-up pilot. The Diagnostics tab is off in a normal
-install.*
+*Test runs with the real game's data and a made-up pilot, the first two with everything shown.*
 
-**Version 0.5.0.** It has been flown in the game by its author, at 2560 x 1600 with HD Edition's DxWrapper and ReShade. The
-corrections made since those flights (prices in whole credits, the wording of the log) are tested outside the game, in a
-stand-in for it, and have not been through the game yet.
+**Version 0.5.0.** Its author flew it in the real game on 27 and 28 December 2026, at 2560 x 1600 with DxWrapper and ReShade. Every page
+was opened, and a route and a smuggling run were picked, shown on the map and cleared, without a fault. What was changed after that is
+tested outside the game only, in a stand-in for it, and some things no flight has tried yet: see
+[Not tested, and known limits](#not-tested-and-known-limits).
 
 The [wiki](docs/wiki/Home.md) has a page for everything below. The archive of a release holds none of these documents, only a short
 `README.txt` about installing and removing.
@@ -131,8 +131,11 @@ of its own, the fault can then be caught and the window switched off, where othe
 
 ## Not tested, and known limits
 
-- The last corrections of 0.5.0 have not been run in the game: prices in whole credits, the wording of a flight's amount in the
-  log, the build time in the log file, an owner without a name. The build before them has.
+- What was changed after 0.5.0 was flown is tested outside the game only. Most of all these two: prices are cut to whole credits, as the
+  game does it, and the log leaves out of a flight's amount what was bought at its end for the way on.
+- **A known fault of 0.5.0:** with everything shown, Trade Routes, Items and the Map also offer the "Asteroid Miner" bases and a few
+  places of the story. A player's ship cannot land at them: the miners have moorings for transports only. Pass over routes that begin
+  or end there. With only the places you have visited shown, they do not appear. The next version leaves them out.
 - Prices are worked out from the game's files. Nobody has compared them with the trading screen yet.
 - Multiplayer has not been tried. TradeView knows only single-player saves, so on a server it would show the pilot of the newest of those.
   A server may also refuse an added DLL, or have rules against helpers like this one.
@@ -145,9 +148,10 @@ of its own, the fault can then be caught and the window switched off, where othe
 - The log can be misled by two installs in which you began a game each, and by a computer's clock that was wrong.
 - What the story will do cannot be foreseen: it closes bases and changes standings.
 - Routes count jumps between systems. Distances inside a system and the time a trip takes are not counted.
-- Everything is as of the last save. By its code, the game saves by itself when you take off from a base, when you arrive in another
-  system, and when a game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end
-  it in space, it does not save, and when you land only where the story asks for it. Nobody has watched that in the game yet.
+- Everything is as of the last save. The game saves by itself when you take off from a base, when you arrive in another system, and when a
+  game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end it in space, it does
+  not save, and when you land only where the story asks for it. That was read in the game's code. In the flight with 0.5.0 it saved at
+  take-off, on arriving in a system and on leaving the game while docked; the rest nobody has watched yet.
 
 ## When something goes wrong
 

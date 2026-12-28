@@ -13,10 +13,9 @@ memory that every program works with, in reserve. If TradeView ever used
 that memory up by mistake, its window can then be switched off, and the
 game goes on. None of the game's data is changed by it.
 
-Version 0.5.0 has been flown in the game by its author. The corrections
-made since those flights (prices in whole credits, the wording of the
-log) are tested outside the game, in a stand-in for it, and have not
-been through the game yet.
+Its author flew version 0.5.0 in the game on 27 and 28 December 2026,
+without a fault. What was changed after that is tested outside the game
+only, in a stand-in for it.
 
 You need Freelancer: HD Edition, installed and working. The original
 game without it, and other mods, have not been tried.

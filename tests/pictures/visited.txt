@@ -1,0 +1,36 @@
+# The wiki's pictures, first run: show = visited, as the mod ships. What each line may say is at the top of tests\host\pictures.h.
+# Which page of the wiki a picture is on, and what it has to show, is in the comment under the picture there.
+
+away
+picture header 0 0 0 84
+
+press ui: 'Round trip' box
+away
+picture round-trips
+
+press ui: tab 'Log'
+press ui: log: flight 1
+away
+picture log-flights
+press ui: log: view 'Ledger'
+away
+picture log-ledger
+
+# The Rogues: a chart that climbs out of "hostile", a bribe within reach, and jobs.
+press ui: tab 'Reputation'
+press ui: reputation: column 'Standing'
+press ui: reputation: standing of 'Liberty Rogues'
+away
+picture reputation
+
+# The police: a bribe that is too dear and makes others hostile, and under it the jobs, which are open and unfolded.
+press ui: reputation: standing of 'Liberty Police, Inc.'
+press ui: reputation: way 'Jobs from them'
+wheel -1
+away
+picture reputation-ways 424 280
+
+press ui: tab 'Black Market'
+press ui: black market: row 'Cardamine'
+away
+picture black-market-good

@@ -4,9 +4,8 @@ All versions so far date from December 2026.
 
 ## 0.5.0
 
-**Flown in the game by its author on December 27 and 28, 2026, at 2560 x 1600. The last corrections (prices in whole credits, the
-wording of a flight's amount in the log, the build time in the log file, an owner without a name) are tested outside the game only.**
-Its log calls it `TradeView 0.5.0 (ship's computer)`.
+**Flown in the game on 27 and 28 December 2026.** What was changed after that, the last two points below among it, is tested outside the
+game only. Its log calls it `TradeView 0.5.0 (ship's computer)`.
 
 - **[Reputation](Reputation.md)** is new: how every faction regards you, how that changed, and what you can do to improve it.
 - **[Black Market](Black-Market.md)** is new: where contraband pays, three ways to fly each run, how closely they are watched and what
@@ -15,22 +14,25 @@ Its log calls it `TradeView 0.5.0 (ship's computer)`.
   from. The list of saves is gone; each save is a dot on the chart.
 - **[The ship's memory](The-Ships-Memory.md):** what each save said is remembered, also after the game has written over it.
   New setting: `remember`.
-- **Trade Routes:** a picked route stays picked until you pick another. The Scan column counts only factions that patrol on the
+- **Trade Routes:** a picked route stays picked until you pick another or clear it. The Scan column counts only factions that patrol on the
   way. If you have too little money, the page says so. In a narrow window columns are left out before a name is cut off.
 - **Clear**, on the Map and beside a picked route, takes a route off the map again. Black Market's button does it for a run.
 - **Map:** shows a smuggling run as well as a route, and the names beside it can be clicked. Six hidden systems of the story are left
   out until you have been there.
 - Stations that the story has closed are left out of routes and runs, and are marked on Stations, Items and the Map.
 - An empty list says why it is empty: no save game, nowhere landed yet, or the settings.
-- **Prices** are whole credits, reckoned as the game does: what is behind the point is left off. Before, one in six was shown a credit too high.
 - Every name that leads to another page has a faint line under it.
-- The tabs have pictures. What stood in two lines at the top is one line now. The window is now called NEURAL NET : SHIP'S COMPUTER.
+- The tabs have pictures. What stood in two lines at the top is one line now. The window is now called NEURAL NET : SHIP'S COMPUTER, and
+  its version stands beside that name.
+- The window opens wider than before, so that Trade Routes has room for every column on a Full HD screen.
 - When the resolution changes, text and controls take the size that goes with the new screen.
 - The log names settings it could not make sense of.
 - If the installer cannot write a file, it puts back what it had changed, and says what to do.
 - If the stack, memory that every running program works with, runs out inside TradeView, its window is switched off instead of the game
   ending. For that it asks Windows to keep 32 KB of the game's stack in reserve. See
   [How it works](How-It-Works.md#why-it-is-safe-to-take-out).
+- **Prices** are whole credits, reckoned as the game does: what is behind the point is left off. Before, one in six was shown a credit too high.
+- **What a flight brought**, in the Log, no longer counts what was bought at its end for the way on. That is named beside the amount.
 
 ## 0.4.0
 

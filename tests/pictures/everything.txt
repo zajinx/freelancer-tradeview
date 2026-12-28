@@ -1,0 +1,47 @@
+# The wiki's pictures, second run: show = all, for what needs the whole of the game. See visited.txt.
+
+# Before a route is picked: its details would take half of the table.
+point ui: route row 2 + 300, 62
+picture route-details 0 166 0 365
+
+press ui: route row 1 + 100, 0
+away
+picture trade-routes
+
+# Along the top and then down beside the map: a system the pointer passes over stays named beside it.
+press ui: tab 'Map'
+point ui: tab 'Log' + 450, 0
+away
+picture map-route
+point ui: map: 'New York'
+picture map-pointing
+
+press ui: tab 'Stations'
+press ui: station filter box
+type west point
+away
+picture stations-market
+press ui: station part 'Rumours'
+away
+picture stations-rumours
+
+press ui: tab 'Items'
+press ui: item search box
+type gold
+away
+picture items-gold
+press ui: item search box
+type justice turret mk ii
+point ui: seller 'Willard Research Station' (out of reach)
+picture items-out-of-reach
+
+# A run whose three ways differ, in jumps and in how closely they are watched; then the same run on the Map.
+press ui: tab 'Black Market'
+press ui: black market: row 'Ruiz Base > Planet New Berlin'
+away
+picture black-market
+press ui: black market: button 'Show on map'
+press ui: tab 'Map'
+point ui: tab 'Log' + 450, 0
+away
+picture map-smuggling-run

@@ -144,8 +144,8 @@ files.
 These should work with the window open. Version 0.3.0 went through several changes between fullscreen and windowed
 in the game with its window open. When the screen size changes, the window is put back in the middle and made to
 fit. Text and controls take the size that goes with the new screen, unless you have set `ui_scale`. That is new in 0.5.0 and has been
-tried outside the game only, without DxWrapper and ReShade. If the window does not come back, close it with Esc and open it again, and
-please keep the [log file](#the-log-file). Before you send it to anybody, read there what it holds.
+tried outside the game only, there also with DxWrapper and ReShade. If the window does not come back, close it with Esc and open it
+again, and please keep the [log file](#the-log-file). Before you send it to anybody, read there what it holds.
 
 ## The text is too small or too large
 
@@ -171,10 +171,11 @@ do not need them. They harm neither the game nor your saves. See [Settings](Sett
 
 **Does it slow the game down?** With the window closed there is next to nothing for it to do. With the window
 open, one short run of version 0.2.0 had about 37 frames a second instead of about 43. That is a rough figure
-from one computer; 0.5.0 has not been measured in the game. Reading and remembering a save happens in the background.
+from one computer. In 50 minutes of flight with 0.5.0 the game ran at the pace its player is used to there; nobody has measured it
+without TradeView to compare. Reading and remembering a save happens in the background.
 
-**Why is the base I just landed on missing?** The game has not saved since. By its code, it does not save when you land, but when you
-leave again. Save, and the base appears within a second or two.
+**Why is the base I just landed on missing?** The game has not saved since. It saves by itself when you leave again; by its code it does
+not when you land. Save, and the base appears within a few seconds.
 
 **I loaded an older save and the window shows the other one.** It works from the newest save. Save your game once
 and it follows.

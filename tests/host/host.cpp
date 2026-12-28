@@ -862,6 +862,7 @@ int VerifyState(std::string* details)
 
 int g_stateFaultFrames = 0;      // frames after which the device state was not what the scene set
 std::string g_firstStateFault;
+bool g_bareScene = false;        // without the triangle, for pictures.h
 
 void RenderFrame()
 {
@@ -877,7 +878,8 @@ void RenderFrame()
     g_device->SetViewport(&g_sceneViewport);
 
     if (SUCCEEDED(g_device->BeginScene())) {
-        g_device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 3, 0, 1);
+        if (!g_bareScene)
+            g_device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 3, 0, 1);
         g_device->EndScene();
     }
     for (const LeftBehind& entry : kLeftBehind)
@@ -1123,6 +1125,7 @@ struct Run {
     bool remember = false;
     bool secondStart = false; // the run's folder once more, see check_second_start.h...
     std::string firstStart;   // ...and the plugin's log of the first time
+    std::wstring pictures;    // no test but the wiki's pictures: the file with the steps, see pictures.h
     // Whether the history is exactly that of the made-up evening, so that its numbers are known. With the
     // memory on it also has every save the test has written over since: see check_any_history.h.
     bool ExactHistory() const { return miniData && !remember; }
@@ -1692,6 +1695,7 @@ int RunLargeTest(const Run& run)
 #include "check_live.h"
 #include "check_save_faults.h"
 #include "check_second_start.h"
+#include "pictures.h"
 
 // ReShade writes a banner across the top of the screen for the first seconds of a run. The test
 // compares frames taken minutes apart pixel for pixel, so every picture it compares with is taken
@@ -1716,7 +1720,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
 
     if (!CheckLogFolder(folder))
         return g_failures;  // it would write into the player's own folder
-    if (!faultTest && !run.large && !run.saveFaults && !run.secondStart && (run.live.empty() || run.live == "off"))
+    if (!faultTest && !run.large && !run.saveFaults && !run.secondStart && run.pictures.empty() && (run.live.empty() || run.live == "off"))
         CheckLogLimit();
     const HMODULE plugin = LoadLibraryW((folder + L"\\TradeView.dll").c_str());
     if (!Check(plugin != nullptr, "TradeView.dll loads (error %lu)", plugin ? 0 : GetLastError()))
@@ -1779,6 +1783,8 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     g_fades = run.fade;
     if (faultTest)
         return RunFaultTest(run, closed);
+    if (!run.pictures.empty())
+        return TakePictures(run);
     if (run.large)
         return RunLargeTest(run);
     if (!run.live.empty())
@@ -2146,6 +2152,10 @@ int main(int argc, char** argv)
             run.remember = strcmp(argv[i + 1], "0") != 0;
         } else if (strcmp(argv[i], "--second-start") == 0) {
             run.secondStart = strcmp(argv[i + 1], "0") != 0;
+        } else if (strcmp(argv[i], "--pictures") == 0) {
+            wchar_t wide[MAX_PATH];
+            MultiByteToWideChar(CP_ACP, 0, argv[i + 1], -1, wide, MAX_PATH);
+            run.pictures = wide;
         } else if (strcmp(argv[i], "--save-from") == 0 || strcmp(argv[i], "--save-to") == 0) {
             wchar_t wide[MAX_PATH];
             MultiByteToWideChar(CP_ACP, 0, argv[i + 1], -1, wide, MAX_PATH);

@@ -4,7 +4,9 @@ This page is about contraband: which goods the law looks for, where they pay, ho
 terms with.
 
 ![The Black Market page with a run picked](images/black-market.png)
-<!-- PICTURE: images/black-market.png: the Black Market tab, a run picked with all three ways found and different, "The way" open below; real game data, made-up pilot with a hold and some credits; 800x600 -->
+<!-- PICTURE: images/black-market.png: the Black Market tab, a run picked with all three ways found and different, "The way" open below; made-up pilot with a hold and some credits, everything shown -->
+
+*A test run with everything shown and a made-up pilot. Your own list holds only runs between bases you have landed on.*
 
 **Everything here is worked out from the game's files. None of it has been tried in flight yet.** Use it to compare one
 way with another. It is no promise that you get through.
@@ -133,7 +135,9 @@ with. If one of the two bases turns you away or is closed, it says so. It also n
 closed for now. **Show the ways** opens the run.
 
 ![The page of a contraband good](images/black-market-good.png)
-<!-- PICTURE: images/black-market-good.png: the Black Market tab, a good picked in the list, "Where it pays" and the button "Show the ways" to be seen; made-up pilot; 800x600 -->
+<!-- PICTURE: images/black-market-good.png: the Black Market tab, a good picked in the list, "Where it pays" and the button "Show the ways" to be seen; made-up pilot, show = visited -->
+
+*The same pilot, with only the bases visited so far: nine in four systems. None of the runs is likely to pay yet, and the page says so.*
 
 ## The rules, as far as they are known
 

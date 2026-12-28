@@ -3,7 +3,7 @@
 This page shows one base: what it sells and buys, what it is, and what is said there.
 
 ![The market of West Point Military Academy](images/stations-market.png)
-<!-- PICTURE: images/stations-market.png (replace): the Stations tab, part Market of West Point Military Academy with red limits; the made-up pilot whom the Liberty Navy does not like; large -->
+<!-- PICTURE: images/stations-market.png: the Stations tab, part Market of West Point Military Academy with red limits; the made-up pilot, whom the Liberty Navy does not like; everything shown -->
 
 *A test run with everything shown and a made-up pilot whom the Liberty Navy does not like.*
 
@@ -51,7 +51,7 @@ The game's own text about the base: mostly a data sheet and a story.
 ## News and Rumours
 
 ![Rumours at West Point Military Academy](images/stations-rumours.png)
-<!-- PICTURE: images/stations-rumours.png (replace): the Stations tab, part Rumours of the same base; large -->
+<!-- PICTURE: images/stations-rumours.png: the Stations tab, part Rumours of the same base; everything shown -->
 
 **News** is what the news screen of that base has. **Rumours** are what people in its bar can tell you, sorted
 by the faction they belong to. The number in brackets says how many there are. Click the name of a faction to open it in

@@ -12,16 +12,14 @@ memory, stays in a folder of its own.
 
 ![The Trade Routes page with one route picked](images/trade-routes.png)
 
-*Taken from a test run with the real game's data and a made-up pilot. The Diagnostics tab is
-switched off in a normal install.*
-<!-- PICTURE: images/trade-routes.png (replace): the Trade Routes tab with one route picked, the new title and the tabs with icons; made-up pilot, everything shown, no Diagnostics tab; large -->
+*Taken from a test run with the real game's data, everything shown, and a made-up pilot.*
+<!-- PICTURE: images/trade-routes.png: the Trade Routes tab with one route picked and its details in the strip below the list; made-up pilot, everything shown -->
 
 ## Status
 
-This wiki describes version **0.5.0**. It is tested outside the game, in a stand-in for it, but **it has not
-been flown in the game yet**. The last version that has been run in the game is 0.3.0. What is not
-tested is listed under
-[What is not tested](How-It-Works.md#what-is-not-tested).
+This wiki describes version **0.5.0**. Its author flew it in the real game on 27 and 28 December 2026 and opened every page, without a
+fault. What was changed after that is tested outside the game only, in a stand-in for it. What that is, and what nobody has tried yet, is
+listed under [What is not tested](How-It-Works.md#what-is-not-tested).
 
 ## For players
 

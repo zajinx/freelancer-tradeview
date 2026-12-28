@@ -1,0 +1,137 @@
+
+[Player]
+descrip_strid = 1628
+
+tstamp = 31297729,305929216
+name = 005400720065006e0074
+rank = 9
+house = -0.129, li_n_grp
+house = 0.3158, li_lsf_grp
+house = 0.3436, li_p_grp
+house = 0, br_n_grp
+house = 0, br_p_grp
+house = 0, ku_n_grp
+house = 0, ku_p_grp
+house = 0, rh_n_grp
+house = 0, rh_p_grp
+house = 0, co_alg_grp
+house = 0, co_be_grp
+house = 0, br_m_grp
+house = 0, co_nws_grp
+house = -0.0812, co_hsp_grp
+house = 0.2912, co_ic_grp
+house = -0.3, co_khc_grp
+house = -0.335, co_kt_grp
+house = 0, rh_m_grp
+house = 0.2597, co_me_grp
+house = 0.1828, co_ni_grp
+house = -0.0872, co_os_grp
+house = -0.328, co_rs_grp
+house = -0.335, co_shi_grp
+house = 0.3428, co_ss_grp
+house = 0, co_ti_grp
+house = 0.3669, co_vr_grp
+house = -0.3, fc_bd_grp
+house = -0.3, fc_b_grp
+house = -0.6293, fc_c_grp
+house = -0.3, fc_fa_grp
+house = -0.3, fc_g_grp
+house = -0.3, fc_gc_grp
+house = -0.3276, fc_h_grp
+house = 0.0141, fc_j_grp
+house = -0.5701, fc_lh_grp
+house = 0.2057, fc_lr_grp
+house = -0.3, fc_lwb_grp
+house = -0.6362, fc_m_grp
+house = -0.2957, fc_ou_grp
+house = -0.6362, fc_rh_grp
+house = 0, fc_or_grp
+house = -0.629, fc_u_grp
+house = -0.5812, fc_x_grp
+house = 0, gd_gm_grp
+house = -0.65, fc_n_grp
+house = 0, gd_im_grp
+house = 0, gd_z_grp
+house = 0.0335, gd_bh_grp
+money = 17016
+num_kills = 0
+
+system = Li02
+pos = 1200.5, 0, -30800
+rotate = 0, 90, 0
+ship_archetype = 2705036494
+equip = 2352527681, HpEngine01, 1
+equip = 2289896899, HpCloak01, 1
+equip = 2723858309, , 1
+equip = 2799531210, , 1
+equip = 3109911947, HpShield01, 1
+equip = 2265531853, HpHeadlight, 1
+equip = 3219265993, HpWeapon01, 1
+equip = 3219265993, HpWeapon02, 1
+equip = 2625134094, HpWeapon03, 1
+equip = 2625134094, HpWeapon04, 1
+cargo = 2596081674, 6, , , 0
+cargo = 2911012559, 6, , , 0
+visit = 8778, 65
+visit = 2830511361, 41
+visit = 2293643521, 41
+visit = 2830554369, 41
+visit = 2963174661, 41
+visit = 2298368769, 41
+visit = 2966851333, 41
+visit = 2430006021, 41
+visit = 2297057803, 41
+visit = 2428672527, 41
+visit = 2965534223, 41
+visit = 2284999691, 41
+visit = 2954500111, 41
+visit = 2417648655, 41
+visit = 2541458309, 41
+visit = 2660778562, 41
+visit = 3197648450, 41
+visit = 2660809282, 41
+visit = 3196634688, 41
+visit = 2659729984, 41
+visit = 2661034568, 41
+visit = 2659205697, 41
+visit = 3196104257, 41
+visit = 2662351430, 41
+log = 30000, 0
+
+interface = 3
+
+[mPlayer]
+can_dock = 1
+can_tl = 1
+ship_type_killed = 2917601664, 10
+ship_type_killed = 2151746432, 11
+ship_type_killed = 2650442112, 15
+ship_type_killed = 3074863431, 7
+rm_completed = 0, 6
+total_cash_earned = 0.000000
+total_time_played = 17878.000000
+sys_visited = 2208796239
+sys_visited = 2208818767
+sys_visited = 2745692751
+sys_visited = 2745633359
+base_visited = 2804956685
+base_visited = 2805988874
+base_visited = 2804923906
+base_visited = 2808642565
+base_visited = 2809674765
+base_visited = 2725952648
+base_visited = 2808888583
+base_visited = 2809593098
+base_visited = 2813606663
+holes_visited = 2541458309
+
+[StoryInfo]
+ship_bought = true
+Mission = No_Mission
+MissionNum = 41
+delta_worth = -1.000000
+
+[Time]
+seconds = 17979.5
+
+[locked_gates]

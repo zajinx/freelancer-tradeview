@@ -168,14 +168,30 @@ It needs PowerShell 7. It brings the build up to date, then goes through these:
 With `-Archive` it takes that file, only reads it, and leaves the last part out. Without it, it makes an archive first. As long as there
 are places marked "TO FILL IN", that is a trial and no release, and the last lines say so.
 
+## The pictures in this wiki
+
+```powershell
+.\scripts\take-pictures.ps1 -GameDir '<your Freelancer folder>'
+.\scripts\take-pictures.ps1 -GameDir '<your Freelancer folder>' -OutDir .\build\try   # to look at them first
+```
+
+It starts the stand-in twice, at 1920 x 1080, with the data of that install, which it only reads, and the saves of a made-up pilot. It
+goes through the steps in `tests\pictures\visited.txt` and `everything.txt`, cuts the window out of the screen, and writes the pictures
+to `docs\wiki\images`. It takes about a minute, and uses the DLL that was built last. If one step fails, no picture is replaced.
+
+- **What a picture has to show** is in the comment under it in the page, `<!-- PICTURE: ... -->`. Look at each one before you commit it.
+- **The pilot's career** is written by `tests\pictures\make_career.py`. No picture shows anybody's real saves.
+- `map-legend.png` is the one picture that is not made this way.
+
 ## Settings for the tests
 
-These lines in `TradeView.ini` are there for the tests. They are not in the file that is shipped. They work in every build, also in the
-one players have. None of them writes to the game or to a save. What they can do is make the plugin read other folders, wait, or fail and
-switch its window off until the next start. With `test_save_dir` the saves of that other folder go into `computer.db`, if
-`remember` is on.
+These lines in `TradeView.ini` are there for the tests. They are not in the file that is shipped. None of them writes to the game or to a
+save. What they can do is make the plugin read other folders, wait, or fail and switch its window off until the next start. With
+`test_save_dir` the saves of that other folder go into `computer.db`, if `remember` is on.
 
-<!-- TO DECIDE: whether the build that players get still knows the test_ lines. If it does not: change the paragraph above, the last paragraph under "Not in the file" in Settings.md, and what CONTRIBUTING.md says of settings for tests, and say how a build that knows them is made. Then take out this comment. -->
+**They work in every build, also in the one players have, and that is on purpose.** The DLL that is tested has to be the DLL that is
+shipped: the release's test, the flight in the game and the upload all take one and the same archive. A second kind of build without these
+lines would be one that nobody has flown.
 
 | Line | What it does |
 |---|---|
