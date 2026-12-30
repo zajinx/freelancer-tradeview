@@ -18,6 +18,7 @@ constexpr ImVec4 Rgb(int red, int green, int blue, float alpha = 1.0f)
 
 constexpr ImVec4 Text = Rgb(135, 195, 224);     // ordinary text (what ImGui::Text uses); the game's own value
 constexpr ImVec4 Dim = Rgb(108, 154, 180);      // hints, and what matters less (what ImGui::TextDisabled uses)
+constexpr ImVec4 Off = Rgb(108, 154, 180, 0.8f);     // the name of a tab whose page is switched off
 constexpr ImVec4 Bright = Rgb(220, 244, 255);   // titles and headings
 constexpr ImVec4 Accent = Rgb(245, 234, 82);    // what is selected or active; the game's own value
 constexpr ImVec4 Good = Rgb(112, 214, 96);      // friendly, allowed, a gain

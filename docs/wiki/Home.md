@@ -3,12 +3,13 @@
 TradeView is a mod for **Freelancer: HD Edition**. It adds a window to the game, opened with
 **F11**, that works as your ship's computer: it lists trade routes for your ship, shows what every
 base sells and what people there say, finds goods by name, draws the way on a star map, tells you how
-the factions regard you and how to change that, weighs the risks of smuggling, and keeps a log of your
-career.
+the factions regard you and how to change that, weighs the risks of smuggling, keeps a log of your
+career, and shows what bases would pay in a living market.
 
 It knows your ship, your credits and where you have been, because it reads the game's save games. It
-only reads them. It changes nothing in the game or in your saves. What it writes, its log file and its
-memory, stays in a folder of its own.
+only reads them. As it ships, it changes nothing in the game or in your saves by itself. What it writes, its log file and its
+memory, stays in a folder of its own. One button, [Set waypoints](Map.md#waypoints-in-the-game), sets waypoints in the game when you press it, and one
+setting, [`economy = on`](Market.md#in-the-game-as-well), lets it change prices in the running game.
 
 ![The Trade Routes page with one route picked](images/trade-routes.png)
 
@@ -17,9 +18,10 @@ memory, stays in a folder of its own.
 
 ## Status
 
-This wiki describes version **0.5.0**. Its author flew it in the real game on 27 and 28 December 2026 and opened every page, without a
-fault. What was changed after that is tested outside the game only, in a stand-in for it. What that is, and what nobody has tried yet, is
-listed under [What is not tested](How-It-Works.md#what-is-not-tested).
+This wiki describes version **0.6.0**, which is not released yet. Its author flew it for half an hour on 29 December 2026, with the settings it
+ships with, and opened every page, and nothing went wrong. What came after that flight, the button **Set waypoints** and the levels of the ship's
+computer, was tried on 30 December on a copy of the game, in part, and is tested outside the game, in a stand-in for it. What nobody has tried yet is listed under
+[What is not tested](How-It-Works.md#what-is-not-tested).
 
 ## For players
 
@@ -35,6 +37,8 @@ listed under [What is not tested](How-It-Works.md#what-is-not-tested).
 | [Black Market](Black-Market.md) | Contraband: where it pays, how closely the ways are watched, whom to be on good terms with |
 | [The Ship's Log](The-Ships-Log.md) | Your career, flight by flight, and where your credits came from |
 | [The Ship's Memory](The-Ships-Memory.md) | How the log remembers saves the game has written over; privacy, backups, switching it off |
+| [Market](Market.md) | A living market: shortages, gluts, and prices that fall where you sell |
+| [Modules](Modules.md) | A separate pack that puts the ship's computer up for sale in the game, in six levels |
 | [Settings](Settings.md) | Every line of `TradeView.ini` |
 | [Troubleshooting and FAQ](Troubleshooting-and-FAQ.md) | When something does not work, and common questions |
 

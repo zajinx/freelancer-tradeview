@@ -1,0 +1,45 @@
+
+[Player]
+descrip_strid = 0
+tstamp = 31298787,2230530048
+name = Trent
+rank = 5
+house = -0.700000, li_n_grp
+house = 0.650000, li_p_grp
+money = 4700
+system = Bb01
+base = Bb01_01_Base
+location = 2473375237
+ship_archetype = 2969197572
+cargo = 2596081674, 12, , , 0
+cargo = 2866206539, 30, , , 0
+visit = 2761055938, 41
+visit = 2875038021, 41
+visit = 2885744709, 41
+visit = 2736347786, 41
+visit = 2869513864, 41
+visit = 2620, 65
+interface = 3
+
+[mPlayer]
+locked_gate = 2395864064
+can_dock = 2282106630
+ship_type_killed = 2969197572, 19
+rm_completed = 0, 5
+total_time_played = 35000.000000
+vnpc = 2532469505, 2893612934, 0, 2
+sys_visited = 2744098305
+sys_visited = 2945941506
+base_visited = 2947979524
+base_visited = 2897683912
+
+[StoryInfo]
+ship_bought = false
+Mission = Mission_13
+
+[Time]
+seconds = 35215
+
+[locked_gates]
+npc_locked_gate = 2720267148
+locked_gate = 2395864064

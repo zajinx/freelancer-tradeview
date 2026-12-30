@@ -7,6 +7,7 @@
 
 #include "flhash.h"
 #include "ini_reader.h"
+#include "landing.h"
 
 namespace fl {
 namespace {
@@ -31,19 +32,9 @@ fs::path Join(const fs::path& folder, std::string_view relative)
 std::vector<int> Neighbours(const Universe& universe, const JumpFilter& filter, int system)
 {
     std::vector<int> out;
-    const bool ownList = filter.closed != nullptr && filter.closed->size() == universe.jumps.size();
-    for (size_t i = 0; i < universe.jumps.size(); ++i) {
-        const Jump& jump = universe.jumps[i];
-        if (jump.from != system)
-            continue;
-        if (filter.gatesOnly && jump.kind != JumpKind::Gate)
-            continue;
-        if (filter.avoidLocked && (ownList ? (*filter.closed)[i] != 0 : jump.locked))
-            continue;
-        if (filter.known != nullptr && !filter.known->Jump(static_cast<int>(i)))
-            continue;
-        out.push_back(jump.to);
-    }
+    for (size_t i = 0; i < universe.jumps.size(); ++i)
+        if (universe.jumps[i].from == system && LetsThrough(universe, filter, static_cast<int>(i)))
+            out.push_back(universe.jumps[i].to);
     return out;
 }
 
@@ -152,8 +143,9 @@ bool LoadUniverse(const GameFiles& files, Universe* out, std::string* error)
         error->clear();
     std::string reason;
 
-    // Which archetypes are gates and which are holes.
+    // Which archetypes are gates and which are holes, and what a ship can dock with at each.
     std::unordered_map<std::string, JumpKind> kinds;
+    std::unordered_map<std::string, unsigned> docks;
     for (const fs::path& path : files.solar) {
         IniFile ini;
         if (!LoadIni(path, &ini, &reason)) {
@@ -168,6 +160,9 @@ bool LoadUniverse(const GameFiles& files, Universe* out, std::string* error)
                 kinds[ToLower(section.Str("nickname"))] = JumpKind::Gate;
             else if (EqualsNoCase(type, "JUMP_HOLE"))
                 kinds[ToLower(section.Str("nickname"))] = JumpKind::Hole;
+            unsigned& has = docks[ToLower(section.Str("nickname"))];
+            for (const IniEntry* entry : section.All("docking_sphere"))
+                has |= DockOf(entry->Str());
         }
     }
 
@@ -239,6 +234,7 @@ bool LoadUniverse(const GameFiles& files, Universe* out, std::string* error)
     // flies there.
     enum class Described { No, FromElsewhere, FromItsOwnSystem };
     std::vector<Described> described(out->bases.size(), Described::No);
+    std::vector<char> ledInto(out->bases.size(), 0);  // whether some object says that ships dock with the base there
     for (size_t index = 0; index < out->systems.size(); ++index) {
         System& system = out->systems[index];
         if (system.file.empty()) {
@@ -278,6 +274,13 @@ bool LoadUniverse(const GameFiles& files, Universe* out, std::string* error)
             const int leadsTo = baseIndex >= 0 || section.Str("dock_with").empty() ? baseIndex : out->FindBase(section.Str("dock_with"));
             if (leadsTo >= 0)
                 out->bases[static_cast<size_t>(leadsTo)].doors.emplace_back(section.Str("nickname"));
+            // Ships dock with it only by that line: an object that has "base" alone lets nobody in.
+            const int docksWith = section.Str("dock_with").empty() ? -1 : out->FindBase(section.Str("dock_with"));
+            if (docksWith >= 0) {
+                const auto has = docks.find(ToLower(section.Str("archetype")));
+                out->bases[static_cast<size_t>(docksWith)].docks |= has != docks.end() ? has->second : static_cast<unsigned>(Dock::NotKnown);
+                ledInto[static_cast<size_t>(docksWith)] = 1;
+            }
 
             const IniEntry* destination = section.Find("goto");
             if (destination == nullptr || destination->Str().empty())
@@ -300,6 +303,13 @@ bool LoadUniverse(const GameFiles& files, Universe* out, std::string* error)
         std::sort(system.factions.begin(), system.factions.end());
         system.factions.erase(std::unique(system.factions.begin(), system.factions.end()), system.factions.end());
     }
+    // What leads into a base can lie in any system: with one that could not be read, any base may have a dock there.
+    // And where ships dock with a base and nothing there has a dock (beside one that has, it is decoration), what the
+    // game does with a ship was not read: its check has an answer of its own for such an object. Not known, so open.
+    const bool allRead = std::all_of(out->systems.begin(), out->systems.end(), [](const System& system) { return system.read; });
+    for (size_t i = 0; i < out->bases.size(); ++i)
+        if (!allRead || (ledInto[i] != 0 && out->bases[i].docks == 0))
+            out->bases[i].docks |= Dock::NotKnown;
     return true;
 }
 
@@ -323,6 +333,19 @@ HopTable CountHops(const Universe& universe, const JumpFilter& filter)
             hops[from * count + to] = distance[to];
     }
     return HopTable(static_cast<int>(count), std::move(hops));
+}
+
+bool LetsThrough(const Universe& universe, const JumpFilter& filter, int jump)
+{
+    if (jump < 0 || static_cast<size_t>(jump) >= universe.jumps.size())
+        return false;
+    const Jump& by = universe.jumps[static_cast<size_t>(jump)];
+    if (filter.gatesOnly && by.kind != JumpKind::Gate)
+        return false;
+    const bool ownList = filter.closed != nullptr && filter.closed->size() == universe.jumps.size();
+    if (filter.avoidLocked && (ownList ? (*filter.closed)[static_cast<size_t>(jump)] != 0 : by.locked))
+        return false;
+    return filter.known == nullptr || filter.known->Jump(jump);
 }
 
 std::vector<int> ShortestPath(const Universe& universe, int from, int to, const JumpFilter& filter)

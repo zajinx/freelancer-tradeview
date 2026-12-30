@@ -19,6 +19,10 @@ struct MarketGood {
     double multiplier = 1.0;  // what the good costs here: TraderPrice(its own price, this)
 };
 
+// Whether anything can be bought there, for a price that must never move (fldata/economy.h). The line says it twice, by its flag and by its
+// stock. In the game's own files the two always agree; where a mod has them disagree, the game may go by either, so either is enough.
+inline bool HasForSale(const MarketGood& line) { return line.sells || line.stockMin > 0 || line.stockMax > 0; }
+
 struct BaseMarket {
     std::vector<MarketGood> goods;
 };

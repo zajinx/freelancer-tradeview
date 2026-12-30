@@ -1,3 +1,10 @@
 # Every file is stored exactly as it is. The project keeps LF line endings by its own rule, and the
 # test fixtures (game files, save games) must keep their bytes.
 * -text
+
+# The exception to LF: what a player of the module pack starts or opens. cmd.exe can misread a .bat file with LF alone, and an older
+# Notepad shows such a README as one line. pack\make_pack.py writes them so too, and pack\test_pack.py looks.
+/pack/player/*.bat text eol=crlf
+/pack/player/README.txt text eol=crlf
+/pack/TradeView-modules/*.bat text eol=crlf
+/pack/TradeView-modules/README.txt text eol=crlf

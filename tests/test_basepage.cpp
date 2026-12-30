@@ -159,7 +159,7 @@ TEST(base_page_of_a_base_that_only_a_mission_brings)
     CHECK_EQ(page(&lore).storyOwner, index.factions.Find("li_n_grp"));
     CHECK(!page(&lore).ownerUnread);
     CHECK_EQ(page(&lore).description.size(), size_t(2));
-    CHECK(base.owner.empty() && base.idsInfo == 0);  // which would make it a place to trade at
+    CHECK(base.owner.empty() && base.idsInfo == 0);  // the page has written nothing into the index
     CHECK(page(nullptr).storyOwner == -1 && !page(nullptr).ownerUnread && page(nullptr).description.empty());  // not read yet
 
     lore.storyBases[0].faction = "no_such_grp";

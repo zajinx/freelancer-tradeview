@@ -86,7 +86,7 @@ TEST(c3h_fable_config_numbers_take_a_note_and_are_said_when_they_are_none)
 TEST(c3h_fable_config_however_many_are_wrong_each_is_said)
 {
     std::string lines;
-    const char* const names[] = {"show", "hotkey", "ui_scale", "font", "fade_ms", "sounds", "sound_volume", "remember", "mouse_speed", "mouse", "log_level", "diagnostics", "diagnostics_tab", "live"};
+    const char* const names[] = {"show", "hotkey", "ui_scale", "font", "fade_ms", "sounds", "sound_volume", "remember", "economy", "economy_strength", "modules", "mouse_speed", "mouse", "log_level", "diagnostics", "diagnostics_tab", "live"};
     for (const char* name : names)
         lines += std::string(name) + " = " + std::string(30, 'x') + " ; note\r\n";
     const std::string said = ReadLines(lines).notUnderstood;

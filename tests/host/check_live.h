@@ -11,7 +11,9 @@
 //   nogame   no single-player game is running: multiplayer first, then the main menu
 //   off      the ini says nothing about the probe (no live key at all)
 //   other    the ini has the key with a value that is not probe
-// The last two have nothing more to do for the probe, and so they are also where the orders of key messages are gone through
+//   prices, preview, economy, failing   the economy's writer, without the probe: see check_economy_writer.h
+//   waypoints, waypoints-off            the Map's button for the game's own navigation, likewise: see check_waypoints.h
+// off and other have nothing more to do for the probe, and so they are also where the orders of key messages are gone through
 // (check_c3h_fable.h, and HoldTheHotkey): off with F11 as the hotkey, other with a letter. No other run does that.
 
 using LiveGetModuleHandleW_t = HMODULE(WINAPI*)(LPCWSTR);
@@ -92,6 +94,8 @@ void PutAPilotThere()
     g.pilotThere = true;
 }
 
+void PutMarketsThere();  // check_economy_writer.h
+
 // Right after the plugin is loaded, before the first frame.
 void PrepareLive(const Run& run, HMODULE plugin, const std::wstring& folder)
 {
@@ -103,6 +107,8 @@ void PrepareLive(const Run& run, HMODULE plugin, const std::wstring& folder)
         PutAPilotThere();  // where nothing may be read there is something to read
     if (run.live == "nogame")
         SetFakeMultiPlayer(true);
+    if (run.live == "prices" || run.live == "preview" || run.live == "economy" || run.live == "failing")
+        PutMarketsThere();
     if (run.live == "fault")
         strcpy_s(g_fake->faultIn, "InspectCash");
 
@@ -301,6 +307,9 @@ void CheckLiveOff()
     Check(g_fake->calls == 0, "live: and none was called (%d)", g_fake->calls);
 }
 
+#include "check_economy_writer.h"
+#include "check_waypoints.h"
+
 int RunLiveTest(const Run& run)
 {
     g_expectFault = false;
@@ -309,10 +318,16 @@ int RunLiveTest(const Run& run)
         else if (run.live == "missing") CheckLiveMissing();
         else if (run.live == "fault") CheckLiveFault();
         else if (run.live == "nogame") CheckLiveNoGame();
+        else if (run.live == "prices") CheckEconomyPrices();
+        else if (run.live == "preview") CheckEconomyPreview();
+        else if (run.live == "economy") CheckEconomyOfTheSaves(run);
+        else if (run.live == "failing") CheckEconomyFailing(run);
+        else if (run.live == "waypoints") CheckWaypoints(run);
+        else if (run.live == "waypoints-off") CheckWaypointsOff(run);
         else CheckLiveOff();
     }
     CheckStateSoFar("live");
-    if (run.live != "fault")
+    if (run.live != "fault" && run.live != "failing")
         Check(!LogHas("fault 0x"), "log: no fault");
     Check(!LogHas("imgui assertion failed") && !LogHas("stays off"), "log: no assertion, and the overlay was not switched off");
 

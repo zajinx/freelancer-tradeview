@@ -100,7 +100,7 @@ TEST(universe_lists_systems_and_bases)
     CHECK(fl::LoadUniverse(Files(), &universe, &error));
     CHECK_EQ(error, std::string());
     CHECK_EQ(universe.systems.size(), size_t(5));
-    CHECK_EQ(universe.bases.size(), size_t(4));
+    CHECK_EQ(universe.bases.size(), size_t(7));
     if (universe.systems.size() == 5) {
         CHECK_EQ(universe.systems[0].nickname, std::string("Aa01"));
         CHECK_EQ(universe.systems[0].idsName, 65546u);
@@ -113,7 +113,7 @@ TEST(universe_lists_systems_and_bases)
         CHECK_EQ(universe.systems[1].visit, 0);
         CHECK_EQ(universe.systems[4].visit, 128);
     }
-    if (universe.bases.size() == 4) {
+    if (universe.bases.size() == 7) {
         CHECK_EQ(universe.bases[1].nickname, std::string("Bb01_01_Base"));
         CHECK_EQ(universe.bases[1].idsName, 65538u);
         CHECK_EQ(universe.bases[1].system, 1);
@@ -191,8 +191,8 @@ TEST(universe_a_jump_to_an_unknown_system_is_left_out_with_a_warning)
 TEST(universe_a_base_takes_its_owner_and_infocard_from_its_object)
 {
     const fl::Universe universe = Loaded();
-    CHECK_EQ(universe.bases.size(), size_t(4));
-    if (universe.bases.size() != 4)
+    CHECK_EQ(universe.bases.size(), size_t(7));
+    if (universe.bases.size() != 7)
         return;
     // Two objects are this base, a planet and its docking ring: the first one counts.
     CHECK_EQ(universe.bases[0].owner, std::string("li_n_grp"));
@@ -202,8 +202,11 @@ TEST(universe_a_base_takes_its_owner_and_infocard_from_its_object)
     CHECK_EQ(universe.bases[1].idsInfo, 131085u);
     CHECK_EQ(universe.bases[2].owner, std::string("nobody_grp"));  // whether there is such a faction is not known here
     CHECK_EQ(universe.bases[2].idsInfo, 131091u);
-    CHECK_EQ(universe.bases[3].owner, std::string());  // no object is this base
-    CHECK_EQ(universe.bases[3].idsInfo, 0u);
+    for (const size_t nobodys : {size_t(3), size_t(6)}) {  // a ring that docks with it, and no object at all: none is the base
+        CHECK_EQ(universe.bases[nobodys].owner, std::string());
+        CHECK_EQ(universe.bases[nobodys].idsInfo, 0u);
+    }
+    CHECK_EQ(universe.bases[4].owner, std::string("li_p_grp"));
 }
 
 TEST(universe_a_system_lists_the_factions_of_its_zones)

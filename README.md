@@ -2,8 +2,8 @@
 
 TradeView adds a ship's computer to Freelancer: a window, opened in the game with F11, with trade routes for your
 ship, the market, news and rumours of every base, a search for goods, a star map, your standing with every faction and
-how to improve it, the risks of smuggling, and a log of your career, flight by flight. It knows your ship and where you
-have been from the game's save games, which it only reads; it changes nothing in the game or in your saves.
+how to improve it, the risks of smuggling, a log of your career, flight by flight, and a living market. It knows your ship and where you
+have been from the game's save games, which it only reads. As it ships, it changes nothing in the game or in your saves.
 
 ![The Trade Routes page with one route picked](docs/wiki/images/trade-routes.png)
 <!-- PICTURE: docs/wiki/images/trade-routes.png: the same picture as on the wiki's page Home -->
@@ -16,10 +16,11 @@ have been from the game's save games, which it only reads; it changes nothing in
 
 *Test runs with the real game's data and a made-up pilot, the first two with everything shown.*
 
-**Version 0.5.0.** Its author flew it in the real game on 27 and 28 December 2026, at 2560 x 1600 with DxWrapper and ReShade. Every page
-was opened, and a route and a smuggling run were picked, shown on the map and cleared, without a fault. What was changed after that is
-tested outside the game only, in a stand-in for it, and some things no flight has tried yet: see
-[Not tested, and known limits](#not-tested-and-known-limits).
+**Version 0.6.0.** It is not released yet. Its author flew it for half an hour on 29 December 2026, with the settings it ships with. Every page was
+opened, and nothing went wrong. Version 0.5.0 was flown before that, on 27 and 28 December, both at 2560 x 1600 with DxWrapper and ReShade. The
+button **Set waypoints**, the levels of the ship's computer and the living market's own prices were tried on 30 December, on a copy of the game, in part.
+Some things nobody has tried yet: see [Not tested, and known limits](#not-tested-and-known-limits).
+What is new is in the [version history](docs/wiki/Version-History.md).
 
 The [wiki](docs/wiki/Home.md) has a page for everything below. The archive of a release holds none of these documents, only a short
 `README.txt` about installing and removing.
@@ -84,13 +85,17 @@ everything, set `show = all`.
 | **Trade Routes** | What to buy where and where to sell it, best profit first, for your hold and your credits. Leaves out closed gates and hostile bases, and marks cargo that somebody on the way scans for |
 | **Stations** | One base: what it sells and buys, what it asks of you, its description, news and rumours |
 | **Items** | Find a good by name, and see who sells and who buys it |
-| **Map** | The game's star map with your place, the connections you know and the route or smuggling run you picked |
+| **Map** | The game's star map with your place, the connections you know and the route or smuggling run you picked. A button puts that way into the game's own navigation |
 | **Reputation** | How every faction regards you, how that changed, and what would improve it: bribes, jobs, fights, with places and about how many |
 | **Black Market** | Contraband: where it pays, three ways to fly it and how closely they are watched, whom to be on good terms with |
 | **Log** | Your career flight by flight, and a ledger: where the credits came from, your best runs, the goods you traded |
+| **Market** | What goods would cost if trading moved their prices: shortages, gluts, and what your own loads have done. As it ships it only shows that |
 
 The game writes over its own saves. TradeView remembers what each of them said, so that the log goes back further than your
 save folder: see [The Ship's Memory](docs/wiki/The-Ships-Memory.md).
+
+A separate pack puts the computer up for sale in the game, as equipment for your ship, in six levels that each add a page. Without it, every page works
+from the start: see [Modules](docs/wiki/Modules.md).
 
 ## Settings
 
@@ -105,7 +110,11 @@ They are in `EXE\TradeView.ini` and are read when the game starts.
 | `fade_ms` | `120` | Time to fade in, in thousandths of a second |
 | `sounds` | `game` | `game` or `off` |
 | `sound_volume` | `1.0` | On top of the game's own volume |
-| `remember` | `on` | `off`: the log and the charts know only the saves that are in the folder now |
+| `remember` | `on` | `off`: the log and the charts know only the saves that are in the folder now, and there is no living market |
+| `economy` | `preview` | `preview`: the tab Market shows a living market, the game charges its own prices. `on`: the game charges the living ones. `off`: none |
+| `economy_strength` | `1.0` | How far that market moves prices, 0.25 to 2 |
+| `modules` | `auto` | Only with the module pack. `all`: every page works without buying the ship's computer |
+| `waypoints` | `on` | `off`: the Map has no button that sets waypoints in the game |
 | `mouse_speed` | `1.0` | Speed of the pointer |
 | `mouse` | `auto` | `auto`, `dinput` or `window` |
 | `log_level` | `1` | Meant for how much goes into the log. In this version every value writes the same |
@@ -124,19 +133,32 @@ files beside it while it is in use. A memory that cannot be used is renamed, not
 pilot's name, places and credits, and is not encrypted. Nothing is written into the game's folder or your saves. TradeView does not use
 the network. Every file it can make is listed in [How it works](docs/wiki/How-It-Works.md#what-it-writes).
 
-**In the running game** it changes no credits, no cargo, no standing and nothing else of the game's data. The calls for the picture and
+**In the running game** it changes no credits, no cargo, no standing and, as it ships, nothing else of the game's data. If you set `economy = on`, it
+changes the prices of trade goods, in single player only, until the game is closed: see [Market](docs/wiki/Market.md#in-the-game-as-well). If you press
+**Set waypoints** on the Map, it replaces the waypoints of the game's navigation, in single player only: see [Map](docs/wiki/Map.md#waypoints-in-the-game). The calls for the picture and
 the mouse, and the messages for the game's window, pass through TradeView first. And there is one thing it asks of Windows: to keep 32 KB
 of the game's stack in reserve, which is memory that every running program works with. If TradeView ever used that memory up by a mistake
 of its own, the fault can then be caught and the window switched off, where otherwise the game would end. You notice nothing of it.
 
 ## Not tested, and known limits
 
-- What was changed after 0.5.0 was flown is tested outside the game only. Most of all these two: prices are cut to whole credits, as the
-  game does it, and the log leaves out of a flight's amount what was bought at its end for the way on.
-- **A known fault of 0.5.0:** with everything shown, Trade Routes, Items and the Map also offer the "Asteroid Miner" bases and a few
-  places of the story. A player's ship cannot land at them: the miners have moorings for transports only. Pass over routes that begin
-  or end there. With only the places you have visited shown, they do not appear. The next version leaves them out.
-- Prices are worked out from the game's files. Nobody has compared them with the trading screen yet.
+- The button **Set waypoints** was tried once, on a copy of the game: the game showed the waypoints, and **Clear** took them out. Nobody has flown along them, and what a
+  mission or the story does to them was only read in the game's code. That they lead to where you buy first, if that is in another system, came later and has not been in the game.
+- Of the six levels of the ship's computer only the Mk1 and the Mk2 have been bought, once, on a copy of the game. They worked, and the pack could be
+  taken out again. What a dealer pays for an old level and how it goes with HD-Diversity's armor nobody has seen: see
+  [Modules](docs/wiki/Modules.md#what-has-been-seen-in-the-game).
+- `economy = on` was tried twice, for a few minutes each, on a copy of the game, the second time with the living market's own prices. They were set, read back
+  in the game and put back, and TradeView's pages went by them. Nobody landed at a trader while they were in force, so whether he asks them has not been seen.
+- With `economy = on` the log still reckons what a load cost or brought with the prices in the game's files. The credits before and after are exact.
+- What was changed after 0.5.0 was flown was in the flight of 0.6.0, but nobody has checked it there. This holds for everything in 0.5.1: which bases a player's ship
+  can land at, which columns a list of round trips keeps, where the log's ledger says "about", and what the parts of a ship bring that is
+  traded in. It also holds for what came into 0.5.0 between its flights and its release, most of all these two: prices are cut to whole
+  credits, as the game does it, and the log leaves out of a flight's amount what was bought at its end for the way on.
+- Where a player's ship can land is worked out from the game's files, by the rule in the game's code. Nobody has tried it in flight. A
+  plugin of another mod that changes this rule is not noticed.
+- Prices are worked out from the game's files. Nobody has compared them with the trading screen yet. The log uses today's prices for old
+  flights too: after a mod has changed prices, what it says of old trades can change.
+- What used equipment brings, 0.3 of its price, was read in the game's code. The equipment dealer's screen shows it for some parts of a ship; no save has yet.
 - Multiplayer has not been tried. TradeView knows only single-player saves, so on a server it would show the pilot of the newest of those.
   A server may also refuse an added DLL, or have rules against helpers like this one.
 - HD Edition with dgVoodoo or the old Direct3D 8 file has not been tried, only DxWrapper with ReShade.
@@ -151,7 +173,8 @@ of its own, the fault can then be caught and the window switched off, where othe
 - Everything is as of the last save. The game saves by itself when you take off from a base, when you arrive in another system, and when a
   game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end it in space, it does
   not save, and when you land only where the story asks for it. That was read in the game's code. In the flight with 0.5.0 it saved at
-  take-off, on arriving in a system and on leaving the game while docked; the rest nobody has watched yet.
+  take-off, on arriving in a system and on leaving the game while docked, and with 0.6.0 on loading another game while docked; the rest nobody has
+  watched yet.
 
 ## When something goes wrong
 
@@ -177,8 +200,8 @@ Visual Studio 2022 or its Build Tools with "Desktop development with C++". CMake
 .\scripts\run-unit-tests.ps1     # the tests of the library that reads the game's files
 .\scripts\run-host-test.ps1      # the tests of the window, in a stand-in for the game
 .\scripts\run-install-test.ps1   # the tests of install.ps1 (needs PowerShell 7)
-.\scripts\make-release.ps1       # builds once more and packs the archive that players download (PowerShell 7)
-.\scripts\run-release-test.ps1   # tests that archive (PowerShell 7)
+.\scripts\make-release.ps1       # builds once more and packs the two archives that players download (PowerShell 7, Python 3)
+.\scripts\run-release-test.ps1   # tests those archives (PowerShell 7, Python 3)
 ```
 
 No test starts the game or changes an install. With `-GameDir '<your Freelancer folder>'` the unit tests also read a real
@@ -197,7 +220,7 @@ ReShade files.
 TradeView is written by AI. Anthropic's Claude models worked on it as agents: one planned the work, handed it out and put the parts
 together; others wrote the code, the tests and these documents. Each part of 0.5.0 was then examined by independent reviewers, agents on
 two different Claude models, and what they found went back to be put right. ZaJinx directs the work, decides what TradeView does, and
-flies it in the game.
+flies it in the game. What was tried on a copy of the game on 30 December, one of the agents did: it steered the game and read the pictures and the log.
 
 It is tested by automated tests, and in a stand-in for the game that loads the real DLL. What has not been tried in the game itself is
 under [Not tested, and known limits](#not-tested-and-known-limits).

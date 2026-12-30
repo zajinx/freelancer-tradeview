@@ -26,6 +26,10 @@ belong to one whose name in the game is blank.)
 If the story has closed the station, a red line says so: "It is closed by the story for now: you cannot dock there." If you are docked in
 it: "... once you have left, you cannot dock again." In the list you read it by pointing at the name.
 
+With `show = all` the list also has bases where no ship of yours can land. A grey line says why: "Player ships cannot land here: there
+are only moorings, for transports and other big ships." or "Nothing in space leads here." What such a base trades is in the game's files, but
+you cannot land there to trade it. See [How it works](How-It-Works.md#where-you-can-land).
+
 Click the system to see its bases in the list, or the owner to open their page in [Reputation](Reputation.md).
 
 "Hostile" does not promise that the base will refuse you. That has not been checked in the game. What you can do about it is
@@ -43,6 +47,9 @@ on the page [Reputation](Reputation.md).
 meet is red and the line is dimmed. Point at it to read why, for example "Needs level 12; you are level 4."
 
 Click a line to open that good in [Items](Items.md).
+
+A small arrow beside a price means that it is not what the good usually costs here. That happens only with
+[`economy = on`](Market.md#the-other-pages-go-by-what-the-trader-asks). Point at the line to read the usual price.
 
 ## Description
 

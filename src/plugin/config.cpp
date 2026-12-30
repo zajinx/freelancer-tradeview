@@ -96,13 +96,13 @@ struct Word {
     bool Is(const wchar_t* word) const { return _wcsicmp(text, word) == 0; }
 };
 
-// Remembers it for the log, which is not open yet.
-void NotUnderstood(const wchar_t* key, const Word& word)
+// Remembers it for the log, which is not open yet. `readAs` is said after it where that is not what the setting ships with.
+void NotUnderstood(const wchar_t* key, const Word& word, const wchar_t* readAs = L"")
 {
     char* const said = g_cfg.notUnderstood;
     const size_t used = strlen(said);
     wchar_t item[64] = L"";
-    _snwprintf_s(item, _TRUNCATE, L"%s%s = %.24s", used > 0 ? L", " : L"", key, word.text);
+    _snwprintf_s(item, _TRUNCATE, L"%s%s = %.24s%s", used > 0 ? L", " : L"", key, word.text, readAs);
     if (word.text[0] != L'\0' && WideCharToMultiByte(CP_UTF8, 0, item, -1, said + used, static_cast<int>(sizeof(g_cfg.notUnderstood) - used), nullptr, nullptr) == 0)
         said[used] = '\0';  // no room for it
 }
@@ -131,6 +131,19 @@ int ReadChoice(const wchar_t* key, int usual, std::initializer_list<const wchar_
     }
     NotUnderstood(key, word);
     return usual;
+}
+
+// modules = auto or all. A word that is neither ("off", for one) means all: whoever wrote it did not want what the setting ships
+// with, and a page that is on by mistake does no harm, while one that is off by mistake is missed.
+bool ReadAllModules()
+{
+    const wchar_t* const key = L"modules";
+    const Word word(key);
+    if (word.text[0] == L'\0' || word.Is(L"auto"))
+        return false;
+    if (!word.Is(L"all"))
+        NotUnderstood(key, word, L" (read as all)");
+    return true;
 }
 
 double ReadNumber(const wchar_t* key, double usual, double low, double high)
@@ -199,8 +212,13 @@ void LoadConfig(HMODULE self)
     g_cfg.testSoundSilent = ReadInt(L"test_sound_silent", 0) != 0;
 
     g_cfg.remember = ReadSwitch(L"remember", g_cfg.remember);
+    g_cfg.economy = static_cast<EconomyMode>(ReadChoice(L"economy", static_cast<int>(g_cfg.economy), {L"off", L"preview", L"on"}));
+    g_cfg.economyStrength = static_cast<float>(ReadNumber(L"economy_strength", g_cfg.economyStrength, 0.25, 2.0));
+    g_cfg.allModules = ReadAllModules();
+    g_cfg.waypoints = ReadSwitch(L"waypoints", g_cfg.waypoints);
 
     g_cfg.liveProbe = ReadSwitch(L"live", g_cfg.liveProbe, L"probe", false);
+    g_cfg.testEconomyFactor = static_cast<float>(ReadNumber(L"test_economy_factor", 0.0, 0.0, 20.0));
     g_cfg.mouseMode = static_cast<MouseMode>(ReadChoice(L"mouse", static_cast<int>(MouseMode::Auto), {L"auto", L"dinput", L"window"}));
     g_marked = std::wstring();
 }

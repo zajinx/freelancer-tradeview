@@ -115,7 +115,7 @@ TEST(page_black_market_the_list_of_what_cannot_be_flown)
         window.frame.pilot = &player.pilot;
         window.frame.patrols = &MiniPatrols();
         const std::string text = window.Draw();
-        CHECK(Has(Said("ui: black market: 1 goods, "), "0 runs open, 2 runs closed"));
+        CHECK(Has(Said("ui: black market: 1 goods, "), "0 runs open, 3 runs closed"));
         return text;
     };
     std::string text = list();

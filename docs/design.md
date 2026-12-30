@@ -1,6 +1,6 @@
 # TradeView for Freelancer: HD Edition — design
 
-Last brought up to date: 2026-12-28, for version 0.5.0.
+Last brought up to date: 2026-12-30, for version 0.6.0 (not released).
 
 | Version | What it brought | State |
 |---|---|---|
@@ -9,6 +9,8 @@ Last brought up to date: 2026-12-28, for version 0.5.0.
 | 0.3.0 | Only what the player has visited; pictures of the goods | Run in the game |
 | 0.4.0 | The ship's computer: the pilot, factions, rumours, sounds, the game's look, Map, Log | Never run in the game by itself; what it brought was flown with 0.5.0 |
 | 0.5.0 | Reputation, Black Market, a new Log, the ship's memory | Run in the game: [0.5.0 in the game](#050-in-the-game-2026-12-27-and-28) |
+| 0.5.1 | [Corrections to 0.5.0](#corrections-to-050-051-2026-12-28): where a ship can land, the columns of round trips, prices in the log | Never run in the game by itself; what it brought was flown with 0.6.0 |
+| 0.6.0 | A living market, on a page and, if the player wants it, in the game; the computer as a thing to buy, in six levels that each add a page | Run in the game as it ships: [0.6.0 in the game](#060-in-the-game-2026-12-29). What came after that flight was tried [on a copy of the game](#on-a-copy-of-the-game-2026-12-30), in part |
 
 No file of the game or of HD Edition is changed except for the one line in `dacom.ini`.
 
@@ -228,6 +230,7 @@ game process. It opens files for reading only. `fldata_tests.exe` is its test pr
 | `ini_reader`, `bini_reader` | The text dialect described in section 3; the binary form is read automatically when a file starts with `BINI` |
 | `universe` | `LocateGameFiles` follows `EXE\freelancer.ini`. Systems, bases, and one `Jump` per object with a `goto`: gate or hole from the archetype's type in `solararch.ini`, locked or not from the hashes in `initialworld.ini`. `CountHops` and `ShortestPath` take a `JumpFilter` (gates only, avoid locked) |
 | `resources` | Names (`RT_STRING`) and infocards (`RT_HTML`, turned into plain text) from the resource DLLs, mapped as data so none of their code runs. UTF-8 out |
+| `landing` | Whether a ship of the player can land at a base, and why not: `LandingAt(index, pilot, base)`, `WhyNoLanding`. The one place that says so; every page asks it. Goes by the objects' `dock_with`, their archetypes' `docking_sphere` and the ship's `mission_property`, all read into `Base::docks` and `Ship::docks`. What is not known counts as open |
 | `goods`, `market` | Goods, equipment and ships; each base's market lines, added up across the market files |
 | `index` | `BuildIndex(exeDir)` loads all of the above once: display names, list prices (a ship package is its hull plus what is fitted), cargo volumes, `Offer(base, good)`, `PriceAt(base, good)`. Every price is made there, in whole credits, by `TraderPrice` (`market`) |
 | `routes` | `FindRoutes`: hold size, credits, longest trip in jumps, gates only, avoid locked, start in one system, round trips |
@@ -304,7 +307,7 @@ in the game once, on the day it was built (see "In the game" below).
 | `data/game_data` | On the first rendered frame, starts one below-normal-priority thread that runs `fl::BuildIndex` on the folder the game runs from, then publishes the finished index for good. A fault or an exception in there is caught: the tabs then say the data could not be read, and the game carries on |
 | `ui/trade_routes_tab` | Hold, credits, longest trip in jumps, gates only, avoid locked, round trip, start system. A table of every route, drawn row by row as it scrolls, sortable by any column; pointing at a row shows the whole route, with the systems passed through |
 | `ui/station_browser_tab` | System drop-down and name filter on the left; on the right the chosen base's commodities (sells / only buys, price), ships and equipment (price, level, standing) |
-| `ui/item_search_tab` | A search box; matches in name order, greyed where no base trades the thing; for the chosen one its list price, description (the infocard), who sells it (cheapest first, with level and standing) and who only buys it (best price first) |
+| `ui/item_search_tab` | A search box; matches in name order, greyed where no base trades the thing; for the chosen one its list price, description (the infocard), who sells it (cheapest first, with level and standing) and who only buys it (best price first); in both the bases no ship can land at come last |
 | Diagnostics tab | The step 1 test controls, shown while `diagnostics = 1`. The off-game test still drives them |
 
 Also changed: the window is sized to the screen and placed again whenever the screen changes
@@ -408,8 +411,8 @@ to them. Facts, all [M] on the development machine by reading the files:
 | The newest save looked at | 11 systems, 39 bases, 10 jump holes; every hash is a system, base or object of the install |
 | When the game saves | `AutoSave.fl` was rewritten within a minute of loading a game in the in-game run. By the game's code, read since: when the pilot leaves a base, after a jump, and when a game ends while the pilot is docked. The saves of the flight with 0.5.0 agree. See [references.md](references.md#when-the-game-writes-its-automatic-save) |
 
-`save_in_directory = true` should mean `EXE\..\SAVE` (from the FL++ documentation); that is [U],
-not seen in a real install yet.
+`save_in_directory = true` means `EXE\..\SAVE` (from the FL++ documentation). It was [U] here; since
+2026-12-30 it has been seen, on a copy of the game: it saved there, and the plugin found its saves.
 
 The rule, in `fl::MakeKnown`: a base is known if the player has landed on it; a system if it was
 entered or holds a base landed on; a connection if both its systems are known and, for a jump
@@ -516,7 +519,7 @@ in windowed mode, where the game may not have been in front.
 - Whether the game rewrites a save in place or through a temporary file is not known; the
   one-second settle rule and the "keep what was known" rule are there for either.
 - `save_in_directory = true`, scrambled saves from a non-FLHDE game and multiplayer were tested
-  with fixtures only.
+  with fixtures only. (The first has been in use on a copy of the game since, with 0.6.0.)
 
 ## The ship's computer: 0.4.0 (2026-12-26)
 
@@ -684,11 +687,14 @@ font texture.
 On one real save (a pilot part of the way through the story, with a hold of 35 and little money): 11 routes
 with the defaults, 3 of them marked as wanted by pirates, none as contraband; 14 of the 39 visited bases are
 hostile (35 of all 198). With everything shown and the test's made-up pilot, 263 of 40,790 routes are marked
-contraband.
+contraband. (Counted while bases no ship can land at were still offered. Without them the same window lists 35,175 routes [M]; how many of
+those are marked was not counted.)
 
-Since 0.5.0 a narrow table leaves columns out before it cuts a name (`ui/fit`): first the two prices, then the units, then the jumps; if
-that is not enough, the bases stand there without their systems. The tooltip and the strip have everything. At 800 x 600 this shows 7 of
-the 10 columns, for round trips 8 of 11; the narrowest table tested, 532 pixels, still cuts no name.
+Since 0.5.0 a narrow table leaves columns out before it cuts a name (`ui/fit`). If every column fits once the bases stand there without
+their systems and "Load back" with the good alone, nothing else goes: so no column is missing at 1920 x 1080 with any of the game's bases
+and any hold that is sold. Otherwise the two prices go first, then the units, then the jumps, and if that is not enough, the systems too.
+The tooltip and the strip have everything. At 800 x 600 this shows 7 of the 10 columns, for round trips 8 of 11; the narrowest table tested,
+532 pixels, still cuts no name.
 
 Known limits: the search runs on the drawing thread, once per change
 (15 to 20 ms one way and 40 to 90 ms for round trips with everything shown), so also at every digit of a credits
@@ -1181,12 +1187,370 @@ ship's memory afterwards.
 | Automatic saves | On taking off, on arriving in another system, at some points of the story, and just before the game was left while docked. See [references.md](references.md#when-the-game-writes-its-automatic-save) |
 | Second flight | December 28, 02:52 to 02:54, with what had been added since: "Clear", the version in the title bar, owners named by missions. A route was picked, shown on the Map and cleared, and so was a run of Black Market. One `Reset`, taken cleanly. No fault |
 
-**Changed after these flights,** and so tested outside the game only: prices are cut to whole credits (`fl::TraderPrice`), and what was bought at
-the base where a flight ended is named beside its amount in the Log and not counted in it.
+**Changed after these flights,** and in the game only with 0.6.0, where nobody checked it: prices are cut to whole credits (`fl::TraderPrice`), and what was bought at
+the base where a flight ended is named beside its amount in the Log and not counted in it. So is all of
+[0.5.1](#corrections-to-050-051-2026-12-28).
 
 Not established, and needed most: the prices beside the trading screen; a bribe, with the price asked and the standing after it; a scan; what a
 cloud takes off hull and equipment; that a game ended in space leaves no automatic save, and an ordinary landing none; and a change of
 resolution in the game with the window open.
+
+## Corrections to 0.5.0: 0.5.1 (2026-12-28)
+
+0.5.0 was published on December 28. What was found in it after that is put right here. **It was in the game with
+[0.6.0](#060-in-the-game-2026-12-29), but nobody has checked it there.**
+
+### Where a ship can land
+
+Some bases on the routes of 0.5.0 cannot be landed at. With everything shown, it took every base with a market for one to trade at. The
+routes went to the 15 bases called Asteroid Miner, and to Benford Station and Ithaca Research Station: of the 31 bases where no
+ship of a player can land, these 17 trade commodities [M].
+
+Now one part answers the question for every page: `fldata/landing`, by three things in the files. Which these are, which docks a ship may
+use, and where in the game's code that was read is in [references.md](references.md#where-a-ship-can-dock).
+
+- **What is not known counts as open.** An archetype that is missing or has no dock at all, a kind of dock the game does not have: neither
+  shuts a base. Nor does a system file that cannot be read: what leads to a base can lie in any system, so with one file missing no base is
+  shut. So a mod's bases are at worst shown as before. A data file that is read only in part counts as one that cannot be read.
+- **Nothing sends the pilot there,** but the base stays listed in Items and Stations, with the reason. A page that left it out would look as if
+  it did not know it. In Items such bases come after all others, as their price is of no use. The Map leaves out what nothing leads to, unless
+  the pilot is or was there: four of the 16 are more Planet Manhattans.
+- **The base the pilot is docked in is within reach,** whatever leads there: Items neither dims it for that nor gives a reason. Stations still has the
+  reason under its name, in grey: it is a fact about the place. A
+  route or a smuggling run may begin there, and a bribe or a job there is offered. None ends there, and no round trip begins there either: once
+  they have left they could not land again. A route picked there stays picked when they have left with the load. It is the same for a station
+  the story has closed.
+- **In the Log** the number of bases there are to visit is made by the same rule. Before, it had one of its own.
+- **It is separate from the story's closed stations.** Those open again.
+
+Routes with a hold of 100 and 12,345 credits, everything shown [M]:
+
+| | Every base taken for open | Now |
+|---|---|---|
+| Single routes, no pilot | 43,399 | 37,774 |
+| Round trips, no pilot | 13,454 | 11,320 |
+| The test's made-up pilot, closed gates and hostile bases avoided | 40,567 | 35,175 |
+
+In the first two rows exactly the routes with an end at one of the 31 are gone, and the best route is the same.
+
+Not known: whether the game does turn a player away at a mooring. That was read, not tried. And a plugin that changes the rule while the game
+runs is not noticed: `moors.dll` of another author is said to let players use moorings, and with it the 15 would be shut out wrongly.
+
+### The columns of round trips
+
+On a Full HD screen both prices were missing where the bases' names are long, although all eleven columns fit once the names stand without
+their systems. The rule left the systems out only if more than the two prices would have to go otherwise. Now they go whenever that saves
+a column. The rule as it is now is under [Trade Routes](#trade-routes-the-ships-computer). One state still loses the two prices at
+1920 x 1080: a hold of 1,000,000 with 999,999,999 credits, which can only be typed.
+
+### Prices in the log
+
+A save does not say what a thing cost. The log reckons every trade with the prices the files have now, so a mod that changes prices changes
+what it says of flights long over. Seen with HD-Diversity 1.2, which made every hull 350 cheaper and gave the scanner and the
+tractor beam in it prices of their own [M]: a ship trade that had read "exactly" read "about" after it, and the ledger moved.
+
+- **"Credits in and out" says "about" as well** (`Ledger::Guessed`): before each sum with an estimate in it, or with something that was left
+  over beside one. Best runs, Goods traded and the lines of a flight did so already. A flight's line says "exactly" only where the credits of
+  the saves on both sides come out.
+- **What is built into a ship traded in counts as used equipment:** 0.3 of its price, no longer 0.8 like the hull. Where that was read is in
+  [references.md](references.md#what-a-ship-traded-in-brings). A scanner or tractor beam that both ships have is told as sold and paid for
+  anew, as the game does it.
+- **What that moves:** amounts between "Equipment" and "Other income" in the ledger. A flight's own amount moves only where the ship was
+  changed at its end, as that is left out of it (`Flight::boughtToGoOn`).
+- **Not built:** keeping the prices of the day in the ship's memory. That needs a new form of the file, which 0.5.0 could not use, and
+  helps only from then on.
+
+Not known: whether the 0.3 holds in the game. No save has shown it. (The equipment dealer's screen has since, for four parts: see
+[references.md](references.md#what-a-ship-traded-in-brings).) And an "exactly" can come out by chance after a change of prices: for a
+made-up trader, with a tenth of all prices changed, 4 of 5,085 did [M].
+
+### Tests of 0.5.1
+
+The lists of runs are those under [Tests of 0.5.0](#tests-of-050).
+
+The whole list on December 29, 2026, 00:28 to 01:18, with every real save cut all the way through (`FLHDE_EVERY_CUT=1`). After it only two comments and the documents were changed. The second column says which runs are also in the short list:
+
+| Run | In the short list | Result |
+|---|---|---|
+| Build | yes | 0 warnings |
+| Unit tests, fixtures only | yes | 1,192 tests, 259,954 checks, 0 failed, 189 skipped |
+| Unit tests with the install and real saves | yes | 1,192 tests, 544,614 checks, 0 failed, 3 skipped |
+| native | yes | 520 checks, 0 failed |
+| native `-ShowAll` | yes | 432 checks, 0 failed |
+| native, the whole game shown (`-DataDir`) | yes | 331 checks, 0 failed |
+| native, the game's data and real saves, `-Remember`; two starts | yes | 394 checks, 0 failed |
+| game `-Remember`; two starts | yes | 574 checks, 0 failed |
+| native `-FirstRun -Brief` | yes | 171 checks, 0 failed |
+| native `-SlowData -Remember -Brief`; two starts | no | 231 checks, 0 failed |
+| native `-PlainLook -Brief`, the game's font there | no | 170 checks, 0 failed |
+| `-Large`, the game's data and real saves | yes | 280 checks, 0 failed |
+| `-Large`, the whole game shown | no | 256 checks, 0 failed |
+| `-Large`, the made-up install in the game's font | no | 445 checks, 0 failed |
+| `-Small` | no | 518 checks, 0 failed |
+| `-Small -Brief`, the whole game shown | no | 163 checks, 0 failed |
+| native `-Fault` | yes | 46 checks, 0 failed |
+| native `-Fault -Throw` | yes | 46 checks, 0 failed |
+| native `-Fault -Remember`; two starts | yes | 93 checks, 0 failed |
+| native `-SaveFaults` | yes | 50 checks, 0 failed |
+| game `-Fault` | yes | 46 checks, 0 failed |
+| game `-Fault -OutOfStack drawing` | yes | 50 checks, 0 failed |
+| native `-Live read` | yes | 82 checks, 0 failed |
+| native `-Live off` (the orders of key presses) | yes | 139 checks, 0 failed |
+| native `-Live other` | no | 137 checks, 0 failed |
+| native `-Live missing` | no | 37 checks, 0 failed |
+| native `-Live fault` | no | 37 checks, 0 failed |
+| native `-Live nogame` | no | 39 checks, 0 failed |
+| game `-Live read` | no | 82 checks, 0 failed |
+| `run-install-test.ps1` | yes | 107 checks, 0 failed |
+| `run-release-test.ps1` | no | 49 checks, 0 failed |
+
+## A living market and modules: 0.6.0 (2026-12-28)
+
+Two things that hang together in one place only, the page Market. What a player sees of them is in the wiki: [Market](wiki/Market.md) and
+[Modules](wiki/Modules.md). This section says how the parts meet.
+
+### From a save to the trader
+
+| Step | Where | On which thread |
+|---|---|---|
+| What was traded and when: `History::past`. Only with the ship's memory | `plugin/data/memory` | data |
+| The model: `fl::WorkOutEconomy(index, past, strength)`, a pure function without state or file. The same past gives the same market | `fldata/economy` | data |
+| `tv::data::Economy` for the page, and with `economy = on` the list `PricesToSet()` for the writer | `plugin/data/economy` | data |
+| The writer: once a frame, at most 64 prices and none begun after 1 ms, each read back | `plugin/live/economy_writer`, called from `economy_run` | drawing |
+| What was set is written down before it is set, and put back by that; needs nothing of the writer | `plugin/live/economy_back` | drawing |
+| What came of it, `TellPricesSet()`, and the sentence at the top of the page | `plugin/live/economy_run`, `plugin/ui/market_tab` | drawing |
+| Which prices the other pages go by: `GetPricesInForce()`, handed to them as `Frame::asked` | `plugin/data/prices_in_force`, `render/overlay` | drawing |
+
+- **The price of a good never moves at a base that has it for sale.** The game has one price for buying and for selling back. If that price is ever
+  higher than it was before, one can buy, wait and sell without flying anywhere, whether the pilot, the base next door or a shortage has moved it. And because a
+  game loaded at a base trades at the files' price, any other price there can be earned on by saving and loading. So what moves is what the bases pay that
+  only buy a good, and an event is only about a good that some base of the system only buys. What is left to earn is a run that ends in a shortage. The first
+  build let such prices move by rules meant to be safe, and two reviewers found the way around them; `tests/test_economy_loops.cpp` now searches for one.
+- **Where no ship can land, nothing is offered** (`fldata/landing`, see [Where a ship can land](#where-a-ship-can-land)). A shortage or glut is only about a good that some base
+  of the system takes where a ship the game sells can land: else the page would tell of a price nobody can get. The model does not know the pilot's own ship, so that it stays a function of the
+  career. Such a base still feels what moves the rest of its system, and what a pilot sells there who got in all the same. No route or smuggling run ends there, whatever it
+  pays: the searches leave the base out before they look at a price. Items puts it last. Market does not name it. All of this is by the pilot's own ship, and the base
+  they are docked in is never shut.
+- **A level that is sold only where no ship can land locks nothing,** like one that nobody sells. The locked page lists no seller the pilot's ship cannot land at, and says so if there is no other.
+- **Both ends hold to that.** A market line says twice whether the good is for sale, by its flag and by its stock. In this install's 1,994 commodity lines the two
+  agree [M]. Where a mod has them disagree, either is enough (`fl::HasForSale`). The writer asks the same of the line in the running game before it
+  sets a price, whatever the list says. Only the list of `test_economy_factor` may set those as well.
+- **The living market needs the ship's memory.** The game writes over its automatic save at each take-off. From the save folder alone the trades between two
+  such saves are missing, and the career's seed changes when its oldest save is written over, and with it every shortage and glut. So without the memory nothing is worked out,
+  shown or set, and the page says why. The seed is made of the pilot's name and the first save of the career that the memory has. The name alone would not do: a second career
+  under the same name would go through the same events.
+- **A price is made whole in one place,** `fl::MovedPrice` in `fldata/economy`. The page shows that number, the list carries it, and the writer sets exactly it, so none of
+  them can be a credit off another. What is no whole credit of a move is left off, up or down. Cutting the price as the game cuts its own would
+  make a price of 3 that fell by half a percent into 2.
+- **The thread that reads the saves works with the window closed too, if `economy = on`.** Before, it looked for a newer save only while the window was
+  open, or when it opened. Then the prices in the game would have stayed those of the last time the player looked.
+- **The page says "the game charges these prices" only of a list that was set and read back,** and whose version is that of the market it shows. In all
+  other cases it says what the writer waits for, or that it failed.
+- **A locked page stops no price.** The model and the writer do not ask which computer is aboard. What a trader charges must not hang on what the
+  pilot's computer can show, and it would jump each time one is bought or sold.
+- **`test_economy_factor`** takes the place of the list, for a first try in the game. The page then says that a test is on.
+
+### The writer's limits
+
+What the game does was read in the files of HD Edition 0.7.1 [M: read, not run].
+
+- **The base the pilot is docked at is never touched.** Its trader copies the base's prices when the pilot comes in: on docking, and at the end of
+  loading a game there. What is changed after that he does not ask. All other bases get their prices at once, and this one when the pilot has left.
+- **Nothing is set in a game that has not saved since it was loaded.** The list is that of the newest save, and the game that was loaded may be an older one. With
+  the newest one's shortages it would pay more than it should, and loading could be worth more than playing. A list with another version than the one that was
+  there when the pilot came is that of a new save. One exception: a game that is left while docked saves as well, and that list can come after the next
+  game is loaded. So a list that comes within ten seconds of the end of the last game does not count, then or later. It takes one to three seconds.
+  This has two prices, and the page Market and the wiki name both. A save the loaded game itself makes in those seconds does not count either, so its prices come with the
+  next one. And a game loaded at a base pays the files' price there, so loading the save just made is a way round every lower price. It never brings more than the
+  game does.
+- **When a price is put back,** for whatever reason, the first of these that is so decides:
+  1. A game with other players, or one that cannot be asked whether it is: everything in that frame. `SinglePlayer()` says no as soon as "Multiplayer" is
+     chosen in the main menu, which is before there is a server to choose.
+  2. No pilot in the game, which is the main menu or a game being loaded: everything in that frame.
+  3. A pilot in a single-player game: 64 a frame, and those of the base they are docked at when they have left it.
+- **A jump is not such a moment.** `SystemSwitchOutComplete` in `Server.dll` puts the new system in the place of the old one. In a single-player game the
+  system is taken away only when the player leaves the game or loads another one. So the prices stay through a jump, and the save the game makes on arriving
+  brings a new list.
+- **A load is seen, also one from inside a game.** For that the game lets the pilot out, stops `Server.dll`, unloads it and starts it again. Meanwhile it draws its
+  loading screen anew whenever a twentieth of a second has gone by, and each of those frames is one of ours. While something of ours is in the game, every
+  frame asks whether the pilot is there. Only a load that takes less than a twentieth of a second would go unseen.
+- **The first thing that is not as expected ends it for the session:** one line in the log, and what was set is put back.
+- **A base the server does not answer for is left alone and counted.** `GetPrice` and `GetMinInventory` then give a number other than 0 and have looked at
+  no table. That does not happen while a game is played in this install: the server makes an object for each base that has a table of goods.
+- **After a fault in the plugin's own code** the writer is not run again. `economy_back` is: it has a memory of its own that never grows, asks nothing of the writer, its list
+  or the heap, and is guarded by itself. If it faults itself it is tried again, after the third time once a second, and it is never given up: what is wrong in
+  flight need not be wrong at the menu. Telling the pages how it stands does need memory. That is guarded apart from it, counts as nothing and is tried again, so
+  with no memory left every price still comes back, up to the 4,096 the book holds. What it could not put back it tries once more when a game with
+  other players begins. It cannot help if the plugin is no longer called for each frame, or if the game's own function faults each time. Closing the
+  game always helps: these prices are nowhere but in its memory.
+- `PricesToSet()` can become null in the middle of a game. Then everything is put back by the same rule, and the next list counts as one that was there when the
+  pilot came.
+- The ledger and the Log estimate a trade with the files' price. With `economy = on` the pilot may have paid another one, and then the trade no longer
+  comes out to the credit. The price that was in force could be worked out from the history up to that save, but nothing in a save says whether it was in
+  the game then: the setting, the strength, a game that has not saved since it was loaded and a writer that had failed all count.
+
+### Every page goes by what the trader asks
+
+- **One place decides,** `plugin/data/prices_in_force`. After each step of the writer it looks at how far that says it is, and asks it for the prices
+  it has read back in the game (`PriceBook::InForce`), not for those it was asked to set. If a list is set whole, but perhaps for the base the pilot is
+  docked at, those are the prices in force. They also are if the writer has failed or has no list any more and prices are still to be put back: these are
+  the docked pilot's trader's. While a list is on its way, or prices are being put back, what was in force before stays, so no page ever reckons
+  with half of one. In every other case, and with `test_economy_factor`, there are none: the pages go by the files. The version goes up only when a
+  price is another one. After a fault in the plugin's own code this goes on, guarded by itself, so that no price misses its way back for it.
+- **The library does the reckoning.** `fl::AskedPrices` holds the prices that differ from the files', and `fl::PriceNow` answers for any base and good. The search for
+  routes, the list of who trades a good and the smuggling runs take it as a parameter, null for the files' prices. `Index::PriceAt` stays what the
+  files say, because the model starts from that.
+- **When the version changes, a page makes itself anew** at the same place as after a new save. A picked route keeps its load and gets the new prices (`fl::SetPrices`).
+  Trade Routes searches on the drawing thread, as it did before: once for a change, which took up to 3 ms in the logs with what a pilot has visited and up to
+  50 ms for round trips with `show = all` [M].
+- **Prices that could not be put back** are the one case in which the pages differ from a trader. What the game has there is not known then, so the pages
+  go by the files, and Market says how many there are.
+
+### Waypoints for the game's own navigation
+
+**Set waypoints** on the Map hands the game the way that is drawn there. What the game does with it is in [references.md](references.md#waypoints-in-the-running-game-the-maps-button);
+it came after the flight of 0.6.0.
+
+**Seen on a copy of the game on 2026-12-30** (0.6.0, in a window, no player at the controls), for a route of four jumps that begins in the pilot's system: six points were handed over, the dock
+of the base where the cargo is bought, the four jumps and the dock at the end. The game's Nav Map listed them as "Player Waypoint 1" and on, with the line between them, and the display in flight
+showed the first with the distance to it. **Clear** emptied the game's list. Set once more and then a game loaded: that gave a frame without a pilot, and the plugin stopped counting them as its own.
+**Not seen:** a pilot flying along them; a list begun half-way; one that leads to the buying base first, which was built after that day; the Nav Map's own Best Path asked for before; a mission; a way of
+the story; a load from space into space.
+
+- **The list is a pure function** (`fl::FindWaypoints` in `fldata/waypoints`): each jump's own object in the system it is left from, then the dock of the base at the end, all from the
+  install's files. A place that is not known makes the button grey. Nothing is guessed and no point is left out, as a gap would send the player past a gate. The jumps are the ones the Map draws, so a
+  smuggling run goes by its holes.
+- **It begins at the base where the cargo is bought,** unless the pilot is docked there or has that good aboard. For a round trip it is the way out.
+- **And it begins in the system the pilot is in.** The game marks the first point only, and only in that point's own system. With the cargo aboard, the jumps behind the pilot are left out. From a system that is not on the way there
+  is nothing to begin with, and the button is grey.
+- **With the cargo still to be fetched from another system, the way there comes first** (`fl::JumpsThere`): the fewest jumps, by connections the pilot knows and that are open to them, and by gates alone if the
+  route was found for who takes nothing else. A closed one is never taken, also where the player lets the route itself go through closed ones. This holds for a pilot in a later system of the
+  way as well: they are flown back to where the cargo is. The Map draws that way dashed, and the button says that it leads there first. If there is none the button is grey and says whether it is
+  closed, not known, or there by jump holes only. What is aboard is known from the newest save, so the button's text names that.
+- **The last point goes in twice.** The game takes the object of the last entry from somewhere else, so a spare one stands there. That leaves 98 of the 99 places.
+- **The page only leaves a wish** (`Shared::waypoints`), and `live/waypoints_run` carries it out in the same frame, on the game's thread. The functions are found by name each time, as the game unloads `server.dll` between two games. Every
+  call is guarded. A fault, or an answer that is not 0, switches the button off for the session with one line in the log.
+- **The game is asked first whether it would take them:** single player, a pilot, no mission. It is asked four times a second while the button is on the screen with a way on the map, and otherwise not at all. While a list of ours is in the game
+  it is asked in every frame. A load, the main menu or a mission empties the list without telling, and what the player sets after that must not be emptied by **Clear**. A load is told by a frame without a pilot, or by the pilot being
+  where nobody flies to in one frame: at another base, or in another system from or at a base. A load from space into space that leaves no frame without a pilot would be missed. A newer save says nothing about it, as the
+  game makes one at every take-off and after every jump.
+- **The list cannot be read back.** So the page says how many points were handed over, not how many are left. Points the player adds to ours go with **Clear**, and the button says so.
+- **They belong to the way they were set for** (`Shared::waypointsOf`). **Clear** on the Map takes them out whatever that was. **Clear** in Trade Routes does so only for a route of its own, and
+  **Remove from map** in Black Market only for a run: letting go of a route must not take away the way of the run that is flown. None of the three touches a list that this button did not set.
+  All of it is in one place, `TakeWaypointsOut` and `FollowWaypointsNote` in `ui_common`, and the page the button was pressed on says what came of it.
+- **A way the story is about to show** is known from the newest save only (`fl::StoryPathWaiting`). It makes the button grey, as the game would drop that way without a word.
+
+### Tests of 0.6.0
+
+`tests/test_economy_joined.cpp` goes the whole way in one program: made-up saves, the model, the writer against stand-ins for `common.dll` and
+`Server.dll`, and the pages. `scripts\run-host-test.ps1 -Stack native -Live economy` does it again in the stand-in for the game, with the plugin's own threads, and
+`-Live failing` with a game whose function for setting a price fails on the way. `tests/test_prices_in_force.cpp` has the place that decides and each page with both kinds of prices.
+What the stand-ins do is our own reading of the game's code. What the game itself has borne out of it is in the next two parts.
+
+The whole list on December 30, 2026, 16:12 to 16:57, on the tree as released, with every real save cut all the way through (`FLHDE_EVERY_CUT=1`). The runs are named as `scripts\run-host-test.ps1` takes them.
+
+| Run | Result |
+|---|---|
+| Build | 0 warnings |
+| Unit tests, fixtures only | 1,415 tests, 399,822 checks, 0 failed, 196 skipped |
+| Unit tests with the install and real saves | 1,415 tests, 685,689 checks, 0 failed, 4 skipped |
+| `-Stack native` | 524 checks, 0 failed |
+| `-Stack native -Fault` | 46 checks, 0 failed |
+| `-Stack native -Live read` | 82 checks, 0 failed |
+| `-Stack native -DataDir <install> -SaveDir <saves> -Remember`; two starts | 385 checks, 0 failed |
+| `-Stack game -GameDir <install> -Remember`; two starts | 577 checks, 0 failed |
+| `-Stack native -DataDir <install>` | 335 checks, 0 failed |
+| `-Stack native -ShowAll` | 436 checks, 0 failed |
+| `-Stack native -GameDir <install> -DataDir <install> -SaveDir <saves> -Large` | 271 checks, 0 failed |
+| `-Stack native -FirstRun -Brief` | 173 checks, 0 failed |
+| `-Stack native -Live off` | 139 checks, 0 failed |
+| `-Stack native -Fault -Throw` | 46 checks, 0 failed |
+| `-Stack native -Fault -Remember`; two starts | 93 checks, 0 failed |
+| `-Stack native -SaveFaults` | 50 checks, 0 failed |
+| `-Stack game -GameDir <install> -Fault` | 46 checks, 0 failed |
+| `-Stack game -GameDir <install> -Fault -OutOfStack drawing` | 50 checks, 0 failed |
+| `-Stack native -Live economy` | 85 checks, 0 failed |
+| `-Stack native -Locked` | 53 checks, 0 failed |
+| `-Stack native -Live waypoints`; two starts | 145 checks, 0 failed |
+| `-Stack native -GameDir <install> -DataDir <install> -Large` | 259 checks, 0 failed |
+| `-Stack native -GameDir <install> -Large` | 448 checks, 0 failed |
+| `-Stack native -Small` | 522 checks, 0 failed |
+| `-Stack native -Small -DataDir <install> -Brief` | 165 checks, 0 failed |
+| `-Stack native -SlowData -Remember -Brief`; two starts | 233 checks, 0 failed |
+| `-Stack native -GameDir <install> -PlainLook -Brief` | 172 checks, 0 failed |
+| `-Stack native -Live missing` | 37 checks, 0 failed |
+| `-Stack native -Live fault` | 37 checks, 0 failed |
+| `-Stack native -Live nogame` | 39 checks, 0 failed |
+| `-Stack native -Live other` | 137 checks, 0 failed |
+| `-Stack game -GameDir <install> -Live read` | 82 checks, 0 failed |
+| Install test | 107 checks, 0 failed |
+| Release test, both archives | 69 checks, 0 failed |
+
+The save folder, the installed DLL and the plugin's own folder were the same before and after.
+
+### 0.6.0 in the game (2026-12-29)
+
+One flight by the author with the settings it ships with, and one short start on a copy of the game. What is said here was read off the plugin's
+log afterwards.
+
+| | |
+|---|---|
+| The flight | 10:00 to 10:31, in a real career: 2560 x 1600, fullscreen, through DxWrapper, with ReShade; `economy = preview`, no module pack |
+| Window | Opened and closed four times, and each of the eight pages brought up; 5,959 of 26,458 frames drawn with it open |
+| Living market | Worked out in 0.3 ms: 8 events, and 15 prices that are not those of the files, 1 of them moved by the pilot's own trades |
+| Memory | 4 new saves. The three made in the flight were stored in 14 to 23 ms, and none of the 44 save games was unreadable |
+| Faults | None: three `Reset`s, taken cleanly, one device, released cleanly at the end |
+| On a copy | 10:34 to 10:40, with `economy = on` and `test_economy_factor = 1.25`, which makes every trade good a quarter dearer |
+| Prices set there | 1,893 while the pilot was docked, and the 17 of that base after take-off; each read back. 50 were right already, 34 were left alone. No frame took longer than 0.11 ms for it |
+| Prices put back | All 1,910, each of the three times when no pilot was in the game any more. The last 1,893 went with the game, which was closed 15 seconds after they were set. Nothing was set at the main menu or in the list of servers |
+
+**Not seen in either:** a trader asking a price that was set, as the pilot did not land again while they were in force; the living market's own
+prices in the game; TradeView's pages with `economy = on`. The levels of the ship's computer came later: see the next part. So did **Set waypoints**: what a copy of the game showed of it
+is [with the button](#waypoints-for-the-games-own-navigation).
+
+### On a copy of the game (2026-12-30)
+
+The levels of the ship's computer and the living market's own prices, on a copy with a save folder of its own (`save_in_directory = true`), in a window with a picture of 2560 x 1600. No
+player sat at it. The agent that puts TradeView together started the game, steered it with simulated keys and mouse movements, and read its pictures and the plugin's log.
+
+| | |
+|---|---|
+| The dealer | Planet Manhattan's list of internal equipment has all six levels, below the tractor beam, with the names, texts and prices of the pack: 500, 1,150, 1,845, 3,054, 4,916, 7,475 |
+| A page that is off | Trade Routes named the Mk2, its price and its text, and Planet Manhattan as the place to buy it |
+| Buying | The Mk1 was fitted. The Mk2 after it cost its whole 1,150 and went into the hold; the Mk1 stayed fitted. The dealer does not exchange |
+| In the save | `equip = 2635534791, , 1` and `cargo = 3172429255, 1, , , 0` |
+| After take-off | The log says "aboard: Mk1, Mk2". Log and Trade Routes were on, the other four off |
+| Removal | `Remove modules.bat` took both out of the save. It could be loaded, with ship and credits as they were, and no page was off. What the levels had cost is not given back |
+| Living prices | Another career, loaded at a base, with `economy = on` and `economy_strength = 2.0`. Nothing was set until the game had saved at take-off. Three seconds after that save 14 prices were set and read back, in one frame and in 0.05 ms, and the pages reckoned with them. Trade Routes was looked at, and said that prices have moved |
+| Put back | All 14, as soon as the next game was loaded, not quite seven minutes later |
+| Whose pilot | After the other career was loaded the window went on showing the pilot of the newest save file, until the game saved at take-off. That file was the automatic save of the game just left: it had been docked, and leaving a base by loading another game makes one |
+| Faults | None |
+
+**Not seen:** the Mk3 to the Mk6 bought; what the dealer pays for an old level; the computer beside armor of HD-Diversity that is fitted; what damage and jettison do to it; a move to a new
+ship. And still a trader asking a price that was set, as nobody landed while they were in force. Stations, Items, Black Market and Market were not looked at with them.
+
+### One computer in six levels
+
+At first the pack had six separate modules, each for a page of its own, and they were armor that adds nothing to the hull. The game fits one item of a class of
+internal equipment at a time, so with six of them aboard five lay in the hold, and real armor drove out the sixth. Tried on a copy of the game that worked, and it
+was not what a computer with upgrades should feel like. Fitting all six would have meant changing how the dealer works in the running game. So there is one computer now:
+
+- **The highest level aboard decides,** fitted or in the hold (`fl::FindModules`). Every page up to it is on. The dealer takes nothing in exchange: the new one goes into the
+  hold while the old one stays fitted. That makes no difference here, and neither does a level that lies in the hold forgotten.
+- **A page is off only if the very level that adds it is for sale.** With a pack that has lost a level, that level's page is on, and the others are as they should be.
+- **It is a repair droid that repairs nothing.** Neither the game's data nor HD-Diversity's has another item of that class [M], so it drives out nothing and nothing
+  drives it out.
+- **The prices** are such that a step costs what the separate module cost, if the old one is sold: a dealer pays 0.3 of the price, in whole credits. So the whole ladder comes to
+  15,500, and the Mk6 bought at once to 7,475. That stays as it is: whoever saves up for the Mk6 has no page until then.
+- **The six modules of before** were never published. `Remove modules.bat` still takes them out of a save, and `Install modules.bat` does not write over them: its files
+  have the same names, and a save that names what the game no longer has may not load.
+
+### The module pack as a download
+
+`make-release.ps1` packs it beside TradeView, as `TradeView-modules-<version>.zip`: both archives are made or neither. It has a built file in it, `TVModules.dll`, with
+the names and descriptions of the modules and no code. What proves that it is what its source makes: `pack\make_pack.py --check` builds it from the texts in
+that script once more and compares it byte for byte. The linker's `/BREPRO` keeps the time out of it. With other versions of `rc.exe` or `link.exe` the bytes could
+differ. Then the check fails and the pack has to be made again, which is the right way round.
 
 ## Intent
 
@@ -1406,13 +1770,14 @@ instead of hard-coding lists:
 |---|---|---|
 | Text resources | `EXE\resources.dll` (index 0, implicit), then `InfoCards.dll` 1, `MiscText.dll` 2, `NameResources.dll` 3, `EquipResources.dll` 4, `OfferBribeResources.dll` 5, `MiscTextInfo2.dll` 6, `HDEResources.dll` 7 | id → DLL `id >> 16`, local `id & 0xFFFF` |
 | Universe | `DATA\UNIVERSE\universe.ini` | `[Base] nickname, system, strid_name, file` (198) · `[system] nickname, file, pos, strid_name, ids_info` (53) |
-| Systems | `DATA\UNIVERSE\SYSTEMS\<SYS>\<sys>.ini` | `[Object]` with `goto = system, object, tunnel` (jump) · `base = …` (dockable) · `prev_ring`/`next_ring` (trade lane) · `pos`, `Archetype`, `reputation` |
+| Systems | `DATA\UNIVERSE\SYSTEMS\<SYS>\<sys>.ini` | `[Object]` with `goto = system, object, tunnel` (jump) · `base = …` (it is that base) · `dock_with = …` (ships dock with it) · `prev_ring`/`next_ring` (trade lane) · `pos`, `Archetype`, `reputation` |
 | Gate/hole type | `DATA\SOLAR\solararch.ini` | archetype → gate vs hole |
+| Docks of a base | `DATA\UNIVERSE\SYSTEMS\*`, `DATA\SOLAR\solararch.ini` | `[Object] dock_with, archetype`; `[Solar] docking_sphere` (its first word) |
 | Locked gates | `DATA\initialworld.ini` | `[locked_gates] locked_gate = <hash>` (28, plus 30 `npc_locked_gate`; see "Step 2 as built") · `[Group]` faction names |
 | Game's own paths | `DATA\UNIVERSE\systems_shortest_path.ini`, `shortest_legal_path.ini`, `shortest_illegal_path.ini` | `Path = from, to, hop, hop, …` — used to cross-check our graph in tests |
 | Markets | `DATA\EQUIPMENT\market_commodities.ini` (178 bases), `market_ships.ini`, `market_misc.ini` | `[BaseGood] base` · `MarketGood = nick, min_level, min_rep, stock_min, stock_max, flag, price_mult` |
 | Goods | `DATA\EQUIPMENT\goods.ini`, `engine_good.ini`, `misc_good.ini`, `st_good.ini`, `weapon_good.ini` | `[Good] nickname, category (commodity/equipment/shiphull/ship), price, equipment, hull, addon, ship` |
-| Ships | `DATA\SHIPS\shiparch.ini` | `[Ship] nickname, ids_name, ids_info, hold_size, …` |
+| Ships | `DATA\SHIPS\shiparch.ini` | `[Ship] nickname, ids_name, ids_info, hold_size, mission_property, …` |
 | Equipment | `DATA\EQUIPMENT\{select,misc,engine,st,weapon,light,prop}_equip.ini` | `[Commodity]`, `[Gun]`, … `nickname, ids_name, ids_info, volume` |
 
 **Notes**
@@ -1505,7 +1870,8 @@ everything, also settable by `scripts\install.ps1`), and the goods' pictures in 
 
 - **Status:** built as 0.3.0, passing off-game, and run in the game (see "After the MVP").
 
-**After that:** 0.4.0 and 0.5.0, each with a section of its own above. 0.5.0, with all that 0.4.0 brought, has been run in the game.
+**After that:** 0.4.0, 0.5.0, 0.5.1 and 0.6.0, each with a section of its own above. 0.5.0, with all that 0.4.0 brought, has been run in the game,
+and so has 0.6.0, with all that 0.5.1 brought. What was added to 0.6.0 after that flight has not.
 
 ---
 
@@ -1528,8 +1894,8 @@ everything, also settable by `scripts\install.ps1`), and the goods' pictures in 
    may be against a server's rules. The MVP shows the *local* data, which can differ from a
    server's economy. Document as single-player first.
 7. **Wine / Proton** — FLHDE supports it; untested for this plugin.
-8. **0.5.0 has been in the game for one evening** — 50 minutes and then two, in one career on one computer. What was
-   changed after that has been tested off-game only.
+8. **It has been in the game for less than an hour and a half** — 0.5.0 for 50 minutes and then two, 0.6.0 for 31, in one
+   career on one computer. Setting prices and **Set waypoints** have been tried for a few minutes on a copy.
 9. **Licences** — Dear ImGui and its font ProggyClean MIT, d3d8to9 headers BSD-2-Clause, SQLite public domain
    (`third_party/README.md`); FLUF AGPL-3.0 (not copied). No hooking library is used.
 10. **Pass-through objects** — `GetDevice` on a texture or surface returns the real device, not
@@ -1567,8 +1933,8 @@ flhde-tradeview/
 │  ├─ run-unit-tests.ps1        # runs the unit tests (add -GameDir and -SaveDir for the full-data ones)
 │  ├─ install.ps1               # puts the plugin into an install (-Show visited|all), or takes it out (-Uninstall)
 │  ├─ run-install-test.ps1      # tests install.ps1 against a made-up install under build\
-│  ├─ make-release.ps1          # builds the sources afresh and packs build\release\TradeView-<version>.zip
-│  ├─ run-release-test.ps1      # tests make-release.ps1: what is in the zip, that it installs and runs, when none is made
+│  ├─ make-release.ps1          # builds the sources afresh and packs build\release\TradeView-<version>.zip and the module pack's
+│  ├─ run-release-test.ps1      # tests make-release.ps1: what is in the two zips, that they install and run, when none is made
 │  ├─ take-pictures.ps1         # makes the wiki's pictures: the window in the stand-in, with a made-up pilot
 │  ├─ fetch-third-party.ps1     # re-fetches Dear ImGui and the Direct3D 8 headers, each file held to its SHA-256
 │  └─ fetch-references.ps1      # clones reference plugins into reference\ (git-ignored)
@@ -1613,7 +1979,7 @@ flhde-tradeview/
 │  ├─ fixtures/                 # hand-made .ini and BINI files, a five-system install, resource scripts, save games,
 │  │                            #   icons, sounds; most with the script that writes them
 │  ├─ testing.h, test_main.cpp  # the test harness and its runner
-│  ├─ made_up_career, plugin_stand_ins, told, fulldata.h, fixture_*.h   # helpers
+│  ├─ made_up_career, plugin_stand_ins, told, fulldata.h, raw_lines.h, fixture_*.h   # helpers
 │  └─ test_*.cpp                # one file for each part; test_fulldata*.cpp need a real install
 └─ dist/
    ├─ TradeView.ini             # the settings, with a note for each

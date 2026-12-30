@@ -21,7 +21,7 @@
 // Usage: Freelancer.exe [--out <folder>] [--label <text>] [--fault 1] [--data real] [--slow-data 1]
 //                       [--show all] [--save-from <file> --save-to <file>]
 //                       [--font game|missing|broken|system] [--fade 0] [--small 1] [--large 1] [--brief 1] [--save-faults 1]
-//                       [--live read|missing|fault|nogame|off|other] [--throw 1]
+//                       [--live read|missing|fault|nogame|off|other|prices|preview|economy|failing|waypoints|waypoints-off] [--throw 1] [--locked 1]
 //                       [--remember 1 [--second-start 1]]
 //
 // The plugin reads game data from the folder this program runs in, so that folder must look like
@@ -48,6 +48,7 @@
 // (tests/host/check_brief.h).
 // --live <which> runs one of the live probe's tests instead: see check_live.h.
 // --save-faults 1 runs another shorter test, of save games that cannot be read (check_save_faults.h).
+// --locked 1 runs another one, of a page that needs a module aboard (check_locked.h).
 //
 // --fault 1 runs the other, shorter test: TradeView.ini next to the DLL must then carry
 // test_fault_frame = <n>, which makes the plugin fault on purpose half-way through drawing its
@@ -1118,6 +1119,7 @@ struct Run {
     bool brief = false;      // the short walk through the tabs: each comes up once
     std::string live;        // which of the live probe's tests to run (see check_live.h); empty for none
     bool saveFaults = false; // the short test in which looking at the save games fails (test_save_faults)
+    bool locked = false;     // the short test of a page that needs a module
     bool faultThrows = false; // the fault asked for is a C++ exception (test_fault_throw), not an access violation
     int outOfStack = 0;      // it is the stack running out, and where (test_fault_stack, see src/plugin/config.h)
     // The ship's memory is on (remember = on in the run's ini): the script says so, and the checks of the
@@ -1341,11 +1343,13 @@ void CheckNameLook(const char* where, const std::string& what, float left = 0.0f
 #include "check_stations_items.h"
 #include "check_any_history.h"
 #include "check_map_log.h"
+#include "check_landing.h"
 #include "check_window.h"
 #include "check_reputation.h"
 #include "check_black_market.h"
 #include "check_history.h"
 #include "check_database.h"
+#include "check_market.h"
 
 void CheckTabsBeforeTheData();
 
@@ -1440,7 +1444,7 @@ void WalkTheTabs(const Run& run)
     Check(ClickLogged("ui: tab 'Stations'") && WaitForLog("ui: showing tab 'Stations'", 10), "tabs: a click brings up Stations");
     RenderFrames(4);
     const int bases = LogLastNumber("ui: stations: ");
-    Check(!miniData ? bases > (visited ? 0 : 150) : bases == (visited ? 2 : 4), "stations: the list is filled (%d bases)", bases);
+    Check(!miniData ? bases > (visited ? 0 : 150) : bases == (visited ? 2 : 7), "stations: the list is filled (%d bases)", bases);
     Check(miniData ? LogHas("ui: station 'Beta Station': 3 market lines") : LogHas("ui: station '"),
           "stations: the first base's market is shown");
     Capture(&shot);
@@ -1512,6 +1516,8 @@ void WalkTheTabs(const Run& run)
     CheckBlackMarket(run);
     CheckHistory(run);
     CheckDatabase(run);
+    CheckMarket(run);
+    CheckWhereNobodyLands(run);
 
     // Back to the tab the rest of the test works on.
     Check(ClickLogged("ui: tab 'Diagnostics'") && WaitForLog("ui: showing tab 'Diagnostics'", 10), "tabs: a click brings up Diagnostics");
@@ -1694,6 +1700,7 @@ int RunLargeTest(const Run& run)
 
 #include "check_live.h"
 #include "check_save_faults.h"
+#include "check_locked.h"
 #include "check_second_start.h"
 #include "pictures.h"
 
@@ -1791,6 +1798,8 @@ int RunTest(const char* label, bool faultTest, const Run& run)
         return RunLiveTest(run);
     if (run.saveFaults)
         return RunSaveFaultsTest(run);
+    if (run.locked)
+        return RunLockedTest(run);
     if (run.secondStart)
         return RunSecondStart(run);
     CheckFont(run);
@@ -1834,7 +1843,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
               "fade: with fade_ms = 0 the window is all there from its first frame (%d pixels clearly changed, %d later)", faint, full);
     }
     Check(LogHas("overlay: window 'NEURAL NET : SHIP'S COMPUTER', closes with F11 or Esc"), "look: the window has its title, and the hint that says how to close it");
-    const std::string log = ReadLog(), itself = "TradeView ";  // what the log's first line calls the plugin: "TradeView 0.5.0 (ship's computer)"
+    const std::string log = ReadLog(), itself = "TradeView ";  // what the log's first line calls the plugin: "TradeView 0.6.0 (ship's computer)"
     const size_t first = log.find(itself);
     const std::string version = first != std::string::npos ? log.substr(first, log.find(" (", first) - first) : std::string();
     Check(version.size() > itself.size() && LogLastLine("ui: title bar: ").find("'" + version + "' from ") == 0 && LogLastLine("ui: title bar: ").find("; 'F11 or Esc closes' from ") != std::string::npos,
@@ -2020,6 +2029,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     Check(g_presentFailures == 0, "Present never failed (%d failures)", g_presentFailures);
     Check(!LogHas("fault 0x"), "log: no fault inside the overlay");
     Check(!LogHas("imgui assertion failed"), "log: no Dear ImGui assertion");
+    Check(!LogHas("data: modules (") && !LogHas("ui: locked: ") && !LogHas("what it needs"), "log: where the game's data knows no modules, not a word is said of them");
     Check(!LogHas("stays off"), "log: nothing was switched off");
     Check(!LogHas("refused a clip rectangle"), "log: the device accepted every clip rectangle");
     Check(LogCount("input: pointer driven by") == 1, "log: the pointer's source was chosen once and did not change (%d lines)",
@@ -2146,6 +2156,8 @@ int main(int argc, char** argv)
             run.live = argv[i + 1];
             if (run.live == "other")
                 g_hotkey = 'T';
+        } else if (strcmp(argv[i], "--locked") == 0) {
+            run.locked = strcmp(argv[i + 1], "0") != 0;
         } else if (strcmp(argv[i], "--save-faults") == 0) {
             g_expectFault = run.saveFaults = strcmp(argv[i + 1], "0") != 0;
         } else if (strcmp(argv[i], "--remember") == 0) {

@@ -6,6 +6,8 @@ out/
 *.obj
 *.lib
 *.exp
+# the text DLL of the module pack: made by pack\make_pack.py and shipped, so that nobody needs the tools for it
+!pack/**/TVModules.dll
 
 # IDE
 .vs/

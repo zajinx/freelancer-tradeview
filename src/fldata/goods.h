@@ -44,6 +44,7 @@ struct Ship {
     uint32_t idsInfo = 0;
     int holdSize = 0;
     double hullPoints = 0.0;  // hit_pts, what its hull can take; 0 if the file does not say
+    unsigned docks = 0;       // what it may dock with: bits of Dock (landing.h); 0 if the file does not say
 };
 
 struct GoodsData {

@@ -50,10 +50,11 @@ cannot be sorted.
 
 Names of bases are green where the owners are friendly to you and red where they are hostile.
 
-**In a narrow window** columns are left out before a name is cut off: first the two prices, then the units, then the jumps. The column
-the list is sorted by stays. If that is not enough, the bases stand there without their systems. What is left out is in the details
-of the route. In a very narrow one the table can be scrolled sideways. A name that is cut off all the same ends in dots: point at the
-row to read it whole.
+**Where the names need more room than there is**, the bases stand there without their systems and "Load back" has only the name of
+the good, if every column fits then. **In a narrow window** where that is not enough, columns are left out before a name is cut off:
+first the two prices, then the units, then the jumps. The column the list is sorted by stays. If they do not fit even so, the
+systems go too. What is left out is in the details of the route. In a very narrow one the table can be scrolled sideways. A name
+that is cut off all the same ends in dots: point at the row to read it whole.
 
 ## Details of a route
 
@@ -70,6 +71,7 @@ buttons:
 - the names of the two bases open their pages in [Stations](Stations.md);
 - the name of the commodity opens its page in [Items](Items.md);
 - **Clear** lets go of the route: the strip goes, no row is lit, and the way is taken off the map if it was drawn there.
+  [Waypoints](Map.md#waypoints-in-the-game) set in the game for that route are taken out as well.
 
 **A picked route stays picked**, also when the game saves again, when you have spent your money on the cargo, or
 when you change the settings and the route is no longer in the list. The units and the profit stay as they were
@@ -96,6 +98,9 @@ times the other in whole credits: as in the game, what is behind the point is le
 then a price is one credit below what your calculator says, because the game keeps a factor like 1.3 as a number a
 little smaller: 100 × 1.3 is 129. Everything else on the page is reckoned with these whole prices.
 
+With [`economy = on`](Market.md#the-other-pages-go-by-what-the-trader-asks) the page reckons with what the traders of the running game ask. It then says
+"Some prices have moved: see Market", and the details of a route have the usual price beside each one that has moved: "146 each (usually 150)".
+
 **Units.** The hold divided by the room one unit takes, rounded down. If you have set Credits, no more than
 you can pay for.
 
@@ -106,6 +111,10 @@ you can pay for.
 **Where you can sell.** Every base that has the commodity on its list takes it at the price shown, also if it
 sells the same commodity itself. A base that does not list it is not offered as a buyer. Neither is a station that the
 story had closed when the game last saved.
+
+**Bases where no ship of yours can land.** The game's files give some bases a market and no dock for a player's ship. No route sends you
+to one, neither to buy nor to sell, also with `show = all`. If the story has brought you into one, a route can begin there for as long as you
+are docked. Nothing comes back to it, so there is no round trip. See [How it works](How-It-Works.md#where-you-can-land).
 
 **Where you can buy.** Where the base sells the commodity, and where your level and standing are high enough
 for it. These two limits do not count for selling. A station that the story has closed counts only while you are docked there, and
@@ -177,6 +186,7 @@ Behind each of these stands "To see everything instead, set show = all in TradeV
 | "... will not buy anything worth carrying from ..." | The same for one system. Press **Look anywhere**, or type a larger amount |
 | "Nothing worth carrying starts in ..." | Press **Look anywhere**, or choose another system in "Start in" |
 | "The story has closed ... for now: no round trip comes back to it." | You are docked at a station that is closed. Untick **Round trip** to see what can be carried out of it |
+| "Nothing in space leads to ... No round trip comes back to it." | The story has brought you into a base where you cannot land by yourself. Untick **Round trip** to see what can be carried out of it. For a base with moorings only it says that instead |
 | "Nothing worth carrying with these settings." | Allow more jumps, or untick a box |
 
 If the list is only short, look at the line above it: "12 more are out of reach with 40 credits." means that there are

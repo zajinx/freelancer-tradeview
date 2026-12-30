@@ -242,18 +242,20 @@ bool ParsePilot(std::string_view saveText, Pilot* out, std::string* error)
     return found;
 }
 
-bool LoadPilot(const fs::path& file, Pilot* out, std::string* error)
+bool LoadPilot(const fs::path& file, Pilot* out, std::string* error, std::string* text)
 {
     *out = Pilot();
     std::string bytes;
     if (!ReadWhole(file, &bytes, error))
         return false;
-    std::string reason;
-    if (!ParsePilot(DecodeSave(std::move(bytes)), out, &reason)) {
+    std::string reason, save = DecodeSave(std::move(bytes));
+    if (!ParsePilot(save, out, &reason)) {
         if (error != nullptr)
             *error = ToUtf8(file.native()) + ": " + reason;
         return false;
     }
+    if (text != nullptr)
+        *text = std::move(save);
     return true;
 }
 

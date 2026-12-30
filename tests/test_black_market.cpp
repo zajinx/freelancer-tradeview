@@ -122,7 +122,7 @@ TEST(black_market_runs_that_can_be_flown_and_those_that_cannot)
     CHECK(sm::TakesIn(asker, MiniBase("Aa01_01_Base")));
     sm::Offers offers = sm::FindOffers(asker);
     CHECK_EQ(offers.goods.size(), size_t(1));
-    CHECK_EQ(offers.open.size(), size_t(2));
+    CHECK_EQ(offers.open.size(), size_t(3));
     CHECK_EQ(offers.closed.size(), size_t(0));
     std::printf("    %s\n", Runs(Mini(), offers.open).c_str());
     CHECK(std::is_sorted(offers.open.begin(), offers.open.end(), [](const fl::RunOffer& a, const fl::RunOffer& b) {
@@ -135,14 +135,14 @@ TEST(black_market_runs_that_can_be_flown_and_those_that_cannot)
     CHECK(!sm::TakesIn(asker, MiniBase("Aa01_01_Base")) && sm::TakesIn(asker, MiniBase("Bb01_01_Base")) && sm::TakesIn(asker, MiniBase("Cc01_01_Base")));
     offers = sm::FindOffers(asker);
     CHECK_EQ(offers.open.size(), size_t(0));
-    CHECK_EQ(offers.closed.size(), size_t(2));
+    CHECK_EQ(offers.closed.size(), size_t(3));
     const sm::Phrase why = sm::WhyNoRuns(asker, offers);
     CHECK_EQ(why.text, std::string("None: every run you know of needs a base that turns you away."));
 
     // Without a pilot nobody turns anyone away.
     asker = sm::MakeAsker(Mini(), &MiniPatrols(), nullptr, nullptr);
     offers = sm::FindOffers(asker);
-    CHECK_EQ(offers.open.size(), size_t(2));
+    CHECK_EQ(offers.open.size(), size_t(3));
     CHECK_EQ(offers.closed.size(), size_t(0));
     for (const fl::RunOffer& run : offers.open)
         CHECK_EQ(run.units, sm::kUsualHold);
@@ -159,12 +159,12 @@ TEST(black_market_tells_of_a_station_the_story_has_closed)
     pilot.standing["li_n_grp"] = pilot.standing["li_p_grp"] = 0.1;
     pilot.closedBases.assign(Mini().universe.bases.size(), 0);
     const sm::Asker asker = sm::MakeAsker(Mini(), &MiniPatrols(), nullptr, &pilot);
-    CHECK_EQ(sm::FindOffers(asker).open.size(), size_t(2));
+    CHECK_EQ(sm::FindOffers(asker).open.size(), size_t(3));
 
     pilot.closedBases[static_cast<size_t>(alpha)] = 1;  // where the gold is sold
     CHECK(!sm::TakesIn(asker, alpha) && !sm::TakesLoad(asker, alpha));
     const sm::Offers offers = sm::FindOffers(asker);
-    CHECK(offers.open.empty() && offers.closed.size() == 2);
+    CHECK(offers.open.empty() && offers.closed.size() == 3);
     CHECK_EQ(sm::WhyNoRuns(asker, offers).text, std::string("None: every run you know of needs a base that turns you away or that the story has closed for now."));
     fl::RunOffer run;
     CHECK(sm::FindRun(asker, gold, alpha, beta, &run));
@@ -201,8 +201,9 @@ TEST(black_market_tells_of_a_base_that_will_not_take_the_pilot_back)
     pilot.standing["li_p_grp"] = -0.7;  // they own Beta Station, where the pilot is docked
     const sm::Asker asker = sm::MakeAsker(Mini(), &MiniPatrols(), nullptr, &pilot);
     const sm::Offers offers = sm::FindOffers(asker);
-    CHECK(offers.open.size() == 1 && offers.closed.size() == 1);
-    CHECK(!offers.open.empty() && offers.open[0].run.sellBase == MiniBase("Cc01_01_Base"));
+    CHECK(offers.open.size() == 2 && offers.closed.size() == 1);
+    CHECK(std::none_of(offers.open.begin(), offers.open.end(), [beta](const fl::RunOffer& run) { return run.run.sellBase == beta; }));
+    CHECK(!offers.closed.empty() && offers.closed[0].run.sellBase == beta);
     fl::RunOffer run;
     CHECK(sm::FindRun(asker, gold, alpha, beta, &run));
     CHECK(Says(sm::RunWords(asker, run), "Beta Station turns you away once you have left: its owners, the Alpha Police, are hostile to you (-0.70)."));
@@ -210,7 +211,21 @@ TEST(black_market_tells_of_a_base_that_will_not_take_the_pilot_back)
     CHECK(!sm::TakesLoad(asker, beta));
     CHECK(Says(sm::RunWords(asker, run), "In your hold: 5. At Beta Station they bring "));
     CHECK(Says(sm::RunWords(asker, run), "turns you away once you have left"));
-    CHECK_EQ(sm::FindOffers(asker).open.size(), size_t(1));
+    CHECK_EQ(sm::FindOffers(asker).open.size(), size_t(2));
+}
+
+// No list has such a run. Asked about one all the same, without a pilot, the words are found without one.
+TEST(black_market_a_run_to_where_no_ship_can_land_needs_no_pilot)
+{
+    const sm::Asker asker = sm::MakeAsker(Mini(), &MiniPatrols(), nullptr, nullptr);
+    fl::RunOffer run;
+    CHECK(sm::FindRun(asker, Mini().goods.FindGood("commodity_gold"), MiniBase("Aa01_01_Base"), MiniBase("Bb01_01_Base"), &run));
+    for (const char* const base : {"Bb01_02_Base", "Cc01_02_Base", "Dd01_02_Base"}) {
+        fl::RunOffer none;
+        CHECK(!sm::FindRun(asker, run.run.good, run.run.buyBase, MiniBase(base), &none));
+        run.run.sellBase = MiniBase(base);
+        CHECK(!Says(sm::RunWords(asker, run), "turns you away"));
+    }
 }
 
 TEST(black_market_says_what_could_not_be_read)

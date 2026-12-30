@@ -66,7 +66,8 @@ faction against you. "Doing it once also changes:" lists who else moves, and by 
 
 Places come with how far they are, counted in jumps from where you are. With `show = visited` only bases you have landed on
 and systems you have been to are named. If there are others, the page says how many you have not found yet, not where they
-are.
+are. A base where no ship of yours can land is never named or counted, whoever sits in its bar. See
+[How it works](How-It-Works.md#where-you-can-land).
 
 ![The ways to improve a standing](images/reputation-ways.png)
 <!-- PICTURE: images/reputation-ways.png: the Reputation tab, only the part "Ways to improve it": a way in green, unfolded, and one with a line "First:" and an amber warning; made-up pilot, show = visited -->

@@ -45,7 +45,8 @@ struct Pilot {
 // False if the text is not a save game (it has no [Player] section).
 bool ParsePilot(std::string_view saveText, Pilot* out, std::string* error);
 // Reads the file the way LoadVisited does (shared read, never keeps the game from writing it).
-bool LoadPilot(const std::filesystem::path& file, Pilot* out, std::string* error);
+// `text`, if not null, gets all the save says, for whoever has more to read in it (modules.h).
+bool LoadPilot(const std::filesystem::path& file, Pilot* out, std::string* error, std::string* text = nullptr);
 
 // The pilot in terms of an index: everything looked up, nothing left as a hash.
 struct Situation {

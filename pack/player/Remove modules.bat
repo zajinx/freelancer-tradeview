@@ -1,0 +1,15 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+if not exist "%~dp0setup\modules.ps1" goto unpack
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup\modules.ps1" -Mode remove %*
+set result=%errorlevel%
+:end
+if not "%TV_NOPAUSE%"=="1" pause
+exit /b %result%
+
+:unpack
+echo Unpack the whole archive first. Then start this file again, in the folder you unpacked it to.
+echo Nothing was changed.
+set result=1
+goto end

@@ -54,9 +54,12 @@ std::string RefusalText(const Frame& frame, int base, const fl::MarketGood& line
 // Whether the game's own map has that system: some it never shows, copies that its story needs and places a
 // player is not meant to know of. One the pilot has been to is no secret any more.
 bool OnTheGamesMap(const Frame& frame, int system);
-// Whether a ship can dock at that base: something in such a system leads into it, or the pilot has been there. The
-// scenes behind the main menu are bases as well, and so are stations that are only there while the story has them.
+// Whether that base counts among those there are to land on: a ship can (fldata/landing.h) in such a system, or the
+// pilot has been there. The scenes behind the main menu are bases as well, and so are stations that are only there
+// while the story has them.
 bool CanBeLandedOn(const Frame& frame, int base);
+// Whether there is no way for the pilot to come to that base: no ship of theirs can land at it, and they are not in it now.
+bool NoWayIn(const Frame& frame, int base);
 
 // --- names that lead to a page ---------------------------------------------------------------------
 // A faction to its page in Reputation, a base to its page in Stations, a system to its bases in Stations, a
@@ -66,7 +69,8 @@ bool CanBeLandedOn(const Frame& frame, int base);
 using Leads = fl::Piece::Leads;
 
 // Whether that page has anything to show for it: Stations and Items list only what the pilot has been to
-// and seen traded, unless everything is shown, and Reputation has nothing without a pilot.
+// and seen traded, unless everything is shown, and Reputation has nothing without a pilot. A page that is switched off
+// (tabs.h) has nothing to show either.
 bool LeadsSomewhere(const Frame& frame, Leads leads, int index);
 void LeadTo(const Frame& frame, Leads leads, int index);  // brings the page up
 // The name as an item of its own. True when it is pressed, and then its page is on the way already. Plain
@@ -102,6 +106,22 @@ void NumberCell(double value);
 void LevelCell(int level);
 void StandingCell(double standing);
 
+// --- prices that have moved ----------------------------------------------------------------------------
+// With the living market's prices in the game a trader asks something else here and there than the game's files say, and what the
+// pages show and reckon with is what the trader asks (Frame::asked). All of these say nothing, and take no room, where that is not so.
+
+// "usually 150": what the good costs at that base by the game's files.
+std::string Usually(const Frame& frame, int base, int good);
+// The same as a sentence, for the pointer on a row: "Its price here is usually 150."
+std::string UsuallyLine(const Frame& frame, int base, int good);
+// NumberCell for the price of a good at a base, with a small arrow before it, up or down, where it has moved. The column needs
+// PriceWidth for that; `moved`: whether any price in it has.
+void PriceCell(const Frame& frame, int base, int good, double price);
+float PriceWidth(double largest, bool moved);
+// "Some prices have moved: see Market", the last of it a link to that page; `beside`: on the line of the item before it, if there is
+// room. For once on a page, by whoever has seen that one of the prices on it has moved. The log gets the link's place with `log`.
+void PricesHaveMoved(const Frame& frame, bool beside, bool log);
+
 // A drop-down of the systems in name order (only the known ones, if `known` is given), with one
 // extra entry at the top for "no particular system" (*system is then -1). True when the choice
 // changed.
@@ -130,6 +150,28 @@ bool IconSelectable(const Frame& frame, int good, const char* text, bool selecte
 
 // Takes what the map draws off it (Shared::routeGood and the rest); it stays empty until something is put there again.
 void TakeOffTheMap(Shared* shared);
+
+// --- waypoints in the game's own navigation --------------------------------------------------------------
+// The Map's "Set waypoints" puts the way it draws there. The buttons that take that way off the map take them out again: Clear on
+// the Map, whatever they were set for, and for a way of its own Clear in Trade Routes and "Remove from map" in Black
+// Market. Only while the game still has what was set, and only at such a press. `page`: the one the button is on, a Tab value.
+
+// What such a button's tooltip says of it, a line of its own with its break before it; empty where there is nothing to take out.
+const char* WaypointsGoToo(const Shared& shared, int page);
+// For when it is pressed.
+void TakeWaypointsOut(Shared* shared, int page);
+// For when "Set waypoints" is pressed. `first`: the base they lead to before the way on the map begins; empty if they begin with that.
+void PutWaypointsIn(Shared* shared, const fl::WaypointList& list, const std::string& first);
+// Why the running game cannot be given waypoints just now, whatever is on the map. Null if it can.
+const char* GameSaysNo(live::WaypointsState state);
+// Once in every frame of a page with such a button, before it draws: what it is to say of the last press. That stands until something else is
+// on the map; until the game has let go of them, where they were set; else until the page is left. True if it is another than before.
+bool FollowWaypointsNote(const Frame& frame, int page, WaypointsNote* note);
+// On one line, and at the pointer where the room is too short for it.
+void NoteText(const WaypointsNote& note);
+
+// Text that ends in dots where the room does. True if it does.
+bool CutText(const char* text);
 
 // Whether all that lies between those heights is on screen: lists and pages scroll, and are cut at their edges.
 bool InSight(float top, float bottom);

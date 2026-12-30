@@ -194,10 +194,10 @@ TEST(full_smuggle_every_connection_and_market_has_its_place)
     }
     for (size_t i = 0; i < index.universe.jumps.size(); ++i)
         CHECK(map->leaveAt[i] >= 0 && map->arriveAt[i] >= 0);
-    // A few bases have a market and no object to dock with, in any system: nobody ever gets there.
+    // A few bases have a market and no object in any system: nobody ever gets there.
     size_t nowhere = 0;
     for (size_t i = 0; i < index.universe.bases.size(); ++i) {
-        // The black market goes by this to leave such a base out.
+        // Whose it is and its card come from the same object. (Which bases to trade at is landing.h's to say.)
         CHECK_EQ(map->baseAt[i] >= 0, !index.universe.bases[i].owner.empty() || index.universe.bases[i].idsInfo != 0);
         if (map->baseAt[i] >= 0)
             continue;

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "fldata/format.h"
+#include "fldata/landing.h"
 #include "fldata/resources.h"
 #include "fldata/search.h"
 #include "log.h"
@@ -25,12 +26,15 @@ struct Row {
     std::string refusal;  // the same in words; empty if there is nothing in the way
     std::string closed;   // that the story has closed the base, in words; empty if it has not
     bool shut = false;    // ...and the pilot is not in it
-    bool OutOfReach() const { return shut || shortOf.Any(); }
+    std::string usually;  // the price there by the game's files, in words, where the trader asks something else now; else empty
+    std::string noLanding;  // why no ship can land at the base, in words; empty if one can, or the pilot is in it
+    bool OutOfReach() const { return shut || !noLanding.empty() || shortOf.Any(); }
 };
 
 struct State {
     const fl::Index* builtFor = nullptr;
     int knownVersion = -1;
+    int askedVersion = -1;  // the prices on the page
     char text[64] = "";
     bool listStale = true;
     bool scrollToSelected = false;  // another tab asked for the item: bring its row into view
@@ -39,6 +43,7 @@ struct State {
     int selected = -1;
     int shown = -1;  // the good the rest was made for
     std::vector<Row> sellers, buyers;
+    bool moved = false;      // one of their prices at least is not that of the game's files
     float widest[2][2] = {};  // of the sellers and of the buyers: the widest name of a base and of a system...
     float measuredFont = 0.0f;  // ...in letters of this size; 0 when they are to be measured again
     std::string description;
@@ -187,7 +192,12 @@ Row RowOf(const Frame& frame, const fl::Listing& listing)
     Row row;
     row.listing = listing;
     row.closed = ClosedLine(frame, listing.base);
-    row.shut = !row.closed.empty() && frame.pilot->base != listing.base;
+    const bool here = frame.pilot != nullptr && frame.pilot->base == listing.base;
+    row.shut = !row.closed.empty() && !here;
+    if (!here)
+        row.noLanding = fl::WhyNoLanding(*frame.index, frame.pilot, listing.base);
+    row.usually = UsuallyLine(frame, listing.base, g_state.shown);
+    g_state.moved = g_state.moved || !row.usually.empty();
     return row;
 }
 
@@ -196,6 +206,8 @@ void RebuildDetails(const Frame& frame)
     State& s = g_state;
     const fl::Index& index = *frame.index;
     s.shown = s.selected;
+    s.askedVersion = frame.askedVersion;
+    s.moved = false;
     s.logPicture = true;
     s.pageFrames = 0;
     s.measuredFont = 0.0f;
@@ -210,7 +222,7 @@ void RebuildDetails(const Frame& frame)
         return;
     const fl::Good& good = index.goods.goods[static_cast<size_t>(s.selected)];
     unsigned refused = 0;
-    const fl::GoodListings listings = fl::WhoTrades(index, s.selected, frame.known);
+    const fl::GoodListings listings = fl::WhoTrades(index, s.selected, frame.known, frame.asked);
     for (const fl::Listing& listing : listings.sellers) {
         Row row = RowOf(frame, listing);
         if (frame.pilot != nullptr) {
@@ -223,6 +235,9 @@ void RebuildDetails(const Frame& frame)
     for (const fl::Listing& listing : listings.buyers) {
         s.buyers.push_back(RowOf(frame, listing));
     }
+    // The best price is of no use where nobody can land: such bases come last, each part of the list by its price.
+    for (std::vector<Row>* const rows : {&s.sellers, &s.buyers})
+        std::stable_partition(rows->begin(), rows->end(), [](const Row& row) { return row.noLanding.empty(); });
     s.description = Describe(index, good);
     s.mine = Mine(frame, s.selected);
     if (good.category == fl::GoodCategory::Commodity) {
@@ -237,6 +252,13 @@ void RebuildDetails(const Frame& frame)
         Log("ui: item '%s' pilot: %s", name, s.mine.c_str());
     if (!s.contraband.empty() || !s.sought.empty())
         Log("ui: item '%s' scans: %s%s%s", name, fl::TextOf(s.contraband).c_str(), s.contraband.empty() || s.sought.empty() ? "" : " ", fl::TextOf(s.sought).c_str());
+    for (const std::vector<Row>* const rows : {&s.sellers, &s.buyers}) {
+        const auto noLanding = [](const Row& row) { return !row.noLanding.empty(); };
+        if (const auto first = std::find_if(rows->begin(), rows->end(), noLanding); first != rows->end())
+            Log("ui: item '%s' %s: no ship can land at %u of %u; the first: %s: %s", name, rows == &s.sellers ? "sellers" : "buyers",
+                static_cast<unsigned>(std::count_if(rows->begin(), rows->end(), noLanding)), static_cast<unsigned>(rows->size()),
+                index.baseNames[static_cast<size_t>(first->listing.base)].c_str(), first->noLanding.c_str());
+    }
     if (refused > 0)
         for (const Row& row : s.sellers)
             if (row.shortOf.Any()) {
@@ -247,11 +269,11 @@ void RebuildDetails(const Frame& frame)
 }
 
 // Which base it is (the column can be too narrow for its name), whose, how they regard the pilot,
-// and why the pilot cannot buy there.
+// why no ship can land there, why the pilot cannot buy there, and what it usually costs there.
 void BaseTooltip(const Frame& frame, const Row& row)
 {
     std::string text = BaseAndSystem(*frame.index, row.listing.base);
-    for (const std::string& line : {OwnerLine(frame, row.listing.base), row.closed, row.refusal})
+    for (const std::string& line : {OwnerLine(frame, row.listing.base), row.noLanding, row.closed, row.refusal, row.usually})
         if (!line.empty())
             text += "\n" + line;
     ImGui::SetTooltip("%s", text.c_str());
@@ -279,7 +301,7 @@ void ListingTable(const Frame& frame, const char* id, const std::vector<Row>& ro
     const float* const widest = s.widest[requirements];
     std::vector<TableColumn> columns = {{"Base", ImGuiTableColumnFlags_WidthStretch, 2.0f, widest[0]},
                                         {"System", ImGuiTableColumnFlags_WidthStretch, 1.4f, widest[1]},
-                                        {"Price", ImGuiTableColumnFlags_WidthFixed, 96.0f * frame.scale, FigureWidth(price)}};
+                                        {"Price", ImGuiTableColumnFlags_WidthFixed, 96.0f * frame.scale, PriceWidth(price, s.moved)}};
     if (requirements) {
         columns.push_back({"Level", ImGuiTableColumnFlags_WidthFixed, 56.0f * frame.scale, 0.0f});
         columns.push_back({"Standing", ImGuiTableColumnFlags_WidthFixed, 76.0f * frame.scale, 0.0f});
@@ -323,7 +345,7 @@ void ListingTable(const Frame& frame, const char* id, const std::vector<Row>& ro
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(SystemOfBase(index, base).c_str());
             ImGui::TableNextColumn();
-            NumberCell(row.listing.price);
+            PriceCell(frame, base, s.shown, row.listing.price);
             if (requirements) {
                 // Whichever of the two the pilot falls short of stands out.
                 ImGui::TableNextColumn();
@@ -388,24 +410,32 @@ void DrawHeader(const Frame& frame)
     ImGui::PopTextWrapPos();
 }
 
+// How many bases a list has, and how many of them are of no use: "Sold at 3 bases (2 where you cannot land)".
+std::string Counted(const char* done, const std::vector<Row>& list)
+{
+    const auto shut = std::count_if(list.begin(), list.end(), [](const Row& one) { return !one.noLanding.empty(); });
+    std::string text = std::string(done) + " at " + fl::FormatNumber(static_cast<double>(list.size())) + (list.size() == 1 ? " base" : " bases");
+    if (shut > 0)
+        text += " (" + fl::FormatNumber(static_cast<double>(shut)) + " where you cannot land)";
+    return text;
+}
+
 void DrawPage(const Frame& frame)
 {
     State& s = g_state;
     ++s.pageFrames;
     DrawHeader(frame);
+    if (s.moved)
+        PricesHaveMoved(frame, false, frame.diagnostics && s.pageFrames == 3);
 
-    char title[64];
-    _snprintf_s(title, sizeof(title), _TRUNCATE, "Sold at %u base%s", static_cast<unsigned>(s.sellers.size()), s.sellers.size() == 1 ? "" : "s");
-    SectionText(title);
+    SectionText(Counted("Sold", s.sellers).c_str());
     if (s.sellers.empty())
         ImGui::TextDisabled("No base %s%s.", frame.known != nullptr ? "you have been to " : "", s.buyers.empty() ? "trades it" : "has it for sale");
     else
         ListingTable(frame, "sellers", s.sellers, true);
 
     if (!s.buyers.empty()) {
-        _snprintf_s(title, sizeof(title), _TRUNCATE, "Bought, but not sold, at %u base%s", static_cast<unsigned>(s.buyers.size()),
-                    s.buyers.size() == 1 ? "" : "s");
-        SectionText(title);
+        SectionText(Counted("Bought, but not sold,", s.buyers).c_str());
         ListingTable(frame, "buyers", s.buyers, false);
     }
 }
@@ -478,7 +508,7 @@ void DrawItems(const Frame& frame)
     ImGui::EndChild();
     ImGui::EndChild();
 
-    if (s.selected != s.shown)
+    if (s.selected != s.shown || s.askedVersion != frame.askedVersion)
         RebuildDetails(frame);
 
     // --- right: the item's page ------------------------------------------------------------------

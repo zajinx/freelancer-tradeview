@@ -65,7 +65,7 @@ std::vector<int> SearchBases(const Index& index, std::string_view text, const Kn
     return found;
 }
 
-GoodListings WhoTrades(const Index& index, int good, const Known* known)
+GoodListings WhoTrades(const Index& index, int good, const Known* known, const AskedPrices* asked)
 {
     GoodListings out;
     if (good < 0 || static_cast<size_t>(good) >= index.goods.goods.size())
@@ -78,7 +78,7 @@ GoodListings WhoTrades(const Index& index, int good, const Known* known)
             continue;
         Listing listing;
         listing.base = static_cast<int>(base);
-        listing.price = index.PriceAt(listing.base, good);
+        listing.price = PriceNow(index, asked, listing.base, good);
         listing.line = line;
         (line->sells ? out.sellers : out.buyers).push_back(listing);
     }

@@ -58,13 +58,39 @@ struct Index {
     // The base's market line for a good, or null if the base does not list it.
     const MarketGood* Offer(int base, int good) const;
     // What one unit costs (or fetches) at a base, in whole credits: see TraderPrice. Where the base does not list the
-    // good, its list price.
+    // good, its list price. By the game's files: what is asked now is PriceNow.
     double PriceAt(int base, int good) const;
     // What the game's infocard says about a base, UTF-8: the facts, then after an empty line the
     // story, where infocardmap.ini joins the two. Empty if there is no text.
     std::string BaseDescription(int base) const;
     std::string CardText(uint32_t card) const;  // an infocard with its sequel, if it has one; empty if there is no such card
 };
+
+// What the traders of the running game ask at one moment where that is not what its files say: set there by the plugin, and read back
+// (economy = on; tv::data::GetPricesInForce decides what goes in here). Whatever is not in it costs what the files say.
+class AskedPrices {
+public:
+    struct One {
+        int base = -1;       // Universe::bases
+        int good = -1;       // GoodsData::goods
+        double price = 0.0;  // whole credits
+        bool operator==(const One& other) const { return base == other.base && good == other.good && price == other.price; }
+    };
+    AskedPrices() = default;
+    explicit AskedPrices(std::vector<One> prices);  // in any order, each base and good once
+    bool Empty() const { return prices_.empty(); }
+    size_t Count() const { return prices_.size(); }
+    const One* Find(int base, int good) const;      // null: what the files say
+    bool operator==(const AskedPrices& other) const { return prices_ == other.prices_; }
+
+private:
+    std::vector<One> prices_;  // by base, then good
+};
+
+// What one unit costs (or fetches) at a base now: `asked` where that has another price, and Index::PriceAt otherwise; null for the
+// files' prices alone. Whatever shows or reckons with a price at a base asks this and not PriceAt, which is for the living market
+// itself (it starts from the files) and for what lies in the past.
+double PriceNow(const Index& index, const AskedPrices* asked, int base, int good);
 
 // A faction for a sentence that cannot leave it out: its name, or these words where it has none. `begins`: the sentence does so with it.
 inline constexpr char kUnknownFaction[] = "an unknown faction";

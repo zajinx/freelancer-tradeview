@@ -11,6 +11,7 @@
 
 #include "fldata/basepage.h"
 #include "fldata/format.h"
+#include "fldata/landing.h"
 #include "fldata/search.h"
 #include "log.h"
 #include "render/style.h"
@@ -28,12 +29,14 @@ struct Line {
     double price = 0.0;
     fl::Refusal shortOf;  // what the pilot lacks to buy it; nothing where the base only buys it
     std::string refusal;  // the same in words; empty if there is nothing in the way
+    std::string usually;  // the price here by the game's files, in words, where the trader asks something else now; else empty
 };
 
 struct State {
     // --- the list
     const fl::Index* builtFor = nullptr;
     int knownVersion = -1;
+    int askedVersion = -1;  // the prices on the page
     int system = -1;
     char filter[64] = "";
     bool listStale = true;
@@ -45,11 +48,13 @@ struct State {
     int shown = -1;                       // the base it is about
     const fl::Lore* shownLore = nullptr;  // the rumours and news it was made from: they are read later than the rest
     std::vector<Line> commodities, ships, equipment;  // in name order
+    bool moved = false;                   // one of the prices at least is not that of the game's files
     float widestCargo = 0.0f, widestShip = 0.0f, widestItem = 0.0f;  // of their names...
     float measuredFont = 0.0f;            // ...in letters of this size; 0 when they are to be measured again
     fl::BasePage page;
     fl::Words owner;                      // the line about its owners
     std::string closed;                   // that the story has closed it; empty if it has not
+    std::string noLanding;                // why no ship can land there; empty if one can
     fl::Attitude attitude = fl::Attitude::Neutral;
     bool docked = false;                  // the pilot is docked here
     int part = kMarket;                   // the part of it that is up
@@ -166,8 +171,17 @@ void LogPage(double milliseconds, int storyReached)
         first != nullptr ? s.builtFor->goodNames[static_cast<size_t>(first->line->good)].c_str() : "", first != nullptr ? ": " : "",
         first != nullptr ? first->refusal.c_str() : "");
 
-    Log("ui: station '%s' header: %s%s%s%s%s", name, s.owner.empty() ? "(no owner named)" : fl::TextOf(s.owner).c_str(),
-        s.page.storyOwner >= 0 ? " (by its mission)" : "", s.docked ? " You are docked here." : "", s.closed.empty() ? "" : " ", s.closed.c_str());
+    std::string moved;
+    for (const Line& line : s.commodities)
+        if (!line.usually.empty())
+            moved += (moved.empty() ? "" : ", ") + s.builtFor->goodNames[static_cast<size_t>(line.line->good)] + " " + fl::FormatNumber(line.price) + " instead of " +
+                     fl::FormatNumber(s.builtFor->PriceAt(s.shown, line.line->good));
+    if (s.moved)
+        Log("ui: station '%s' prices that have moved: %s", name, moved.c_str());
+
+    Log("ui: station '%s' header: %s%s%s%s%s%s%s", name, s.owner.empty() ? "(no owner named)" : fl::TextOf(s.owner).c_str(),
+        s.page.storyOwner >= 0 ? " (by its mission)" : "", s.docked ? " You are docked here." : "", s.noLanding.empty() ? "" : " ", s.noLanding.c_str(),
+        s.closed.empty() ? "" : " ", s.closed.c_str());
 
     char description[64] = "none";
     size_t bytes = 0;
@@ -211,6 +225,8 @@ void RebuildPage(const Frame& frame)
     s.ships.clear();
     s.equipment.clear();
     s.shown = s.selected;
+    s.askedVersion = frame.askedVersion;
+    s.moved = false;
     s.shownLore = frame.lore;
     s.page = fl::MakeBasePage(index, frame.lore, s.selected, frame.storyReached);
     s.newsHeights.assign(s.page.news.size(), 0.0f);
@@ -218,6 +234,7 @@ void RebuildPage(const Frame& frame)
     s.docked = Docked(frame, s.selected);
     s.owner = OwnerOnThePage(frame);
     s.closed = ClosedLine(frame, s.selected);
+    s.noLanding = fl::WhyNoLanding(index, frame.pilot, s.selected);
     double standing = 0.0;
     BaseAttitude(frame, s.selected, &s.attitude, &standing);
     s.pageFrames = 0;
@@ -238,7 +255,9 @@ void RebuildPage(const Frame& frame)
         line.line = byGood[static_cast<size_t>(good)];
         if (line.line == nullptr)
             continue;
-        line.price = index.PriceAt(s.selected, good);
+        line.price = fl::PriceNow(index, frame.asked, s.selected, good);
+        line.usually = UsuallyLine(frame, s.selected, good);
+        s.moved = s.moved || !line.usually.empty();
         // Only what is for sale can be refused: a base buys from anyone.
         if (line.line->sells && frame.pilot != nullptr) {
             line.shortOf = fl::CannotBuy(index, *frame.pilot, s.selected, *line.line);
@@ -285,17 +304,17 @@ void PushRow(const Line& line)
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, line.shortOf.Any() ? style.Alpha * style.DisabledAlpha : style.Alpha);
 }
 
-// Ends the row, and says why the pilot cannot buy the thing if the pointer rests on it.
+// Ends the row, and says why the pilot cannot buy the thing, and what it usually costs, if the pointer rests on it.
 void PopRow(const Frame& frame, const Line& line, bool hovered)
 {
     State& s = g_state;
     ImGui::PopStyleVar();
-    if (!hovered || line.refusal.empty())
+    if (!hovered || (line.refusal.empty() && line.usually.empty()))
         return;
-    ImGui::SetTooltip("%s", line.refusal.c_str());
+    ImGui::SetTooltip("%s%s%s", line.refusal.c_str(), line.refusal.empty() || line.usually.empty() ? "" : "\n", line.usually.c_str());
     if (frame.diagnostics && !s.tooltipLogged) {
         s.tooltipLogged = true;
-        Log("ui: market tooltip: %s", line.refusal.c_str());
+        Log("ui: market tooltip: %s%s%s", line.refusal.c_str(), line.refusal.empty() || line.usually.empty() ? "" : " ", line.usually.c_str());
     }
 }
 
@@ -316,7 +335,7 @@ void CommodityTable(const Frame& frame)
         price = std::max(price, line.price);
     const std::vector<TableColumn> columns = {{"Commodity", ImGuiTableColumnFlags_WidthStretch, 3.0f, WithIcon(frame, s.widestCargo)},
                                               {"The base", ImGuiTableColumnFlags_WidthFixed, 96.0f * frame.scale, ImGui::CalcTextSize("only buys").x},
-                                              {"Price", ImGuiTableColumnFlags_WidthFixed, 84.0f * frame.scale, FigureWidth(price)}};
+                                              {"Price", ImGuiTableColumnFlags_WidthFixed, 84.0f * frame.scale, PriceWidth(price, s.moved)}};
     if (!BeginWholeTable("commodities", columns))
         return;
     SetUpTable(columns, FitTable(columns), frame.diagnostics && s.pageFrames == 3 ? "commodities" : nullptr);
@@ -336,7 +355,7 @@ void CommodityTable(const Frame& frame)
             else
                 ImGui::TextDisabled("only buys");
             ImGui::TableNextColumn();
-            NumberCell(line.price);
+            PriceCell(frame, s.shown, line.line->good, line.price);
             PopRow(frame, line, hovered);
         }
     }
@@ -388,7 +407,7 @@ void GoodsTable(const Frame& frame, const char* id, const char* what, const std:
     EndWholeTable();
 }
 
-void DrawMarket(const Frame& frame)
+void DrawMarketOf(const Frame& frame)
 {
     State& s = g_state;
     if (s.measuredFont != ImGui::GetFontSize()) {
@@ -405,6 +424,8 @@ void DrawMarket(const Frame& frame)
     }
     if (s.commodities.empty() && s.ships.empty() && s.equipment.empty())
         ImGui::TextDisabled("Nothing is traded here.");
+    if (s.moved)
+        PricesHaveMoved(frame, false, frame.diagnostics && s.pageFrames == 3);
     if (!s.commodities.empty())
         CommodityTable(frame);
     if (!s.ships.empty())
@@ -550,11 +571,14 @@ void DrawHeader(const Frame& frame)
             ImGui::SameLine();
         ImGui::TextColored(style::Accent, "%s", docked);
     }
-    if (!s.closed.empty()) {
-        ImGui::PushTextWrapPos(0.0f);
-        ImGui::TextColored(style::Bad, "%s", s.closed.c_str());
-        ImGui::PopTextWrapPos();
-    }
+    // In the colours the Map has for them: that no ship can land here is a fact about the place, that the story has closed it is news.
+    const struct { const std::string& line; const ImVec4& colour; } words[] = {{s.noLanding, style::Dim}, {s.closed, style::Bad}};
+    for (const auto& [line, colour] : words)
+        if (!line.empty()) {
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextColored(colour, "%s", line.c_str());
+            ImGui::PopTextWrapPos();
+        }
 }
 
 void DrawPage(const Frame& frame)
@@ -612,7 +636,7 @@ void DrawPage(const Frame& frame)
         s.rumourHeights.assign(s.page.rumours.size(), 0.0f);
     }
     if (part == kMarket) {
-        DrawMarket(frame);
+        DrawMarketOf(frame);
     } else {
         ImGui::PushTextWrapPos(0.0f);
         if (part == kDescription)
@@ -655,7 +679,7 @@ void BaseRow(const Frame& frame, int base, bool logPlace)
     const bool docked = Docked(frame, base);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) {
         std::string text = OwnerLine(frame, base);
-        for (const std::string& line : {std::string(docked ? "You are docked here." : ""), ClosedLine(frame, base)})
+        for (const std::string& line : {std::string(docked ? "You are docked here." : ""), fl::WhyNoLanding(index, frame.pilot, base), ClosedLine(frame, base)})
             if (!line.empty())
                 text += (text.empty() ? "" : "\n") + line;
         if (!text.empty())
@@ -691,7 +715,7 @@ void DrawList(const Frame& frame)
             const int base = s.bases[static_cast<size_t>(row)];
             // The log gets the places of the first few rows in sight, and of the one picked.
             const bool logPlace = frame.diagnostics && frame.tabFrames == 3 && ImGui::IsRectVisible(ImVec2(1.0f, ImGui::GetTextLineHeight())) &&
-                                  (rowsLogged < 6 || base == s.selected);
+                                  (rowsLogged < 8 || base == s.selected);
             rowsLogged += logPlace;
             BaseRow(frame, base, logPlace);
             if (s.scrollToSelected && base == s.selected) {
@@ -750,7 +774,7 @@ void DrawStations(const Frame& frame)
     DrawList(frame);
     ImGui::EndChild();
 
-    if (s.selected != s.shown || s.shownLore != frame.lore)
+    if (s.selected != s.shown || s.shownLore != frame.lore || s.askedVersion != frame.askedVersion)
         RebuildPage(frame);
 
     // --- right: the base's page -----------------------------------------------------------------

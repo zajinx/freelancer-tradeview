@@ -39,7 +39,8 @@ point at one.", and in full when you point at it. Point at a run to read about h
 
 The page takes your hold, your credits and your place from the newest save. There is nothing to set. It counts only bases
 and connections you know, unless `show = all` is set, and it does not use connections that are closed to you. A run under **Best
-runs** ends only at a base that lets you dock, also when you have the load aboard already.
+runs** ends only at a base that lets you dock, also when you have the load aboard already. Bases where no ship of yours can land are
+nowhere on this page, also not under **Cannot dock now**. See [How it works](How-It-Works.md#where-you-can-land).
 
 ## The page of a run
 
@@ -47,7 +48,7 @@ At the top: what a load costs and what it brings, for example "A load of 11 cost
 7,590 profit." If you already carry some, it also says what that will bring.
 
 Under that, in red or amber, anything that stands in the way: a base that turns you away, a station the story has closed for
-now, a level you have not reached, or "Likely to cost more than it brings by any of the three ways: too closely watched for what the
+now, a base where a run began that you cannot land at again, a level you have not reached, or "Likely to cost more than it brings by any of the three ways: too closely watched for what the
 load costs." If one way still pays, it says which: "Likely to cost more than it brings by the shortest and the balanced way; by the
 quietest way it pays on the average, by estimate."
 
@@ -85,7 +86,8 @@ A run opens on the way it is judged by. Click another to choose it. What stands 
 
 **Show on map**, at the foot of the page, draws the chosen way on the [Map](Map.md). It stays there until you pick something else to
 show: another run here, or a route in [Trade Routes](Trade-Routes.md). While this run is on the map the button reads **Remove from
-map**, and takes it off. **Clear** on the Map does that too, and lets go of the route picked in Trade Routes as well.
+map**, and takes it off, with any [waypoints](Map.md#waypoints-in-the-game) set in the game for it. **Clear** on the
+Map does that too, and lets go of the route picked in Trade Routes as well.
 
 ### The way
 
@@ -133,6 +135,9 @@ Click a good under **Contraband** to see who scans for it, which robbers want it
 best base to buy at and the best to sell at, what each unit brings, and the best lawful cargo on the same trip to compare
 with. If one of the two bases turns you away or is closed, it says so. It also names a base with a better price that the story has
 closed for now. **Show the ways** opens the run.
+
+With [`economy = on`](Market.md#the-other-pages-go-by-what-the-trader-asks) all of this goes by what the traders of the running game ask, and a price
+that has moved has the usual one beside it.
 
 ![The page of a contraband good](images/black-market-good.png)
 <!-- PICTURE: images/black-market-good.png: the Black Market tab, a good picked in the list, "Where it pays" and the button "Show the ways" to be seen; made-up pilot, show = visited -->

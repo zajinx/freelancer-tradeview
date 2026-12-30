@@ -29,7 +29,7 @@ struct GoodListings {
 
 // Where a good is traded. (A base that sells something also takes it back at the same price;
 // such a base is listed under sellers only.)
-// With `known`, only at known bases.
-GoodListings WhoTrades(const Index& index, int good, const Known* known = nullptr);
+// With `known`, only at known bases. `asked`: what the traders ask now (PriceNow); null for the prices of the files.
+GoodListings WhoTrades(const Index& index, int good, const Known* known = nullptr, const AskedPrices* asked = nullptr);
 
 }  // namespace fl

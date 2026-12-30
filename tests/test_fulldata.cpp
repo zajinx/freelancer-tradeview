@@ -2,10 +2,12 @@
 // one (the folder that holds EXE and DATA); otherwise each reports itself as skipped.
 // Nothing is written to the install: every file is opened for reading only.
 //
-// The numbers here were read off a Freelancer: HD Edition install by other means (a separate
-// script over the same files, and the game's own shortest-path tables), not by this library.
+// What is expected here comes from the install itself by other means than this library: from its text files read by plain
+// string work (raw_lines.h), and from the game's own shortest-path tables. So it holds after every mod that is installed or
+// updated. Do not write down how many there are of anything: print it.
 #include "testing.h"
 #include "fulldata.h"
+#include "raw_lines.h"
 
 #include "fldata/ini_reader.h"
 #include "fldata/flhash.h"
@@ -20,6 +22,8 @@
 #include <cstdlib>
 #include <deque>
 #include <functional>
+#include <map>
+#include <set>
 
 namespace {
 
@@ -119,17 +123,6 @@ Comparison Compare(const fl::Index& index, const std::vector<GamePath>& paths, c
     return result;
 }
 
-double Price(const fl::Index& index, const char* base, const char* good)
-{
-    return index.PriceAt(index.universe.FindBase(base), index.goods.FindGood(good));
-}
-
-bool Sells(const fl::Index& index, const char* base, const char* good)
-{
-    const fl::MarketGood* line = index.Offer(index.universe.FindBase(base), index.goods.FindGood(good));
-    return line != nullptr && line->sells;
-}
-
 std::string SystemName(const fl::Index& index, const char* nickname)
 {
     const int system = index.universe.FindSystem(nickname);
@@ -150,12 +143,19 @@ std::string GoodName(const fl::Index& index, const char* nickname)
 
 }  // namespace
 
-TEST(full_universe_has_the_known_number_of_systems_and_bases)
+TEST(full_universe_has_every_system_and_base_of_the_files)
 {
     const fl::Index* index = Full();
     if (index == nullptr) return;
-    CHECK_EQ(index->universe.systems.size(), size_t(53));
-    CHECK_EQ(index->universe.bases.size(), size_t(198));
+    if (const raw::Install* files = raw::Files()) {
+        CHECK_EQ(index->universe.systems.size(), files->systems.size());
+        CHECK_EQ(index->universe.bases.size(), files->bases.size());
+        CHECK(!files->systems.empty() && !files->bases.empty());
+        for (const std::pair<const std::string, raw::Section>& system : files->systems)
+            CHECK(index->universe.FindSystem(system.first) >= 0);
+        for (const std::pair<const std::string, raw::Section>& base : files->bases)
+            CHECK(index->universe.FindBase(base.first) >= 0);
+    }
 
     size_t withMarket = 0, perCategory[5] = {};
     for (const fl::BaseMarket& market : index->markets.bases)
@@ -169,23 +169,43 @@ TEST(full_universe_has_the_known_number_of_systems_and_bases)
                 index->goods.equipment.size(), index->goods.ships.size());
 }
 
-TEST(full_markets_cover_the_known_number_of_bases)
+TEST(full_goods_and_markets_have_every_line_of_the_files)
 {
     const fl::Index* index = Full();
     if (index == nullptr) return;
-    int withCommodities = 0, commodityLines = 0, commodities = 0;
-    for (const fl::BaseMarket& market : index->markets.bases) {
-        int lines = 0;
-        for (const fl::MarketGood& line : market.goods)
-            lines += index->goods.goods[static_cast<size_t>(line.good)].category == fl::GoodCategory::Commodity ? 1 : 0;
-        withCommodities += lines != 0 ? 1 : 0;
-        commodityLines += lines;
+    const raw::Install* files = raw::Files();
+    if (files == nullptr) return;
+    int absent = 0;
+    for (const std::pair<const std::string, raw::Section>& good : files->goods)
+        if (index->goods.FindGood(good.first) < 0 && ++absent <= 20)
+            std::printf("    not in the index: good %s\n", good.first.c_str());
+    size_t lines = 0, commodityLines = 0, commodityLinesInFiles = 0;
+    std::set<std::string> bases;
+    for (const std::pair<const std::pair<std::string, std::string>, std::vector<std::string>>& line : files->marketLines) {
+        const auto good = files->goods.find(line.first.second);
+        if (index->Offer(index->universe.FindBase(line.first.first), index->goods.FindGood(line.first.second)) == nullptr && ++absent <= 20)
+            std::printf("    not in the index: %s at %s\n", line.first.second.c_str(), line.first.first.c_str());
+        if (good != files->goods.end() && raw::Small(good->second.Value("category")) == "commodity") {
+            ++commodityLinesInFiles;
+            bases.insert(line.first.first);
+        }
     }
-    for (const fl::Good& good : index->goods.goods)
-        commodities += good.category == fl::GoodCategory::Commodity ? 1 : 0;
-    CHECK_EQ(withCommodities, 178);
-    CHECK_EQ(commodityLines, 1994);
-    CHECK_EQ(commodities, 40);
+    size_t withCommodities = 0;
+    for (const fl::BaseMarket& market : index->markets.bases) {
+        size_t here = 0;
+        for (const fl::MarketGood& line : market.goods)
+            here += index->goods.goods[static_cast<size_t>(line.good)].category == fl::GoodCategory::Commodity ? 1 : 0;
+        lines += market.goods.size();
+        commodityLines += here;
+        withCommodities += here != 0 ? 1 : 0;
+    }
+    std::printf("    %zu goods; %zu market lines, %zu of them for commodities, at %zu bases\n", files->goods.size(), files->marketLines.size(), commodityLinesInFiles, bases.size());
+    CHECK_EQ(absent, 0);
+    CHECK_EQ(index->goods.goods.size(), files->goods.size());
+    CHECK_EQ(lines, files->marketLines.size());
+    CHECK_EQ(commodityLines, commodityLinesInFiles);
+    CHECK_EQ(withCommodities, bases.size());
+    CHECK(commodityLines > 0);
 }
 
 TEST(full_install_loads_without_leaving_anything_out)
@@ -248,24 +268,32 @@ TEST(full_every_system_base_and_traded_good_has_a_name)
     CHECK_EQ(unnamed, 0);
 }
 
-TEST(full_prices_match_values_read_off_the_files_by_hand)
+// Every line of every market, reckoned from the files' own text: the good's price by the base's multiplier, both as the game
+// keeps them, and what is behind the point left off (see TraderPrice). A ship's price is the sum of its parts and not tested here.
+TEST(full_prices_match_the_lines_of_the_files)
 {
     const fl::Index* index = Full();
     if (index == nullptr) return;
-    // Planet Manhattan: gold 425 x 2, boron 120 x 1.3, water 30 x 0.5. The boron is 155 and not 156: see TraderPrice.
-    CHECK_NEAR(Price(*index, "Li01_01_Base", "commodity_gold"), 850.0, 1e-6);
-    CHECK(!Sells(*index, "Li01_01_Base", "commodity_gold"));
-    CHECK_NEAR(Price(*index, "Li01_01_Base", "commodity_boron"), 155.0, 1e-6);
-    CHECK(Sells(*index, "Li01_01_Base", "commodity_boron"));
-    CHECK_NEAR(Price(*index, "Li01_01_Base", "commodity_water"), 15.0, 1e-6);
-    // Planet New London: gold x 1.08, diamonds 660 x 1.6.
-    CHECK_NEAR(Price(*index, "Br01_01_Base", "commodity_gold"), 459.0, 1e-6);
-    CHECK(Sells(*index, "Br01_01_Base", "commodity_gold"));
-    CHECK_NEAR(Price(*index, "Br01_01_Base", "commodity_diamonds"), 1056.0, 1e-6);
-    // Planet New Tokyo: diamonds x 2.5, niobium x 1.6.
-    CHECK_NEAR(Price(*index, "Ku01_01_Base", "commodity_diamonds"), 1650.0, 1e-6);
-    CHECK(!Sells(*index, "Ku01_01_Base", "commodity_diamonds"));
-    CHECK_NEAR(Price(*index, "Ku01_01_Base", "commodity_niobium"), 512.0, 1e-6);
+    const raw::Install* files = raw::Files();
+    if (files == nullptr) return;
+    int lines = 0, wrong = 0, sold = 0;
+    for (const std::pair<const std::pair<std::string, std::string>, std::vector<std::string>>& line : files->marketLines) {
+        const auto good = files->goods.find(line.first.second);
+        if (good == files->goods.end() || raw::Small(good->second.Value("category")) == "ship" || line.second.size() < 7)
+            continue;
+        const double exact = static_cast<double>(std::strtof(good->second.Value("price").c_str(), nullptr)) * std::strtof(line.second[6].c_str(), nullptr);
+        const double expected = std::min(std::floor(exact), 9999999.0);
+        const int base = index->universe.FindBase(line.first.first), item = index->goods.FindGood(line.first.second);
+        const fl::MarketGood* offer = index->Offer(base, item);
+        const bool sells = std::atoi(line.second[5].c_str()) == 0;
+        ++lines;
+        sold += sells ? 1 : 0;
+        if ((offer == nullptr || offer->sells != sells || index->PriceAt(base, item) != expected) && ++wrong <= 20)
+            std::printf("    %s at %s: %.0f, by the files %.0f\n", line.first.second.c_str(), line.first.first.c_str(), index->PriceAt(base, item), expected);
+    }
+    std::printf("    %d prices compared; %d of them of what the base sells\n", lines, sold);
+    CHECK_EQ(wrong, 0);
+    CHECK(lines > 0 && sold > 0 && sold < lines);
 }
 
 TEST(full_a_base_sells_exactly_what_it_keeps_in_stock)
@@ -280,7 +308,7 @@ TEST(full_a_base_sells_exactly_what_it_keeps_in_stock)
             disagree += line.sells != (line.stockMax > 0) ? 1 : 0;
         }
     std::printf("    %d market lines\n", lines);
-    CHECK(lines > 10000);
+    CHECK(lines > 0);
     CHECK_EQ(disagree, 0);
 }
 
@@ -308,11 +336,16 @@ TEST(full_locked_connections_are_found)
         holes += jump.kind == fl::JumpKind::Hole ? 1 : 0;
         other += jump.kind == fl::JumpKind::Other ? 1 : 0;
     }
-    CHECK_EQ(index->universe.jumps.size(), size_t(232));
-    CHECK_EQ(locked, 28);  // one for each locked_gate line in initialworld.ini
-    CHECK_EQ(gates, 92);
-    CHECK_EQ(holes, 140);
+    std::printf("    %zu connections: %d gates, %d jump holes; %d locked\n", index->universe.jumps.size(), gates, holes, locked);
     CHECK_EQ(other, 0);
+    CHECK(gates > 0 && holes > 0);
+    if (const raw::Install* files = raw::Files()) {
+        size_t leading = 0;
+        for (const std::pair<std::string, raw::Section>& object : files->objects)
+            leading += object.second.Value("goto").empty() ? 0 : 1;
+        CHECK_EQ(index->universe.jumps.size(), leading);
+        CHECK_EQ(locked, files->lockedGates);  // one for each locked_gate line in initialworld.ini
+    }
 }
 
 TEST(full_hop_counts_equal_the_games_shortest_paths)
@@ -325,11 +358,11 @@ TEST(full_hop_counts_equal_the_games_shortest_paths)
     const std::vector<GamePath> paths = GamePaths(*index, "systems_shortest_path.ini");
     const Comparison result = Compare(*index, paths, [&](int from, int to) { return hops.Count(from, to); });
     std::printf("    %d pairs: %d equal, %d differ, %d not reachable for us\n", result.pairs, result.equal, result.differ, result.unreachable);
-    CHECK_EQ(result.pairs, 2079);
     CHECK_EQ(result.unknownSystem, 0);
     CHECK_EQ(result.differ, 0);
-    CHECK_EQ(result.equal, 2034);
-    CHECK_EQ(result.unreachableElsewhere, 0);  // the other 45 all start in a system with only locked exits
+    CHECK_EQ(result.equal + result.unreachable, result.pairs);
+    CHECK_EQ(result.unreachableElsewhere, 0);  // those all start in a system with only locked exits
+    CHECK(result.equal > result.unreachable);
 
     // Every step of every path in the table is a connection we know.
     int missing = 0;
@@ -354,8 +387,8 @@ TEST(full_gates_only_equals_the_games_legal_paths)
     const Comparison result = Compare(*index, GamePaths(*index, "shortest_legal_path.ini"),
                                       [&](int from, int to) { return hops.Count(from, to); });
     std::printf("    %d pairs: %d equal, %d differ, %d not reachable for us\n", result.pairs, result.equal, result.differ, result.unreachable);
-    CHECK_EQ(result.pairs, 1225);
-    CHECK_EQ(result.equal, 1225);
+    CHECK(result.pairs > 0);
+    CHECK_EQ(result.equal, result.pairs);
 }
 
 TEST(full_jump_holes_alone_equal_the_games_illegal_paths)
@@ -368,10 +401,10 @@ TEST(full_jump_holes_alone_equal_the_games_illegal_paths)
         return hops[static_cast<size_t>(from) * count + static_cast<size_t>(to)];
     });
     std::printf("    %d pairs: %d equal, %d differ, %d not reachable for us\n", result.pairs, result.equal, result.differ, result.unreachable);
-    CHECK_EQ(result.pairs, 2071);
+    CHECK_EQ(result.unknownSystem, 0);
     CHECK_EQ(result.differ, 0);
     CHECK_EQ(result.unreachableElsewhere, 0);
-    CHECK(result.equal > 2000);
+    CHECK(result.equal > result.unreachable);
 }
 
 TEST(full_infocards_are_plain_text)
@@ -469,38 +502,60 @@ TEST(full_search_finds_what_the_game_calls_things)
 }
 
 // --- a real player's saves ---------------------------------------------------------------------
-// The counts come from a separate script over the same goods files: 72 different icon files, all
-// of them 64 x 64; 937 goods name one and the 31 ship packages borrow their hull's.
+// For every [Good] of the goods files, read there by plain string work: the index has it, with the icon that is written there (a
+// ship package with its hull's), and that file can be read. How many there are hangs on the mods of the day, so it is printed.
 TEST(full_every_icon_a_good_names_can_be_read)
 {
     const fl::Index* index = Full();
     if (index == nullptr)
         return;
-    CHECK_EQ(index->iconFiles.size(), size_t(72));
-    int unreadable = 0, otherSize = 0, transparent = 0;
-    std::string firstProblem;
+    const raw::Install* files = raw::Files();
+    if (files == nullptr)
+        return;
+    const auto path = [&](const std::string& written) { return raw::Small((index->files.dataDir / written).lexically_normal().u8string()); };
+    std::map<std::string, std::string> wanted;  // each icon's file, and the first good that has it
+    int naming = 0, borrowing = 0, astray = 0;
+    for (const std::pair<const std::string, raw::Section>& good : files->goods) {
+        std::string icon = good.second.Value("item_icon");
+        naming += icon.empty() ? 0 : 1;
+        const auto hull = files->goods.find(raw::Small(good.second.Value("hull")));
+        if (icon.empty() && hull != files->goods.end()) {
+            icon = hull->second.Value("item_icon");
+            borrowing += icon.empty() ? 0 : 1;
+        }
+        if (!icon.empty())
+            wanted.emplace(path(icon), good.first);
+        const int at = index->goods.FindGood(good.first), picture = at >= 0 ? index->goodIcon[static_cast<size_t>(at)] : -1;
+        const std::string has = picture >= 0 ? raw::Small(index->iconFiles[static_cast<size_t>(picture)].u8string()) : std::string();
+        if (has != (icon.empty() ? std::string() : path(icon)) && ++astray <= 20)
+            std::printf("    %s has the picture '%s', by the files '%s'\n", good.first.c_str(), has.c_str(), icon.c_str());
+    }
+    CHECK_EQ(astray, 0);
+    CHECK_EQ(index->goodIcon.size(), index->goods.goods.size());
+    CHECK_EQ(index->iconFiles.size(), wanted.size());
+
+    int unreadable = 0, transparent = 0;
+    std::map<std::string, int> sizes;
     for (const fs::path& file : index->iconFiles) {
         fl::Image image;
         std::string error;
-        if (!fl::LoadItemIcon(file, &image, &error)) {
-            if (unreadable++ == 0)
-                firstProblem = file.filename().string() + ": " + error;
+        if (!fl::LoadItemIcon(file, &image, &error) || image.width <= 0 || image.height <= 0 ||
+            image.rgba.size() != static_cast<size_t>(image.width) * static_cast<size_t>(image.height) * 4) {
+            ++unreadable;
+            std::printf("    cannot be read: %s, the icon of %s: %s\n", file.filename().u8string().c_str(), wanted[raw::Small(file.u8string())].c_str(), error.c_str());
             continue;
         }
-        otherSize += image.width != 64 || image.height != 64;
+        ++sizes[std::to_string(image.width) + " x " + std::to_string(image.height)];
         for (size_t i = 3; i < image.rgba.size(); i += 4)
             transparent += image.rgba[i] != 255;
     }
-    if (unreadable != 0)
-        std::printf("    first icon that could not be read: %s\n", firstProblem.c_str());
+    std::printf("    %zu goods: %d name an icon, %d ships have their hull's; %zu icons, %d cannot be read;", files->goods.size(), naming, borrowing, wanted.size(), unreadable);
+    for (const std::pair<const std::string, int>& size : sizes)
+        std::printf(" %d of %s", size.second, size.first.c_str());
+    std::printf("\n");
     CHECK_EQ(unreadable, 0);
-    CHECK_EQ(otherSize, 0);
     CHECK_EQ(transparent, 0);
-    int withPicture = 0;
-    for (const int icon : index->goodIcon)
-        withPicture += icon >= 0;
-    CHECK_EQ(index->goodIcon.size(), index->goods.goods.size());
-    CHECK_EQ(withPicture, 968);
+    CHECK(naming > 0 && borrowing > 0);
 }
 
 // Runs only when FLHDE_SAVES names the folder with the saves of that install (and FLHDE_DIR the

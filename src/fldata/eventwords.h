@@ -103,6 +103,7 @@ struct Purpose {
     const char* name;  // "Goods sold"
     const char* note;  // what that takes in, a sentence
     double credits = 0.0;
+    bool about = false;  // some of it was worked out from the listed prices, or is left over from that (Ledger::Guessed)
 };
 std::vector<Purpose> PurposesOf(const Ledger& ledger);
 

@@ -24,6 +24,7 @@ struct RouteQuery {
     const Situation* pilot = nullptr;  // buy only what this pilot's level and standing allow, and use no base
                                        // the story has closed; null for anyone's
     bool skipHostile = false;   // with a pilot: neither buy nor sell where the base's owners are hostile to them
+    const AskedPrices* asked = nullptr;  // what the traders ask now (PriceNow); null for the prices of the files
 };
 
 // One load carried from one base to another.
@@ -52,12 +53,17 @@ std::vector<Route> FindRoutes(const Index& index, const RouteQuery& query);
 
 // Whether a route found earlier is still one to fly for a player who knows this much (null: all of
 // it): they have landed on its bases, what it carries is still sold where it is bought, and the base it
-// goes to still lists it. Whether it would be found again today is another question: that also
-// depends on the purse, the hold and where the pilot is, all of which change while it is being flown.
-bool StillTraded(const Index& index, const Route& route, const Known* known);
+// goes to still lists it; and a ship can land where it goes, the pilot's own if there is one, and for a load back
+// where it began. (That alone it may have begun at without: whoever is docked at a base has got in.) Whether it
+// would be found again today is another question: that also depends on the purse, the hold and where the pilot is,
+// all of which change while it is being flown.
+bool StillTraded(const Index& index, const Route& route, const Known* known, const Situation* pilot = nullptr);
 
 // The same load by another way: so many jumps out and, for a round trip, so many back (else 0).
 void SetJumps(Route* route, int out, int back);
+
+// The same load at what the traders ask now (see RouteQuery::asked). It may no longer pay.
+void SetPrices(const Index& index, const AskedPrices* asked, Route* route);
 
 enum class RouteColumn { Commodity, BuyBase, BuyPrice, SellBase, SellPrice, Units, Jumps, Profit, ProfitPerJump };
 

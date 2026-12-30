@@ -18,13 +18,16 @@
 //     elsewhere, picked up or lost instead, or everything sold at one and the same base. (Not where a
 //     mission was finished whose pay is not known: that would be chance.)
 //   - What it was worth: the base's listed price. Used equipment fetches 0.3 of it, times its
-//     condition; a ship 0.8, its engine and power plant with it (see kUsedEquipmentRate). Repairs and
+//     condition, also what is built into a ship that is traded in; that ship's hull 0.8 (see kUsedEquipmentRate). Repairs and
 //     mission pay of the story are not known, so they end up in what is left over (OtherMoney).
 //   - Bought or picked up: picked up if no base in between sells it, or if ships were destroyed and it is no
 //     more than wrecks give: under a quarter of the hold of a commodity; of what is used up in flight
 //     no more than ten, and no more than one repair kit or battery for every two ships, two rounds a ship.
 //   - What is new on a new ship came with it if the base sells the ship so; if not, it was bought
-//     there, or at another base in between that sells it.
+//     there, or at another base in between that sells it. A scanner, say, that the old ship had the same of was
+//     sold and paid anew: the game carries over nothing that is built in. A shield generator can be carried over:
+//     where both ships have the same one, that is said only if the credits then come out. What is left of the old
+//     ship stays with whoever sells the new one, who pays for it: nothing built into it is ever just gone.
 //   - What is used up in flight and is fewer after a flight was used, not sold.
 //   - The way flown: the fewest jumps that take in every system and jump hole new to the later save and
 //     the system of every base first landed on, by connections that save has on its map (a jump hole:
@@ -43,10 +46,10 @@
 
 namespace fl {
 
-// What the game pays for used things, as a part of the list price. In no file; the figures are the
-// defaults the authors of the Freelancer-Decomp project documented from the original game
-// (docs/ini/decomp_extended.md, [Economy]). In the saves they were tried on there is one ship trade
-// with nothing else mixed in, and with 0.8 for hull, engine and power plant it comes out to the credit.
+// What the game pays for used things, as a part of the list price. In no file: both were read in the game's own
+// code, and docs/references.md (Prices) says where. The 0.8 is for the hull alone; an engine, a power plant, a scanner and a
+// tractor beam that go with it fetch what other used equipment does. The 0.8 has been seen in the saves, to the credit; the
+// 0.3 has not yet. No line is worded by that: whatever it was, "exactly" needs credits that come out (Money::AddsUp).
 // What is used up in flight, and commodities, go at the full price.
 constexpr double kUsedEquipmentRate = 0.3;
 constexpr double kUsedShipRate = 0.8;
@@ -194,7 +197,7 @@ public:
     uint32_t JumpId(int jump) const { return jumpIds_[static_cast<size_t>(jump)]; }
     int HullOf(int ship) const;                      // the good that is the ship's hull; -1 if there is none
     bool SellsShip(int base, int ship) const;
-    bool ComesWithShip(int base, int ship, int good) const;  // the ship as sold there has this fitted
+    int ComesWithShip(int base, int ship, int good) const;  // how many of this the ship as sold there has fitted
     bool HasEquipmentDealer(int base) const;
 
 private:

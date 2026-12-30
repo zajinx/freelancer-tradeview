@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(TradeView VERSION 0.5.0 LANGUAGES CXX RC)
+project(TradeView VERSION 0.6.0 LANGUAGES CXX RC)
 
 # Freelancer is a 32-bit game, so the plugin can only ever be a 32-bit DLL.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
@@ -61,8 +61,12 @@ add_library(TradeView SHARED
     src/plugin/data/game_data.cpp
     src/plugin/data/page_data.cpp
     src/plugin/data/memory.cpp
+    src/plugin/data/economy.cpp
+    src/plugin/data/prices_in_force.cpp
     src/plugin/ui/ui_common.cpp
     src/plugin/ui/tab_icons.cpp
+    src/plugin/ui/tabs.cpp
+    src/plugin/ui/locked_page.cpp
     src/plugin/ui/fit.cpp
     src/plugin/ui/head_line.cpp
     src/plugin/ui/title_bar.cpp
@@ -75,6 +79,7 @@ add_library(TradeView SHARED
     src/plugin/ui/black_market_tab.cpp
     src/plugin/ui/black_market_model.cpp
     src/plugin/ui/log_tab.cpp
+    src/plugin/ui/market_tab.cpp
     src/plugin/TradeView.rc
 )
 target_include_directories(TradeView PRIVATE src/plugin third_party/d3d8)
@@ -106,6 +111,7 @@ add_library(fldata STATIC
     src/fldata/resources.cpp
     src/fldata/goods.cpp
     src/fldata/market.cpp
+    src/fldata/landing.cpp
     src/fldata/index.cpp
     src/fldata/routes.cpp
     src/fldata/risk.cpp
@@ -129,7 +135,10 @@ add_library(fldata STATIC
     src/fldata/lineage.cpp
     src/fldata/events.cpp
     src/fldata/ledger.cpp
+    src/fldata/economy.cpp
     src/fldata/eventwords.cpp
+    src/fldata/modules.cpp
+    src/fldata/waypoints.cpp
 )
 target_include_directories(fldata PUBLIC src)
 target_compile_options(fldata PRIVATE /W4)
@@ -189,6 +198,7 @@ if(TRADEVIEW_BUILD_TESTS)
         tests/test_factions.cpp
         tests/test_resources.cpp
         tests/test_market.cpp
+        tests/test_landing.cpp
         tests/test_routes.cpp
         tests/test_search.cpp
         tests/test_savegame.cpp
@@ -210,6 +220,8 @@ if(TRADEVIEW_BUILD_TESTS)
         tests/test_lineage.cpp
         tests/test_events.cpp
         tests/test_ledger.cpp
+        tests/test_economy.cpp
+        tests/test_economy_loops.cpp
         tests/test_eventwords.cpp
         tests/test_fulldata_history.cpp
         tests/test_fulldata.cpp
@@ -221,6 +233,7 @@ if(TRADEVIEW_BUILD_TESTS)
         tests/test_store.cpp
         tests/test_store_crash.cpp
         tests/test_fulldata_smuggle.cpp
+        tests/test_fulldata_landing.cpp
     )
     target_compile_options(fldata_tests PRIVATE /W4)
     target_link_libraries(fldata_tests PRIVATE fldata)
@@ -256,6 +269,9 @@ if(TRADEVIEW_BUILD_TESTS)
         tests/test_c3y_fable_saves.cpp
         tests/test_c3y_fable_trader.cpp
     )
+    # The living market: handed out by the data side, and its page.
+    target_sources(fldata_tests PRIVATE tests/test_economy_data.cpp src/plugin/data/economy.cpp)
+    target_sources(fldata_tests PRIVATE tests/test_pages_economy.cpp src/plugin/ui/market_tab.cpp)
     # What the Reputation page says, without the page.
     target_sources(fldata_tests PRIVATE tests/test_reputation_view.cpp src/plugin/ui/reputation_view.cpp)
     # What the window leaves out where there is not room for everything, and the words of its first line.
@@ -296,6 +312,12 @@ if(TRADEVIEW_BUILD_TESTS)
         VERBATIM
     )
     add_dependencies(fldata_tests fixture_mini_install)
+    # The pack with the computer's modules (pack/make_pack.py), laid over copies under the build folder.
+    target_sources(fldata_tests PRIVATE tests/test_pack.cpp)
+    target_compile_definitions(fldata_tests PRIVATE
+        TV_PACK_DIR="${CMAKE_SOURCE_DIR}/pack/TradeView-modules"
+        TV_PACK_SCRATCH="${CMAKE_BINARY_DIR}/test-results/pack"
+    )
     foreach(res resources:resources names:Names cards:Cards)
         string(REPLACE ":" ";" pair ${res})
         list(GET pair 0 source)
@@ -313,6 +335,9 @@ if(TRADEVIEW_BUILD_TESTS)
         add_dependencies(fldata_tests fixture_${source})
     endforeach()
 
+    # The computer's modules: which are aboard, the setting, the bar's table and the page of a tab that is locked.
+    target_sources(fldata_tests PRIVATE tests/test_modules.cpp tests/test_modules_saves.cpp tests/test_pages_modules.cpp src/plugin/ui/tabs.cpp src/plugin/ui/locked_page.cpp)
+
     # The tabs' icons, drawn through Dear ImGui without a graphics device; gdiplus writes the sheets.
     target_sources(fldata_tests PRIVATE tests/test_tab_icons.cpp src/plugin/ui/tab_icons.cpp)
     target_link_libraries(fldata_tests PRIVATE imgui gdiplus ole32)
@@ -322,7 +347,7 @@ if(TRADEVIEW_BUILD_TESTS)
     # The Map's names against the picked route, point by point.
     target_sources(fldata_tests PRIVATE tests/test_map_names.cpp)
     # Pages themselves, drawn the same way: what they say, and in which colour.
-    target_sources(fldata_tests PRIVATE tests/test_c3q-opus_pages.cpp tests/test_c3q-opus_words.cpp tests/test_c3q-opus_wide.cpp tests/test_c3q-fable_log_clock.cpp tests/test_c3q-fable_routes_pick.cpp tests/test_pages.cpp tests/test_pages_log.cpp tests/test_pages_world.cpp tests/test_pages_market.cpp
+    target_sources(fldata_tests PRIVATE tests/test_c3q-opus_pages.cpp tests/test_c3q-opus_words.cpp tests/test_c3q-opus_wide.cpp tests/test_c3q-fable_log_clock.cpp tests/test_c3q-fable_routes_pick.cpp tests/test_pages.cpp tests/test_pages_log.cpp tests/test_pages_world.cpp tests/test_pages_market.cpp tests/test_pages_landing.cpp
         tests/test_pages_narrow.cpp tests/test_pages_title.cpp tests/test_c3p-opus_pages.cpp tests/test_c3p-fable_pages.cpp
         src/plugin/ui/black_market_tab.cpp src/plugin/ui/log_tab.cpp src/plugin/ui/map_tab.cpp src/plugin/ui/reputation_tab.cpp src/plugin/ui/trade_routes_tab.cpp
         src/plugin/ui/ui_common.cpp src/plugin/ui/title_bar.cpp src/plugin/ui/item_search_tab.cpp src/plugin/ui/station_browser_tab.cpp)
@@ -378,6 +403,11 @@ endif()
 # ---------------------------------------------------------------------------------------------
 set(TV_LIVE src/plugin/live/game_api.cpp src/plugin/live/watch.cpp)
 target_sources(TradeView PRIVATE ${TV_LIVE} src/plugin/live/probe.cpp)
+set(TV_ECONOMY_WRITER src/plugin/live/economy_api.cpp src/plugin/live/economy_back.cpp src/plugin/live/economy_writer.cpp)
+target_sources(TradeView PRIVATE ${TV_ECONOMY_WRITER} src/plugin/live/economy_run.cpp)
+# The Map's button that hands the game its waypoints.
+set(TV_WAYPOINTS src/plugin/live/waypoints.cpp src/plugin/live/waypoints_run.cpp)
+target_sources(TradeView PRIVATE ${TV_WAYPOINTS})
 
 if(TRADEVIEW_BUILD_TESTS)
     set(TV_FAKE_GAME "${CMAKE_BINARY_DIR}/fake-game/$<CONFIG>")
@@ -402,11 +432,28 @@ if(TRADEVIEW_BUILD_TESTS)
         add_dependencies(fldata_tests ${target})
         add_dependencies(tv_host ${target})
     endfunction()
+    target_include_directories(fake_common PRIVATE src/plugin)
+    target_compile_options(fake_common PRIVATE /W4)
+    # The economy's writer (economy = on): src/plugin/live/economy_*. This common.dll cannot set a price.
+    add_library(fake_common_short SHARED tests/host/fake_game/common.cpp)
+    target_include_directories(fake_common_short PRIVATE src/plugin)
+    target_compile_options(fake_common_short PRIVATE /W4)
+    target_compile_definitions(fake_common_short PRIVATE TV_WITHOUT_SETMARKETGOOD)
+    set_target_properties(fake_common_short PROPERTIES
+        PREFIX "" OUTPUT_NAME "common"
+        RUNTIME_OUTPUT_DIRECTORY "${TV_FAKE_GAME_SHORT}"
+        ARCHIVE_OUTPUT_DIRECTORY "${TV_FAKE_GAME_SHORT}/lib-common"
+    )
+    add_dependencies(fldata_tests fake_common_short)
+    target_sources(fldata_tests PRIVATE tests/test_economy_writer.cpp ${TV_ECONOMY_WRITER})
     tv_fake_server(fake_server "${TV_FAKE_GAME}")
     tv_fake_server(fake_server_short "${TV_FAKE_GAME_SHORT}")
     target_compile_definitions(fake_server_short PRIVATE TV_WITHOUT_INSPECTCASH)
 
     target_sources(fldata_tests PRIVATE tests/test_live.cpp ${TV_LIVE})
+    target_sources(fldata_tests PRIVATE tests/test_waypoints.cpp tests/test_pages_waypoints.cpp ${TV_WAYPOINTS})
+    # From the saves to the game's prices and the page that tells of them.
+    target_sources(fldata_tests PRIVATE tests/test_economy_joined.cpp tests/test_prices_in_force.cpp src/plugin/data/prices_in_force.cpp src/plugin/live/economy_run.cpp src/plugin/live/probe.cpp)
     target_compile_definitions(fldata_tests PRIVATE
         TV_FAKE_GAME="${TV_FAKE_GAME}"
         TV_FAKE_GAME_SHORT="${TV_FAKE_GAME_SHORT}"

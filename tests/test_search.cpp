@@ -71,14 +71,14 @@ TEST(search_bases_matches_name_or_nickname)
     CHECK_EQ(byName.size(), size_t(1));
     if (byName.size() == 1)
         CHECK_EQ(index.universe.bases[static_cast<size_t>(byName[0])].nickname, std::string("Bb01_01_Base"));
-    const std::vector<int> byNickname = fl::SearchBases(index, "CC01_");
+    const std::vector<int> byNickname = fl::SearchBases(index, "CC01_01");
     CHECK_EQ(byNickname.size(), size_t(1));
     const std::vector<int> all = fl::SearchBases(index, "");
-    CHECK_EQ(all.size(), size_t(4));
-    if (all.size() == 4) {
-        // Sorted by name: Beta Station, Delta Base, Gamma Outpost, Planet Alpha.
-        CHECK_EQ(index.baseNames[static_cast<size_t>(all[0])], std::string("Beta Station"));
-        CHECK_EQ(index.baseNames[static_cast<size_t>(all[3])], std::string("Planet Alpha"));
+    CHECK_EQ(all.size(), size_t(7));
+    if (all.size() == 7) {
+        // Sorted by name: Beta Miner, Beta Station, Delta Base, Delta Hideout, Gamma Outpost, Gamma Wreck, Planet Alpha.
+        CHECK_EQ(index.baseNames[static_cast<size_t>(all[1])], std::string("Beta Station"));
+        CHECK_EQ(index.baseNames[static_cast<size_t>(all[6])], std::string("Planet Alpha"));
     }
 }
 
@@ -87,11 +87,11 @@ TEST(who_trades_lists_sellers_cheapest_first_and_buyers_best_first)
     const fl::Index& index = MiniIndex();
     const fl::GoodListings gold = fl::WhoTrades(index, index.goods.FindGood("commodity_gold"));
     CHECK_EQ(BaseNicknames(index, gold.sellers), std::string("Aa01_01_Base"));
-    CHECK_EQ(BaseNicknames(index, gold.buyers), std::string("Dd01_01_Base Cc01_01_Base Bb01_01_Base"));
-    if (gold.sellers.size() == 1 && gold.buyers.size() == 3) {
+    CHECK_EQ(BaseNicknames(index, gold.buyers), std::string("Bb01_02_Base Cc01_02_Base Dd01_02_Base Dd01_01_Base Cc01_01_Base Bb01_01_Base"));
+    if (gold.sellers.size() == 1 && gold.buyers.size() == 6) {
         CHECK_NEAR(gold.sellers[0].price, 50.0, 1e-9);
-        CHECK_NEAR(gold.buyers[0].price, 300.0, 1e-9);
-        CHECK_NEAR(gold.buyers[2].price, 150.0, 1e-9);
+        CHECK_NEAR(gold.buyers[3].price, 300.0, 1e-9);
+        CHECK_NEAR(gold.buyers[5].price, 150.0, 1e-9);
         CHECK(gold.sellers[0].line != nullptr && gold.sellers[0].line->stockMax == 500);
     }
 }

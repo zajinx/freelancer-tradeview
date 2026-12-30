@@ -5,6 +5,7 @@
 namespace tv {
 
 enum class MouseMode { Auto, DirectInput, Window };
+enum class EconomyMode { Off, Preview, On };
 
 struct Config {
     int       hotkey = VK_F11;              // virtual-key code; F11 is unbound in FLHDE's keymap.ini
@@ -42,10 +43,23 @@ struct Config {
     bool      remember = true;              // remember = on: every save the game makes is kept in computer.db
                                             // beside the log, for the history (data/remember.h); off: nothing
                                             // is, and the history is that of the save folder
+    EconomyMode economy = EconomyMode::Preview;  // economy = off | preview | on: whether a living market is worked out from the
+                                            // pilot's trades (data/economy.h), and whether the running game is to charge
+                                            // its prices (live/economy_run.h)
+    float     economyStrength = 1.0f;       // economy_strength: how far it moves a price; 0.25 to 2.0
+    bool      allModules = false;           // modules = all, or a word the plugin does not know: every page is on;
+                                            // modules = auto: one that the game sells a level of the
+                                            // ship's computer for needs that level aboard, or a
+                                            // higher one (fldata/modules.h)
+    bool      waypoints = true;             // waypoints = on: the Map has a button that hands the running game its way as
+                                            // waypoints, at a press (live/waypoints.h); off: there is no such button
     bool      liveProbe = false;            // live = probe: write the pilot's live state to the log once a
                                             // second (src/plugin/live); anything else, or no key: nothing
+    float     testEconomyFactor = 0.0f;     // self-test only (test_economy_factor): with economy = on, every
+                                            // commodity's price times this, instead of the economy's. 0 = no
     char      notUnderstood[800] = "";      // settings whose value says nothing the plugin knows, for the log:
-                                            // "remember = offf"; they stay as they are above
+                                            // "remember = offf"; they stay as they are above, but for
+                                            // modules, whose note says so: "modules = off (read as all)"
     bool      iniFound = false;
     wchar_t   iniPath[MAX_PATH] = L"";
 };

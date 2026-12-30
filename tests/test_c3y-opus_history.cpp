@@ -167,7 +167,7 @@ TEST(full_c3y_the_real_saves)
         return;
     int read = 0, files = 0;
     std::error_code ec;
-    std::vector<std::string> texts;
+    std::vector<std::pair<uint64_t, std::string>> texts;  // when it was made
     for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
         if (_wcsicmp(it->path().extension().c_str(), L".fl") != 0)
             continue;
@@ -179,8 +179,9 @@ TEST(full_c3y_the_real_saves)
         if (!ok)
             std::printf("    refused: %s\n", error.c_str());
         if (_wcsicmp(it->path().filename().c_str(), L"Restart.fl") != 0)  // written by hand, its gates first; the history leaves it out
-            texts.push_back(fl::DecodeSave(Bytes(it->path())));
+            texts.emplace_back(save.savedAt, fl::DecodeSave(Bytes(it->path())));
     }
+    std::sort(texts.begin(), texts.end());
     std::printf("    %d of %d files read\n", read, files);
     CHECK_EQ(read, files);
     const std::vector<fl::Snapshot> saves = fl::ReadSnapshots(folder, nullptr);
@@ -200,38 +201,49 @@ TEST(full_c3y_the_real_saves)
     }
     std::printf("    %d made on leaving, %d on landing, %d in a room, %d in space, %d neither\n", leaving, landing, room, space, other);
 
-    // Cut at the end of a line, which is where a file that was not written to its end can look whole; without the gates as well; and
-    // with zeros in the place of what is missing, as Windows leaves a file when the power goes.
-    int cuts = 0, taken = 0, taken2 = 0, zeros = 0, missingMost = 0;
-    int cutsHalf = 0;
-    for (const std::string& text : texts) {
-        const size_t gates = text.find("[locked_gates]");
+    // Half a save was once read as a whole one, a pilot who had been to fewer places; and the cure for that refused whole ones (c1-fable S2,
+    // c1-opus S1), which every save above is asked about. Here it is cut at the end of a line, which is where a file that was not written to its end can look whole; and with zeros in the place
+    // of what is missing, as Windows leaves a file when the power goes. Between two locked gates nobody can tell: that much is known.
+    int cuts = 0, taken = 0, beforeGates = 0, takenBeforeGates = 0, zeros = 0, missingMost = 0;
+    const auto cutAt = [&](const std::string& text, size_t end) {
+        fl::Snapshot part;
+        const bool before = end < std::min(text.find("[locked_gates]"), text.size());
+        ++cuts;
+        beforeGates += before;
+        if (fl::ParseSnapshot(std::string_view(text).substr(0, end), &part, nullptr)) {
+            ++taken;
+            takenBeforeGates += before;
+            missingMost = std::max(missingMost, static_cast<int>(text.size() - end));
+        }
+        zeros += fl::ParseSnapshot(text.substr(0, end) + std::string(text.size() - end, '\0'), &part, nullptr);
+    };
+    // Every save where it matters: without the last line before the gates, the last group, all groups and lists, its second half.
+    // The whole way through, some thousand cuts for a few saves, only the oldest, every twentieth after it and the newest two: it takes
+    // seconds for each, and the folder grows with every flight. FLHDE_EVERY_CUT=1 does it to all of them, for the run before a release.
+    const bool every = !fulldata::Variable("FLHDE_EVERY_CUT").empty();
+    int through = 0;
+    for (size_t save = 0; save < texts.size(); ++save) {
+        const std::string& text = texts[save].second;
+        const size_t gates = std::min(text.find("[locked_gates]"), text.size());
+        for (const size_t end : {text.rfind('\n', gates - 2) + 1, text.rfind("[Group]"), text.find("[mPlayer]"), text.find('\n', text.size() / 2) + 1}) {
+            CHECK(end > 0 && end < gates);
+            if (end > 0 && end < gates)
+                cutAt(text, end);
+        }
+        if (!every && save % 20 != 0 && save + 2 < texts.size())
+            continue;
+        ++through;
         std::vector<size_t> ends;
         for (size_t at = text.find('\n'); at != std::string::npos; at = text.find('\n', at + 1))
             ends.push_back(at + 1);
         ends.pop_back();
-        const std::string noGates = gates == std::string::npos ? text : text.substr(0, gates);
-        for (size_t i = 0; i < ends.size(); i += i + 700 > ends.size() ? 1 : 37) {
-            fl::Snapshot part;
-            const std::string_view cut = std::string_view(text).substr(0, ends[i]);
-            ++cuts;
-            if (fl::ParseSnapshot(cut, &part, nullptr)) {
-                ++taken;
-                if (static_cast<int>(text.size() - ends[i]) > 3000 && missingMost < 3000) {
-                    const size_t from = ends[i] > 60 ? ends[i] - 60 : 0;
-                    std::printf("    file %d (%zu bytes): cut at %zu reads as whole; [locked_gates] at %zu, [mPlayer] at %zu, last [Group] at %zu; it ends: ...%s\n", static_cast<int>(&text - texts.data()), text.size(), ends[i],
-                                gates, text.find("[mPlayer]"), text.rfind("[Group]"), text.substr(from, ends[i] - from).c_str());
-                }
-                missingMost = std::max(missingMost, static_cast<int>(text.size() - ends[i]));
-            }
-            zeros += fl::ParseSnapshot(std::string(cut) + std::string(text.size() - ends[i], '\0'), &part, nullptr);
-            if (ends[i] < noGates.size() && noGates.size() != text.size()) {
-                ++cutsHalf;
-                taken2 += fl::ParseSnapshot(std::string_view(noGates).substr(0, ends[i]), &part, nullptr);
-            }
-        }
+        for (size_t i = 0; i < ends.size(); i += i + 700 > ends.size() ? 1 : 37)
+            cutAt(text, ends[i]);
     }
-    std::printf("    %d cuts at a line's end: %d read as whole, the most missing of them %d bytes; %d of %d before the gates; with zeros behind the cut %d\n", cuts, taken, missingMost, taken2, cutsHalf, zeros);
+    std::printf("    %d cuts at a line's end, %d of %zu saves all the way through: %d read as whole, the most missing of them %d bytes; %d of %d before the gates; with zeros behind the cut %d\n", cuts,
+                through, texts.size(), taken, missingMost, takenBeforeGates, beforeGates, zeros);
+    CHECK_EQ(takenBeforeGates, 0);
+    CHECK_EQ(zeros, 0);
 }
 
 // What the page says, line for line, for a comparison with another tree: FLHDE_WORDS names the file (see fulldata_the_players_career_in_words).

@@ -1,21 +1,34 @@
-TradeView 0.5.0
+TradeView 0.6.0
 ===============
 
 A ship's computer for Freelancer: HD Edition. In the game, F11 opens a
 window with trade routes for your ship, the market, news and rumours of
 every base, a search for goods, a star map, your standing with every
-faction, the risks of smuggling, and a log of your career.
+faction, the risks of smuggling, a log of your career, and a living
+market.
 
-TradeView only reads the game's files and your saves. It changes nothing
-in the game or in a save, and it does not use the network. One thing it
-asks of Windows while the game runs: to keep 32 KB of the game's stack,
-memory that every program works with, in reserve. If TradeView ever used
-that memory up by mistake, its window can then be switched off, and the
-game goes on. None of the game's data is changed by it.
+TradeView only reads the game's files and your saves. As it ships, it
+changes nothing in the game or in a save by itself, and it never uses
+the network.
+Two things in the running game it can change, both in single player.
+If you write  economy = on  into TradeView.ini: the prices of trade
+goods, until you close the game. If you press "Set waypoints" on the
+Map: the waypoints of the game's own navigation. Both were tried on a
+copy of the game only. The prices were set and put back, but no trader
+has been seen asking them yet. The waypoints were shown by the game and
+taken out again, but nobody has seen how it goes on as you pass them.
 
-Its author flew version 0.5.0 in the game on 27 and 28 December 2026,
-without a fault. What was changed after that is tested outside the game
-only, in a stand-in for it.
+One thing it asks of Windows while the game runs: to keep 32 KB of the
+game's stack, memory that every program works with, in reserve. If
+TradeView ever used that memory up by mistake, its window can then be
+switched off, and the game goes on. None of the game's data is changed
+by it.
+
+The author of this version flew it for half an hour on 29 December 2026,
+with the settings it ships with, and nothing went wrong. What came after
+that flight, the button "Set waypoints" and the levels of the ship's
+computer, was tried on 30 December on a copy of the game, in part. All
+of it is tested outside the game, in a stand-in for it.
 
 You need Freelancer: HD Edition, installed and working. The original
 game without it, and other mods, have not been tried.
@@ -29,7 +42,7 @@ INSTALLING WITH THE SCRIPT
 
 1. Close the game.
 
-2. Unpack the whole archive. It holds one folder, TradeView-0.5.0. That
+2. Unpack the whole archive. It holds one folder, TradeView-0.6.0. That
    folder can be anywhere, but not in the game.
 
 3. Open PowerShell in that folder, the one this file is in: type
@@ -119,6 +132,15 @@ Two things stay, and you may delete both:
   TradeView again.
 
 Nothing is left in your saves.
+
+
+THE MODULE PACK
+---------------
+
+TradeView-modules-0.6.0 is a second archive, and an extra that nobody
+needs. With it the ship's computer has to be bought in the game, as
+equipment: six levels, and each adds a page. Without it every page works
+from the start.
 
 
 SETTINGS

@@ -176,6 +176,21 @@ contradicts it.
   which the answer is yes. The same loop skips factions the pilot has not met.
 - So the Reputation page leaves out the seven, and nobody else. It does list factions the pilot has not met.
 
+### Where a ship can dock
+
+Read on 2026-12-28 in the files `EXE\Common.dll` and `DLLS\BIN\Content.dll` of this install (C), with the addresses they are loaded at by
+default. **Nobody has tried it in flight for this mod.**
+
+| Fact | Source | How sure |
+|---|---|---|
+| The words of `docking_sphere` in `solararch.ini` and their numbers: berth 1, moor_small 3, moor_medium 4, moor_large 5, ring 6, pad 6, jump 7, airlock 8; any other word 0 | C (`Common.dll`: the table at `063ECA00`, read at `062F1886`) | High |
+| An object takes ships into the base that its `dock_with` names. `base` alone does not: the target is set from `dock_with` only | C (`Common.dll` `062B82EE`, `063365B7`; `is_dock`, `06287680`) | High |
+| A ship's `mission_property` in `shiparch.ini` says what it may dock with. Three words count: `can_use_berths`, `can_use_med_moors`, `can_use_large_moors`; several lines add up. For a player it is looked up by the ship they fly | C (`Content.dll` `06F5858C`, `06F587D0`, called at `06EFEEF0` to `06EFEF16`) | High |
+| Who asks to dock is given a dock of a kind the ship may use: berth, pad **and ring** ask for `can_use_berths`, a mooring for its own size, jump and airlock for nothing. Where the object has none of the kind, the request is refused. For an object without a single dock the check has an answer of its own (5, at `06F6C818`). What becomes of the request then was not followed (`Server.dll` `06CFA6E0` sets a flag only for the answers 3 and 4), so the plugin counts a base that only such objects lead into as open | C (`Content.dll` `06F6E110`, `06F6C580`, the jump table at `06F6C8DC`) | High; not tried in flight |
+| All 32 ships for sale have `can_use_berths` and nothing else | F | Counted |
+| Of the 198 bases 167 have a berth or a ring, 15 have moorings only, and 16 have no object with `dock_with`. Ten of those 16 are in the story's scripts | F | Counted |
+| The plugin `moors.dll` of another author is there to let players use moorings; this install does not have it | the author's page, **seen only as a search excerpt**; F (`EXE\dacom.ini`) | A second voice for the rule above |
+
 ### Contraband, patrols and scans
 
 | Fact | Source | How sure |
@@ -264,14 +279,63 @@ Read on 2026-12-28 in this install's files on disk: `Common.dll` (loaded at `062
 | The product is exact before it is cut: the game's thread runs at 53 bits outside of drawing. At 24 bits, 100 x 1.3 would come to 130 and not to 129 | `Freelancer.exe` `00424B41`, and `005B1BC1` for when the files are loaded |
 | The trader takes that number, cuts it once more, and asks 9,999,999 at the most. A good the base does not list has its own price there, cut as well | `Freelancer.exe` `00437DE0`, `00438060` |
 | Buying: that whole number times the count. Selling a commodity, or what is used up in flight: the same | `Freelancer.exe` `0047ECCF`, `0047EFA9` |
-| Selling used equipment: 0.3 of the whole price times its condition, **rounded** (0.499999 is added before the cut) | `Freelancer.exe` `0047EF6A` |
-| A ship: the hull and every part it comes with, each at its whole price. The old one: 0.8 of its hull's whole price, cut | `Freelancer.exe` `004B76A1`, `004C6E90` |
+| Selling used equipment: 0.3 of the whole price, with 0.499999 added, times its condition and the count, cut. So a whole piece is **rounded**. For a damaged one the plugin rounds last, which can be a credit more or less | `Freelancer.exe` `0047EF6A` to `0047EF96` |
+| A ship: the hull and every part it comes with, each at its whole price. The old one: 0.8 of its hull's whole price, and 0.3 for what is built into it. See [below](#what-a-ship-traded-in-brings) | `Freelancer.exe` `004B76A1`, `004C6E90`, `004C6F70` |
 
 The saves (S) agree. Between two automatic saves at one base, some minutes apart, ten pieces were bought whose price in the file ends
 in .5, along with two other things. What was paid comes out to the credit with that price cut, and with neither the price
 rounded nor the sum: so it is the price of one piece that is cut. Another pair speaks for the 53 bits: something was sold that is
 whole on paper and a credit less by this rule, and only with the lower price is what is left over a round sum. A repair or a
 reward of an odd amount in between cannot be ruled out there.
+
+#### What a ship traded in brings
+
+Read on 2026-12-28 in a copy of this install's `Freelancer.exe` (SHA-256
+`a5cfee71336acc727cd9a13065511743be19b367c74402c4b4d11d39f2cef3ed`, loaded at `00400000`) with `dumpbin /disasm` of Visual Studio.
+The program has no names of its own. What a function is for was told from the functions of `Common.dll` it calls by name, and from where
+its result goes.
+
+**How it was found.** The dealer's code reads its 0.8 at `005D6D38` (in the file at 1D6D38h: `CD CC 4C 3F`, a 32-bit float), and its 0.3
+right after it at `005D6D3C` (`9A 99 99 3E`) and at `005D0E2C`. They are not the only ones: the bytes of 0.8 are in the file 15 times, those of
+0.3 32 times. In the whole listing the three addresses named are read at five
+places: 0.8 at `004C6F51`; 0.3 at `004C701F`, `0047D746`, `0047D910` and `0047EF75`. The last three belong to the equipment dealer: two to the
+prices on the list, one to the sale. The other two are the ship dealer's.
+
+| Step | Where | What is multiplied by what |
+|---|---|---|
+| The old hull | Function `004C6E90`, called at `004820C3` with the pilot's ship | `GoodInfoList::find_by_ship_arch` (the call at `004C6ECA`) gives the good of the hull, and `00438060` its whole price. That times the mean condition of the ship's parts and the condition of the hull (`004C6F37`, `004C6F39`), cut; **times 0.8** (`004C6F51`), cut. It goes to `[+9FCh]` (`004820D1`). Nothing in the function looks at equipment |
+| What the dealer is left with | Function `004C6F70`, called at `00483B18` with the list on the dealer's side | For each thing on it: its whole price **times 0.3** (`004C701F`), plus 0.499999, cut (`004C702B`); times the count and the condition (`004C7030` to `004C703A`), cut, and added up. At the full price instead go commodities (`004C7002`), what is marked `combinable` (`004C7007`), and what the pilot did not have when the dealer was opened (`004C6FED`) |
+| The new hull | `00483DCC` to `00483DDC` | Its whole price, to `[+9F8h]` |
+| The bill | `00483B3E` to `00483B4F`, in the function `00483AE0` | New hull, less the old hull (`00483B44`), less what the dealer is left with (`00483B4A`), plus what the pilot takes of the new ship's own things (`00483B4F`, by the same function). At `00483C62` to `00483C6A` that is taken off the pilot's credits |
+
+**Which parts the dealer is left with.** On the change of ships all of the old equipment is put on the dealer's side (`0047AF69`, `0047AF7B`).
+A first pass (from `0047AFE0`) then writes down what may move, and a second (`0047B0D4` to `0047B24F`) moves what of it fits the new
+ship. Four classes the first pass leaves out: `0Bh`, `0Ch`, `14h` and `16h` (`0047B020` to `0047B03E`). By `get_class_type` in `Common.dll` those are the power plant (`0626D450`), the engine (`0626DB50`), the scanner (`0626D580`) and the
+tractor beam (`0626D700`). So a new ship has its own of all four, at the full price, also where the old one had the same.
+
+**How sure.** What is multiplied by what is certain for this file: each of the three addresses is read at the places named and nowhere else, and
+the product was followed into the bill. Two links were not followed. One is the second argument of `004C6F70`: a piece whose field at `+24h`
+differs from it is left out of the sum. The other is the list at `+3A8h`, by which the dealer knows what the pilot had before. So what the
+code leaves open for an old engine is 0.3 of its price, nothing at all, or the full price. It cannot be 0.8: nothing multiplies a part by that.
+The plugin takes the 0.3. **The 0.8 has been seen in a save, the 0.3 has not:** in the player's saves no sale of used equipment, with a ship or by
+itself, comes out to the credit. The play test of HD-Diversity 1.2 noted it for a scanner and a tractor beam. On 2026-12-30, on a copy of the game, the
+equipment dealer's screen had it beside four parts of the ship: 90 for a power plant and for an engine that he sells for 300, 60 for a scanner of 200, 45
+for a tractor beam of 150. None of them was sold. Until a save
+bears it out, every amount with the 0.3 in it says "about" on the Log. Nothing had to be built for that: a line only ever says "exactly" where the
+credits of the saves on both sides come out to the last one. A sale that does come out is evidence for the 0.3 only where nothing else was done
+between the two saves: several explanations are tried, a credit either way is let pass, and now and then one fits by chance.
+
+**A shield generator can be moved over,** and a new ship comes with its own. Of the 870 changes from one of the 30 ships on sale to another,
+counted in the files of this install, 38 are between two with the same one. If only one of the two is aboard afterwards, the saves look alike
+whether the old one was sold and the new one paid, or the old one taken across and the new one left with the dealer. The plugin takes the second,
+which costs nothing, unless only the first makes the credits come out. If neither does, it does not mention the shield generator. By the bill
+above; no such trade has been seen in a save.
+
+**What of this the plugin does not reckon with.** The game adds 0.499999 to the 0.3 of a price and cuts, the plugin rounds. For one whole
+piece the two differ only at a price that ends in 5 and is below 85: the game pays a credit less (4 for 15, not 5). That is within the one
+credit that is let pass, unless there are several such pieces. A damaged ship brings less than 0.8 of its hull's price. What was bought and is sold again
+before the dealer is left brings the full price. And so do the kits and the cargo that the new ship has no room for and the dealer takes. In
+each case the credits do not come out, unless by chance, and the amounts say "about".
 
 ### The save games
 
@@ -281,9 +345,11 @@ reward of an odd amount in between cannot be ruled out there.
 | `total_time_played` is whole seconds, time on bases included | S | Certain |
 | `holes_visited` lists jump holes **flown through**, both ends at once. Holes only found are on the map's list (`visit`) | S | Certain for these saves |
 | `[RandomMission]` is a job-board mission taken and not finished; its `reward` is the pay | S (2 of 2) | Certain |
-| The game charges the listed prices, and gives 0.8 of them for a traded-in ship, its engine and power plant | S | One ship trade that comes out to the credit (-1,625). One case |
-| Used equipment fetches 0.3 | D, C (see [Prices](#prices)) | Not tested by itself |
+| The game charges the listed prices, and gives 0.8 of the hull's for a traded-in ship | S | One ship trade that comes out to the credit. One case |
+| An engine, a power plant, a scanner or a tractor beam that has a price of its own is not in that: sold, it fetches 0.3 like any equipment | C (see [Prices](#prices)), D | Read in the code, not yet seen in a save. HD-Diversity 1.2's play test: 60 for a scanner of 200, 45 for a tractor beam of 150. The ship trade above was made when they had no price and says nothing about them. Up to 0.5.0 the plugin reckoned an engine and a power plant at 0.8 |
+| Used equipment fetches 0.3 | D, C (see [Prices](#prices)) | Read in the code, and seen on the dealer's screen: see [What a ship traded in brings](#what-a-ship-traded-in-brings). Not yet seen in a save: none of the player's sales of it comes out to the credit |
 | `visit` flags: 1 seen, 31 a base's own object after landing, 41 and 45 a zone entered, 65 a faction met | S | Read off the data |
+| `save_in_directory = true` in `EXE\flplusplus.ini` puts the saves into `SAVE\Accts\SinglePlayer` in the game's folder, beside `EXE` | The FL++ documentation | Seen on 2026-12-30 on a copy of the game: it saved there, and the plugin read them there |
 | When the game writes `AutoSave.fl`: on leaving a base, after a jump, and when a game ends while the pilot is docked. See [below](#when-the-game-writes-its-automatic-save) | C, S | Read in the code; two saves agree with the first and with what the story asks for. Watched in part in the flight of 2026-12-27 |
 
 #### When the game writes its automatic save
@@ -305,8 +371,8 @@ each kind: one with the title 32100, made on landing, and `AutoSave.fl` with the
 **In the game it was watched in part,** in the flight of 2026-12-27: 50 minutes with the ship's memory on, which kept every save it saw.
 Saves were made on taking off (docked, no room), on arriving in another system (in space), at some points of the story, and just before
 the game was left while docked. A new automatic save first has a name like `Save` with four characters behind it, and then becomes
-`AutoSave.fl`. **Not watched:** a game that ends in space, going back to the main menu or loading another game, and that an ordinary
-landing leaves no save.
+`AutoSave.fl`. On 2026-12-30, on a copy of the game, another game was loaded while the pilot was docked: `AutoSave.fl` was written in the same second, with the game
+that was left. **Not watched:** a game that ends in space, going back to the main menu, and that an ordinary landing leaves no save.
 
 At the end of a game there are two calls, one after the other. The second logs the pilot
 out and makes no save in single player. The first one, the leaving of the base, does.
@@ -330,6 +396,57 @@ Eighteen functions exported by `server.dll`, all `__cdecl`, found by their decor
 | `GetSystem(1)` gives -2 before a game is loaded | C (`06D54A80`) | Sure for the file on disk |
 | `GetNumKills`, `GetNumMissionSuccesses`, `GetNumMissionFailures` give the save's `num_kills`, `num_misn_successes`, `num_misn_failures`, which are 0 in every single-player save looked at | D, S | Fairly |
 | All of it in the running game | nobody | **Not run in the game yet** |
+
+### Setting prices in the running game (`economy = on`)
+
+Read on 2026-12-28 in the same files on disk as [Prices](#prices), and in `Content.dll`. **Tried twice, on a copy of the game:** prices were set, read back through the
+game's own functions and put back, as the plugin's log says. On 2026-12-29 they were those of `test_economy_factor` ([what it did](design.md#060-in-the-game-2026-12-29)), on 2026-12-30
+those of the living market ([what it did](design.md#on-a-copy-of-the-game-2026-12-30)). The pilot did not land while they were in force. So that a trader asks such a price is still
+only followed in the code.
+
+| Fact | How sure |
+|---|---|
+| `common.dll` exports `BaseData::set_market_good`: a good, the least stock, the stock, whether the base sells it, a multiplier, a level, a standing. The base comes from `BaseDataList_get()` and `get_base_data`, exported too | The names and types are in the export table; what each value means was followed in the game's own loader of the market files, which makes the same record |
+| It stores the good's own price times the multiplier, cut to a whole number. For P credits the multiplier is (P + 0.5) / own price | Followed in the code |
+| It writes the whole record, so the other values are read first and handed back. For four of them no function tells the value: they are read in the table that `get_market` returns, by its layout in memory. The writer compares it with `GetPrice` and `GetMinInventory` of `Server.dll` before every write | Followed. The layout is an assumption, which is why it is checked each time |
+| There is one table for the whole game: `Server.dll` points at the one in `common.dll` | Followed |
+| The trader copies the base's table when the pilot docks, and asks the prices of that copy until the pilot leaves | Followed |
+| The market files are read once, when the game starts. So a price that was set stays until the game is closed, whatever is loaded | Followed |
+| No save holds a price or a market | `Server.dll`, which writes the saves, has no word for one in it |
+| `SinglePlayer()` in `common.dll` starts as yes, also in the main menu. That it is cleared before a game with others begins comes from the Decomp's documents | Not checked. The writer also asks whether the server in this process knows the pilot |
+| No part of the game or of this install calls `set_market_good` | The import tables |
+
+### Waypoints in the running game (the Map's button)
+
+Read on 2026-12-29 in the same files on disk: `Server.dll`, `Content.dll`, `rpclocal.dll`, `Freelancer.exe`. **Seen on 2026-12-30, on a copy of the game:** six points of a way
+through five systems were handed over, the game's Nav Map listed them, its display in flight showed the first with the distance to it, and an empty list took them out again. Nothing else
+in this table has been watched: not how they are struck off on the way, and not what a mission, a landing or a jump does to them.
+
+| Fact | How sure |
+|---|---|
+| `Server.dll` exports `pub::Player::ReturnBestPath(player, bytes, size)`. `Content.dll` answers the Nav Map's Best Path through it. It hands the bytes on to the client without looking at them, through `rpclocal.dll`, which copies them, and always gives 0. It faults if no game is being played, so that is asked first | The name and types are in the export table; the rest followed in the code |
+| The bytes: a request number nobody reads, the count, 0 for "a way was found", then 20 for each point: x, y, z, the number of the object, the number of the system. The numbers are made of the nicknames | Followed on both sides. The systems' numbers are those of a story path in saves; the objects' go by the same function |
+| The client takes away the player's own waypoints first, then sets these, across systems. No points: the list is empty | Followed |
+| It has room for 99. For the last entry it does not take the object from the list, but the one the player last asked the Nav Map's own Best Path for. So the plugin sends the last point twice, the second time without an object, and at most 98 of its own | Followed |
+| A point is reached at 150 m, or 300 m while its marker is not up. It and all before it are struck off | Followed |
+| Loading, the main menu and the objectives of a mission take them away. Docking, take-off and jumps do not | Followed |
+| While a mission is active the game's own buttons for waypoints are grey. `GetMsnID` tells the number of that mission, 0 for none | Followed |
+| A way the story is about to show stands in a save as `nnpath` in `[MissionState]`. The client drops it if the player has waypoints | Followed; such a line stands in some saves |
+
+### The modules
+
+The six levels of the ship's computer were in the game on 2026-12-30, on a copy of it. "Seen" in this table means there, unless another day is named.
+
+| Fact | How sure |
+|---|---|
+| A repair droid (`[RepairDroid]`) needs no hardpoint and stands among the internal equipment, as armor does. One of a class is fitted, more lie in the hold; it moves to a new ship's hold and sells for 30 % | Followed in `Freelancer.exe`. Seen: all six in the dealer's list at Planet Manhattan, after the tractor beam and before the nanobots, with name, text and price; the first one bought was fitted, the second lay in the hold and took no room there. Not seen: a sale, and the move to a new ship |
+| While the dealer is open, he shows what was just bought at its full price: 500 for the Mk1 and 1,150 for the Mk2, where other equipment stood at 0.3 | Seen. It agrees with the code, by which a sale before the dealer is left brings the full price. Nothing was sold |
+| Nothing in the install or in HD-Diversity is a repair droid. The game knows only three voice messages about one (`DATA\AUDIO\voices_recognizable.ini`) | All 1,284 `.ini` files of the install and the 25 of HD-Diversity, read |
+| When a second item of a class is bought, the first stays fitted and the new one goes into the hold: the dealer takes nothing in exchange | Followed in `Freelancer.exe`. Seen with the Mk1 and then the Mk2, for which the whole 1,150 were paid. The plugin does not depend on it |
+| In a save of a single-player game, what is fitted is `equip = <number>, <hardpoint>, <condition>` and what is in the hold `cargo = <number>, <count>, , , 0`, both in `[Player]` | Checked in saves, for items of the pack too: `equip = 2635534791, , 1` for the Mk1 that was fitted and `cargo = 3172429255, 1, , , 0` for the Mk2 in the hold. The day before, when they were still armor, `equip = 2554131846, , 1` and `cargo = 2186300868, 1, , , 0` |
+| A module counts for the plugin when it is fitted and when it is in the hold | Seen: with the Mk1 fitted and the Mk2 in the hold the log named both as aboard, the pages Log and Trade Routes were on and the other four off. On 2026-12-29 too, with two of the six separate modules the pack had then, which were armor |
+| `Remove modules.bat` takes a fitted one and one in the hold out of a save, and the game loads that save without the pack | Seen, once: ship and credits were as before, and no page was off |
+| A good whose equipment is missing ends the game while it loads | From the Decomp's documents, not checked |
 
 ### SQLite
 

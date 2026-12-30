@@ -16,10 +16,13 @@
 #include <string>
 
 #include "config.h"
+#include "economy.h"
 #include "fldata/format.h"
 #include "fldata/index.h"
+#include "fldata/modules.h"
 #include "fldata/savegame.h"
 #include "fldata/sound.h"
+#include "fldata/waypoints.h"
 #include "log.h"
 #include "memory.h"
 #include "remember.h"
@@ -52,6 +55,8 @@ HANDLE g_wake = nullptr;  // set to have the background thread look at the save 
 fs::path g_saveFolder;
 fl::SaveFile g_read;        // the save game the scope came from
 bool g_readAny = false;
+fl::SaveFile g_aboardOf;    // the one that said which modules are aboard: that one, unless it does not tell
+std::string g_modulesTrouble;  // the last thing that went wrong with working them out, so that each is logged once
 int g_version = 0;
 bool g_careerStale = true;  // the saves have changed since the career was last read
 bool g_historyStale = true; // likewise since the history was last worked out (memory.h)
@@ -144,18 +149,120 @@ std::string WhereAbouts(const fl::Index& index, const fl::Situation& pilot)
     return "docked at " + index.baseNames[static_cast<size_t>(pilot.base)] + " in " + system;
 }
 
+// Which levels of the ship's computer are aboard, for the log. Not a word where the install knows none.
+void LogModules(const fl::Modules& modules)
+{
+    if (!modules.AnyKnown())
+        return;
+    std::string known, aboard, locked, unsold;
+    for (const fl::ModuleInfo& info : fl::kModules) {
+        const fl::Modules::One& one = modules.of[static_cast<int>(info.module)];
+        for (const auto& list : {std::make_pair(one.known, &known), std::make_pair(one.aboard, &aboard), std::make_pair(one.locked, &locked), std::make_pair(one.known && !one.sold, &unsold)})
+            if (list.first)
+                *list.second += (list.second->empty() ? "" : ", ") + fl::LevelName(info.module);
+    }
+    Log("data: modules (%s): this install has: %s; aboard: %s; pages off for want of: %s%s%s%s", g_cfg.allModules ? "all" : "auto", known.c_str(),
+        !modules.saveRead ? "no save read" : aboard.empty() ? "none" : aboard.c_str(), locked.empty() ? "none" : locked.c_str(),
+        unsold.empty() ? "" : "; sold at no base, so not asked for: ", unsold.c_str(), modules.older ? "; as of an older save, as the newest cannot be read" : "");
+}
+
+// --- which save speaks for the modules ---------------------------------------------------------------
+// The newest one, as for everything else. If it does not tell what is aboard, the newest that does; but none that is older than
+// the one that spoke last, so that what is known stays until a later save says otherwise. If none tells, nothing is known, and
+// then no page is locked (fldata/modules.h). Neither is one when working this out goes wrong, whatever does.
+
+bool Same(const fl::SaveFile& a, const fl::SaveFile& b)
+{
+    return a.path == b.path && a.written == b.written && a.size == b.size;
+}
+
+struct Reckoning {
+    const fl::Index& index;
+    const std::string* text;     // of the newest save; null if it could not be read
+    const fl::SaveFile& newest;  // its path is empty if there is none
+    fl::Modules modules;
+};
+
+void Reckon(Reckoning* r)
+{
+    std::vector<uint32_t> aboard;
+    fl::SaveFile of;
+    if (r->text != nullptr && fl::ReadAboard(*r->text, &aboard)) {
+        r->modules = fl::FindModules(r->index, &aboard, g_cfg.allModules);
+        of = r->newest;
+    } else {
+        r->modules = fl::FindModules(r->index, nullptr, g_cfg.allModules);
+        if (!r->modules.AnyKnown())
+            return;  // no page needs one: no save is asked
+        const std::shared_ptr<const Scope> before = GetScope();
+        const bool knew = before != nullptr && before->modules.saveRead;
+        if (fl::NewestAboard(g_saveFolder, knew ? &g_aboardOf : nullptr, &aboard, &of)) {
+            r->modules = fl::FindModules(r->index, &aboard, g_cfg.allModules);
+            Log("data: modules: what is aboard is read from %s", fl::PathText(of.path.filename()).c_str());
+        } else if (knew) {
+            r->modules = before->modules;
+            of = g_aboardOf;
+        }
+        r->modules.older = r->modules.saveRead && !r->newest.path.empty() && !Same(of, r->newest);
+    }
+    g_aboardOf = of;
+    g_modulesTrouble.clear();
+}
+
+void NoneLocked(Reckoning* r, const char* why)
+{
+    r->modules = fl::Modules();
+    if (g_modulesTrouble == why)
+        return;
+    g_modulesTrouble = why;
+    Log("data: modules: could not be worked out (%s); no page is off for want of one", why);
+}
+
+void ReckonCatching(Reckoning* r)
+{
+    try {
+        Reckon(r);
+    } catch (const std::exception& e) {
+        NoneLocked(r, e.what());
+    } catch (...) {
+        NoneLocked(r, "an exception");
+    }
+}
+
+void ReckonGuarded(Reckoning* r)
+{
+    __try {
+        ReckonCatching(r);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        TidyStack(GetExceptionCode());
+        NoneLocked(r, "a fault");
+    }
+}
+
+fl::Modules WorkOutModules(const fl::Index& index, const std::string* text, const fl::SaveFile& newest)
+{
+    Reckoning reckoning{index, text, newest, {}};
+    if (!g_stackLost)
+        ReckonGuarded(&reckoning);
+    return reckoning.modules;
+}
+
 // Who is flying, out of the same save. Left empty (with the reason logged) if it cannot be read.
-void ReadPilot(const fl::Index& index, const fs::path& save, Scope* scope)
+void ReadPilot(const fl::Index& index, const fl::SaveFile& save, Scope* scope)
 {
     fl::Pilot pilot;
-    std::string problem;
-    if (!fl::LoadPilot(save, &pilot, &problem)) {
+    std::string problem, text;
+    const bool read = fl::LoadPilot(save.path, &pilot, &problem, &text);
+    scope->modules = WorkOutModules(index, read ? &text : nullptr, save);
+    LogModules(scope->modules);
+    if (!read) {
         Log("data: pilot: could not be read (%s); the tabs carry on without knowing who is flying", problem.c_str());
         return;
     }
     scope->pilot = fl::MakeSituation(index, pilot);
     scope->havePilot = true;
     scope->storyReached = fl::StoryReached(pilot.mission, pilot.missionNum);
+    scope->storyPath = fl::StoryPathWaiting(text);
     const fl::Situation& now = scope->pilot;
     Log("data: pilot: %s, level %d, %s credits, %s (hold %d, %.0f taken), %s; standing with %u factions, %u closed connections, "
         "story point %d",
@@ -202,13 +309,31 @@ void FailOnPurpose()
 }
 
 // Without a save that could be read, nothing counts as visited.
-void PublishNothing(const fl::Index& index)
+void PublishNothing(const fl::Index& index, const fl::SaveFile& newest)
 {
     auto scope = std::make_shared<Scope>();
     scope->known.systems.assign(index.universe.systems.size(), 0);
     scope->known.bases.assign(index.universe.bases.size(), 0);
     scope->known.jumps.assign(index.universe.jumps.size(), 0);
     scope->version = ++g_version;
+    scope->modules = WorkOutModules(index, nullptr, newest);
+    LogModules(scope->modules);
+    Publish(std::move(scope));
+}
+
+// The newest save is no other than before, or cannot be read. An older one may have become readable all the same, or be the newest again.
+void RenewModules(const fl::Index& index, const fl::SaveFile& newest)
+{
+    const std::shared_ptr<const Scope> before = GetScope();
+    if (!before->modules.AnyKnown())
+        return;  // there are none in this install, or working them out went wrong: that is tried again with the next save
+    const fl::Modules modules = WorkOutModules(index, nullptr, newest);
+    if (modules == before->modules)
+        return;
+    auto scope = std::make_shared<Scope>(*before);
+    scope->modules = modules;
+    scope->version = ++g_version;
+    LogModules(modules);
     Publish(std::move(scope));
 }
 
@@ -224,7 +349,10 @@ void ReadNewestSave(const fl::Index& index, bool settled)
         problem = "the save game folder could not be found";
     } else if (!fl::NewestSave(g_saveFolder, &newest)) {
         problem = "no save game in " + fl::PathText(g_saveFolder);
-    } else if (g_readAny && newest.path == g_read.path && newest.written == g_read.written && newest.size == g_read.size) {
+    } else if (g_readAny && Same(newest, g_read)) {
+        const std::shared_ptr<const Scope> now = GetScope();
+        if (now->modules.older || !now->modules.saveRead)
+            RenewModules(index, newest);
         return;  // nothing new
     } else if (settled && Age(newest.written) >= std::chrono::milliseconds(0) && Age(newest.written) < std::chrono::milliseconds(1000)) {
         return;  // too fresh; the next look will find it. (Dated ahead of the clock, it never would be anything else.)
@@ -247,7 +375,7 @@ void ReadNewestSave(const fl::Index& index, bool settled)
                     static_cast<unsigned>(visited.systems.size()), static_cast<unsigned>(visited.bases.size()),
                     static_cast<unsigned>(visited.holes.size()), scope->saveName.c_str(), WrittenAt(newest.path, true).c_str(),
                     scope->bases, scope->systems);
-            ReadPilot(index, newest.path, scope.get());
+            ReadPilot(index, newest, scope.get());
             Publish(std::move(scope));
             g_read = newest;
             g_readAny = true;
@@ -263,7 +391,9 @@ void ReadNewestSave(const fl::Index& index, bool settled)
                         : g_cfg.showAll ? "; the tabs carry on without knowing who is flying"
                                         : "; nothing counts as visited (show = all in TradeView.ini shows everything)"));
     if (GetScope() == nullptr)
-        PublishNothing(index);
+        PublishNothing(index, newest);
+    else
+        RenewModules(index, newest);
 }
 
 void FindSaveFolder(const fs::path& exeDir)
@@ -354,7 +484,7 @@ void Build()
         Log("data: showing everything (show = all); the newest save game is read for the pilot only");
     LookGuarded(*index, &exeDir);
     if (GetScope() == nullptr)
-        PublishNothing(*index);
+        PublishNothing(*index, fl::SaveFile());
     g_index.store(index.release());  // kept for the rest of the session
     g_state.store(static_cast<int>(State::Ready));
 }
@@ -586,11 +716,20 @@ void ReadHistory()
         WorkOutHistory(*index, g_saveFolder);
 }
 
+// The living market of the history that is there now (economy.h).
+void ReadEconomy()
+{
+    if (const fl::Index* index = g_index.load())
+        WorkOutEconomy(*index);
+}
+
 void ReadHistoryGuarded()
 {
     Guarded(ReadHistory, "history");
     Guarded(LetGoOfMemory, "memory");  // only if that ended in a fault
     Guarded(StandInForHistory, "history");
+    Guarded(ReadEconomy, "economy");  // of the trades in it
+    Guarded(StandInForEconomy, "economy");
 }
 
 // The plugin's own memory of the saves (remember.h) is beside its log.
@@ -601,7 +740,8 @@ void BeginToRemember()
     RememberIn(g_cfg.remember ? fs::path(LogPath()).parent_path() : fs::path());
 }
 
-// How often the save folder is looked at for saves to remember, in ms; the window may be closed all the while.
+// How often the save folder is looked at, in ms; the window may be closed all the while: for saves to remember, and with
+// economy = on for the newest one, as the prices in the running game are to be those of that save.
 constexpr DWORD kWatchEvery = 2000;
 
 void WatchTheSaves()
@@ -705,6 +845,7 @@ DWORD EndForGood()
     StandInForPicturesAndLore();
     GuardedAnyway(StandInForCareer, "career");
     GuardedAnyway(StandInForHistory, "history");
+    GuardedAnyway(StandInForEconomy, "economy");
     StandInForPageData(&GuardedAnyway);
     return 0;
 }
@@ -735,20 +876,27 @@ DWORD WINAPI Worker(void*)
     if (g_wake == nullptr)
         return 0;
     // From here on the thread sleeps until it is asked to look at the save games again; in between, and also while
-    // it is asked all the time, it sees to it that every save the game makes is remembered.
+    // it is asked all the time, it sees to it that every save the game makes is remembered, and that the prices the game is to
+    // charge are those of the newest.
+    const bool setsPrices = g_cfg.economy == EconomyMode::On;
     ULONGLONG watched = GetTickCount64();
     for (;;) {
-        const DWORD woken = WaitForSingleObject(g_wake, g_cfg.remember ? UntilNextLook(watched, GetTickCount64(), kWatchEvery) : INFINITE);
+        const DWORD woken = WaitForSingleObject(g_wake, g_cfg.remember || setsPrices ? UntilNextLook(watched, GetTickCount64(), kWatchEvery) : INFINITE);
         if (woken != WAIT_OBJECT_0 && woken != WAIT_TIMEOUT)
             Sleep(kWatchEvery);  // it cannot wait for that: no reason to run round and round
-        if (g_cfg.remember && UntilNextLook(watched, GetTickCount64(), kWatchEvery) == 0) {
-            Guarded(WatchTheSaves, "memory");
-            Guarded(LetGoOfMemory, "memory");  // only if that ended in a fault
+        const bool asked = woken == WAIT_OBJECT_0;
+        bool look = asked;
+        if ((g_cfg.remember || setsPrices) && UntilNextLook(watched, GetTickCount64(), kWatchEvery) == 0) {
+            if (g_cfg.remember) {
+                Guarded(WatchTheSaves, "memory");
+                Guarded(LetGoOfMemory, "memory");  // only if that ended in a fault
+            }
+            look = look || setsPrices;
             watched = GetTickCount64();
         }
-        if (woken == WAIT_OBJECT_0) {
+        if (look) {
             LookGuarded(*g_index.load(), nullptr);
-            if (g_careerStale)
+            if (asked && g_careerStale)  // for the window alone: every save in the folder is read for it
                 ReadCareerGuarded();
             if (g_historyStale)
                 ReadHistoryGuarded();

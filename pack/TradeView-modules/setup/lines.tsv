@@ -1,0 +1,5 @@
+section	key	value
+Resources	DLL	TVModules.dll
+Data	equipment	equipment\tv_equip.ini
+Data	goods	equipment\tv_good.ini
+Data	markets	equipment\tv_market.ini

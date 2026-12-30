@@ -26,8 +26,13 @@ Please do not attach `computer.db` or your saves unless you are asked to. They h
 3. **TradeView writes only in its own folder,** `%LOCALAPPDATA%\TradeView`: the log, and the database `computer.db` with the files that
    belong to it. Never in the game's folder, never beside a save.
 4. **Nothing in the running game is changed:** no credits, no cargo, no standing. Besides the calls and messages that go through TradeView
-   (see below) there is one exception, and it touches none of the game's data: the reserve of the stack, under
-   [How it behaves](#how-it-behaves).
+   (see below) there are three exceptions. One touches none of the game's data: the reserve of the stack, under
+   [How it behaves](#how-it-behaves). The second is **prices, and only if the player has set `economy = on`**: in single player, after the game has saved, never at the base the pilot
+   is docked at, through a function the game exports and that is found by its name, each one read back, and put back when the pilot is gone or others join
+   (`src/plugin/live/economy_writer.h`).
+   It ships switched off. The third is **the waypoints of the game's navigation, and only when the player presses the button for it**: in single player,
+   not during a mission, through a function the game exports and that is found by its name. They are taken out again only by the player's own press, and
+   only if TradeView set them (`src/plugin/live/waypoints.h`). Do not add another.
 5. **No network.**
 
 ### How it is attached to the game
@@ -125,8 +130,9 @@ decision of whoever owns the computer.
 .\scripts\run-host-test.ps1 -Stack native        # the window, in a stand-in for the game
 .\scripts\run-host-test.ps1 -Stack game -GameDir '<your Freelancer folder>'
 .\scripts\run-install-test.ps1                   # install.ps1, on a made-up install; needs PowerShell 7
-.\scripts\run-release-test.ps1                   # makes the archive, installs from it and runs it; needs PowerShell 7
-.\scripts\run-release-test.ps1 -Archive <file>   # the same with an archive that is there already
+.\scripts\run-release-test.ps1                   # makes both archives, installs from them and runs TradeView; needs PowerShell 7 and Python 3
+.\scripts\run-release-test.ps1 -Archive <file>   # the same with archives that are there already
+python pack\test_pack.py                         # the module pack; with --game '<your Freelancer folder>' also whether it fits that install
 ```
 
 Every run ends with how many checks there were and how many failed. The number that failed has to be 0.
@@ -139,6 +145,8 @@ Every run ends with how many checks there were and how many failed. The number t
 | `src/plugin/hooks` or `src/plugin/render` | The five runs named above, `-Live off` (the orders of key presses), and `-Fault -OutOfStack` with `drawing`, `messages`, `mouse` and `mousedata` |
 | `scripts\install.ps1` or `dist\TradeView.ini` | The installer's test |
 | `scripts\make-release.ps1`, or which files a player needs | `.\scripts\run-release-test.ps1` |
+| `src/plugin/live`, or what a page says of prices | The unit tests; `-Live prices`, `-Live preview`, `-Live economy` and `-Live failing` |
+| `pack` | Make the pack anew with `make_pack.py --game`, then `python pack\test_pack.py --game` and the unit tests |
 
 **The window test opens a window, but behind the others, and does not take the keyboard.** You can go on working meanwhile. Do
 not close that window, drag it or click into it: that can make a run fail. The last lines of a run say how often its window was
@@ -161,17 +169,18 @@ has room; there it only matters that nothing fails and that everything can be re
 
 ## Making a release
 
-1. Set the version in `src\plugin\version.h`, `CMakeLists.txt`, `README.md` and `docs\release\README.txt`, and begin a new part in
-   `docs/wiki/Version-History.md`. The next step stops if one of them is forgotten.
+1. Set the version in `src\plugin\version.h`, `CMakeLists.txt`, `README.md`, `docs\release\README.txt` and `pack\player\README.txt`, make the module
+   pack anew (`pack\make_pack.py --game`), and begin a new part in `docs/wiki/Version-History.md`. The next steps stop if one of them is forgotten.
 2. Build, and run every test, `.\scripts\run-release-test.ps1` too.
 3. In PowerShell 7, `.\scripts\make-release.ps1`. It builds the DLL once more from the sources beside it, from nothing, and packs what a
-   player needs into `build\release\TradeView-<version>.zip`. It never takes a DLL that is there already. It refuses any file that has your
-   user name, your computer's name or a folder of your computer in it, any that still has a place marked "TO FILL IN", and settings that are
-   only for tests.
-4. Test that file: `.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-<version>.zip`. It only reads it, and says its
-   SHA-256 at the end. Step 2 tested another archive: no two are the same byte for byte. Then try it in the game, installed from the
+   player needs into `build\release\TradeView-<version>.zip`, and the module pack into `TradeView-modules-<version>.zip` beside it. It never takes a
+   `TradeView.dll` that is there already, and the pack's `TVModules.dll` only if building it from its texts once more gives the same bytes. It refuses any
+   file that has your user name, your computer's name or a folder of your computer in it, any that still has a place marked "TO FILL IN", and settings
+   that are only for tests.
+4. Test those two files: `.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-<version>.zip`. It takes the pack's from beside it, only
+   reads them, and says their SHA-256 at the end. Step 2 tested another archive: no two are the same byte for byte. Then try it in the game, installed from the
    archive and not from `dist`.
-5. Upload that very file, and publish its SHA-256 beside it. If you make the archive again, begin again with step 4.
+5. Upload those very files, and publish the SHA-256 beside each. If you make the archives again, begin again with step 4.
 
 ## Writing it down
 

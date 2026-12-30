@@ -61,10 +61,12 @@ History Saves(int count)
 }
 
 // The totals beside the views, as they are written to the log: "visited 2 of 4 systems, 2 of 4 bases".
-std::string Visited(const char* save, bool everything, const fl::Index* index = nullptr)
+std::string Visited(const char* save, bool everything, const fl::Index* index = nullptr, const char* alsoAt = nullptr)
 {
     const Player player = Now("log-last.fl");
-    const fl::Known known = KnownFrom(Mini().universe, save);
+    fl::Known known = KnownFrom(Mini().universe, save);
+    if (alsoAt != nullptr)
+        known.bases[static_cast<size_t>(Mini().universe.FindBase(alsoAt))] = 1;
     tv::data::Career career;
     career.version = NextVersion();
     career.saves.push_back({"AutoSave.fl", "2026-12-26 19:04", "", player.pilot});
@@ -84,24 +86,25 @@ std::string Visited(const char* save, bool everything, const fl::Index* index = 
 }  // namespace
 
 // What there is to visit is what the Map has, and the bases that something in space leads into. The made-up install
-// has 5 systems, one of which the game's own map never shows, and 4 bases, one of which nothing leads into.
+// has 5 systems, one of which the game's own map never shows, and 7 bases, three of which no ship can land at.
 TEST(page_log_counts_the_places_a_pilot_can_get_to)
 {
-    CHECK_EQ(Visited("two-systems.fl", false), std::string("visited 2 of 4 systems, 2 of 3 bases"));
+    CHECK_EQ(Visited("two-systems.fl", false), std::string("visited 2 of 4 systems, 2 of 4 bases"));
     CHECK_EQ(Visited("four-systems.fl", false), std::string("visited 4 of 4 systems, 4 of 4 bases"));
     CHECK_EQ(Visited("log-epsilon.fl", false), std::string("visited 5 of 5 systems, 4 of 4 bases"));  // no secret any more, and landed on
+    CHECK_EQ(Visited("four-systems.fl", false, nullptr, "Dd01_02_Base"), std::string("visited 4 of 4 systems, 5 of 5 bases"));  // the story brought them there
 
     fl::Index index = Mini();
     for (fl::Base& base : index.universe.bases)
         if (base.nickname != "Bb01_01_Base")
-            base.doors.clear();
+            base.docks = 0;
     CHECK_EQ(Visited("two-systems.fl", false, &index), std::string("visited 2 of 4 systems, 2 of 2 bases"));
 }
 
 // With everything shown the pilot has still been where they have been.
 TEST(page_log_counts_the_places_also_with_everything_shown)
 {
-    CHECK_EQ(Visited("two-systems.fl", true), std::string("visited 2 of 4 systems, 2 of 3 bases"));
+    CHECK_EQ(Visited("two-systems.fl", true), std::string("visited 2 of 4 systems, 2 of 4 bases"));
 }
 
 // Where the window has no room for all of them the last ones are left out, and the pointer has them all.
@@ -126,7 +129,7 @@ TEST(page_log_totals_in_a_narrow_window)
     ImGui::GetIO().AddMousePosEvent((from + to) * 0.5f, y);
     const std::string text = Flat(window.Draw(30));
     CHECK(Has(text, "As of the newest save:") && Has(text, "Time flown: 5 h 10 min") && Has(text, "Kills: 15") && Has(text, "Missions flown: 4"));
-    CHECK(Has(text, "Systems visited: 2 of 4") && Has(text, "Bases visited: 2 of 3"));
+    CHECK(Has(text, "Systems visited: 2 of 4") && Has(text, "Bases visited: 2 of 4"));
 }
 
 // The ledger's best runs: a base that is a guess is said to be one, and what hangs on it is "about" that much.
@@ -317,4 +320,28 @@ TEST(page_dots_that_can_be_told_apart)
     CHECK(some.size() <= 101 * 31 + 1);
     CHECK_EQ(some.back(), many.size() - 1);
     CHECK(std::is_sorted(some.begin(), some.end()));
+}
+
+// "Credits in and out": a sum that hangs on the listed prices of today says "about", one that the saves have does not.
+TEST(page_log_the_ledgers_sums_say_what_is_worked_out)
+{
+    History history = Saves(3);
+    history.ledger.first = 1000.0;
+    history.ledger.last = 2700.0;
+    history.ledger.missions = 5000.0;
+    history.ledger.ships = -2000.0;
+    history.ledger.otherCosts = -1300.0;
+    history.ledger.guessed.ships = true;
+    history.version = NextVersion();
+    Window window(ui::DrawLog, 800.0f, 700.0f);
+    window.frame.history = &history;
+    window.Draw();
+    CHECK(window.Click("ui: log: view 'Ledger'"));
+    const std::string text = Flat(window.Draw());
+    CHECK_EQ(Said("ui: log: purpose: Mission pay "), std::string("+5,000"));
+    CHECK_EQ(Said("ui: log: purpose: Ships "), std::string("about -2,000"));
+    CHECK_EQ(Said("ui: log: purpose: Other costs "), std::string("-1,300"));
+    CHECK(Has(text, "| Mission pay | +5,000 |"));
+    CHECK(Has(text, "| Ships | about -2,000 |"));
+    CHECK(Has(text, "| Other costs | -1,300 |"));
 }

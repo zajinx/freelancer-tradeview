@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "fldata/format.h"
+#include "fldata/landing.h"
 
 namespace tv::ui::smuggling {
 namespace {
@@ -100,11 +101,16 @@ std::string HullsThereAre(const fl::GoodsData& goods)
 void AddShutBases(const Asker& asker, int buyBase, int sellBase, std::vector<Phrase>* words)
 {
     const fl::Index& index = *asker.index;
+    if (asker.rules.pilot == nullptr)
+        return;  // nobody is turned away, and where no ship can land no run ends
     for (const bool start : {true, false}) {
         const int base = start ? buyBase : sellBase;
         if (base < 0 || (start ? TakesIn(asker, base) : base == buyBase || TakesLoad(asker, base)))
             continue;
         const bool inside = asker.rules.pilot->base == base;  // and has to leave it to fetch the load
+        const std::string noLanding = fl::WhyNoLanding(index, asker.rules.pilot, base, BaseName(index, base));
+        if (!noLanding.empty())
+            words->push_back({noLanding, Tone::Bad});  // where the run began: they were docked there, and have left
         if (ClosedByStory(asker, base))
             words->push_back({BaseName(index, base) + (inside ? " is closed by the story for now: once you have left, you cannot dock again."
                                                               : " is closed by the story for now: you cannot dock there."),
@@ -174,12 +180,13 @@ std::string NotRead(const std::vector<fl::WayChoice>& ways)
 
 bool Asker::WaysKnown() const { return patrols != nullptr && fl::PatrolsKnown(*patrols); }
 
-Asker MakeAsker(const fl::Index& index, const fl::PatrolMap* patrols, const fl::Known* known, const fl::Situation* pilot)
+Asker MakeAsker(const fl::Index& index, const fl::PatrolMap* patrols, const fl::Known* known, const fl::Situation* pilot, const fl::AskedPrices* asked)
 {
     Asker asker;
     asker.index = &index;
     asker.patrols = patrols;
     asker.rules.known = known;
+    asker.rules.asked = asked;
     asker.rules.pilot = pilot;
     if (pilot == nullptr)
         return asker;  // only the locks of a new game are known, long opened for most
@@ -290,7 +297,10 @@ bool FindRun(const Asker& asker, int good, int buyBase, int sellBase, fl::RunOff
     *out = fl::RunOffer();
     if (!IsBase(index, buyBase) || !IsBase(index, sellBase) || buyBase == sellBase)
         return false;
-    const std::vector<fl::Contraband> goods = fl::FindContraband(index, asker.rules);
+    fl::TradeRules rules = asker.rules;
+    if (rules.pilot != nullptr)
+        rules.begunAt = buyBase;  // they may be on their way with the load, and no longer docked there
+    const std::vector<fl::Contraband> goods = fl::FindContraband(index, rules);
     const auto found = std::find_if(goods.begin(), goods.end(), [good](const fl::Contraband& one) { return one.good == good; });
     if (found == goods.end())
         return false;

@@ -516,10 +516,9 @@ void CheckTheLog(const Run& run)
 
     std::string now = LogSince("ui: log: totals: ");
     if (madeUp && run.miniData)
-        // The fifth system is not on the game's own map, and nothing in space leads into the fourth base: it only
-        // counts for the pilot who has been there.
+        // The fifth system is not on the game's own map, and there are three more bases that no ship can land at.
         Check(now.find(ownSaves ? "ui: log: totals: 4 h 33 min, 14 kills, 3 missions; visited 4 of 4 systems, 4 of 4 bases\r"
-                                : "ui: log: totals: 4 h 05 min, 12 kills, 3 missions; visited 2 of 4 systems, 2 of 3 bases\r") == 0,
+                                : "ui: log: totals: 4 h 05 min, 12 kills, 3 missions; visited 2 of 4 systems, 2 of 4 bases\r") == 0,
               "log: the totals are those of the newest save (%s)", LogLastLine("ui: log: totals: ").c_str());
     else
         Check(!now.empty(), "log: the totals are shown");

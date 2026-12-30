@@ -624,8 +624,7 @@ TEST(plan_a_base_with_nowhere_to_dock_is_no_place)
 {
     Made made = World();
     const size_t base = static_cast<size_t>(BaseOf("Cc01_01_Base"));
-    made.index.universe.bases[base].owner.clear();  // no object in space belongs to it
-    made.index.baseOwner[base] = -1;
+    made.index.universe.bases[base].docks = 0;  // nothing in space leads to it, whoever owns it
     const fl::Situation pilot = Pilot();
     fl::RepQuery query;
     query.faction = FactionOf("li_p_grp");

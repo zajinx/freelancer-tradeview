@@ -25,16 +25,19 @@ struct TradeRules {
     const std::vector<char>* closed = nullptr;
     const Situation* pilot = nullptr;
     bool skipHostile = false;  // leave out runs that need a base that does not let the pilot in
+    const AskedPrices* asked = nullptr;
+    int begunAt = -1;  // a base to buy at though no ship can land there: the pilot was docked there when the run began
 
     JumpFilter Travel() const;
 };
 
-// Whether a base lets a pilot in who comes to it: its owners are not hostile, and the story has not
-// closed it. True without a pilot. A run can end only at such a base, also where the pilot is docked at it
+// Whether a base lets a pilot in who comes to it: a ship can land there (landing.h), its owners are not hostile, and
+// the story has not closed it. The first is all that is asked without a pilot. A run can end only at such a base, also where the pilot is docked at it
 // now and has some of the good aboard: the load has to be fetched first, and whoever comes back with it
 // comes as anyone comes to a base.
 bool LetsIn(const Index& index, const Situation* pilot, int base);
-// Whether a run can begin there: the base the pilot is docked at has let them in already.
+// Whether a run can begin there: the base the pilot is docked at has let them in already, also where no ship can land
+// that comes from outside.
 bool CanBuyAt(const Index& index, const Situation* pilot, int base);
 
 // Whether any lawful faction scans holds for it.

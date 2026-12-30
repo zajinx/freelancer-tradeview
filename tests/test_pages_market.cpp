@@ -588,7 +588,7 @@ TEST(page_black_market_tells_only_of_what_is_in_sight)
 // part of its row is in sight. Where each is drawn comes from a window high enough for all of them.
 TEST(page_black_market_a_press_picks_the_run_under_the_pointer)
 {
-    const std::string runs[] = {"Planet Alpha > Beta Station", "Planet Alpha > Gamma Outpost"};
+    const std::string runs[] = {"Planet Alpha > Beta Station", "Planet Alpha > Delta Base", "Planet Alpha > Gamma Outpost"};  // in the list's order
     const Player player = Now("log-last.fl");
     const auto list = []() -> const ImGuiWindow* {
         for (const ImGuiWindow* const window : ImGui::GetCurrentContext()->Windows)
@@ -596,7 +596,7 @@ TEST(page_black_market_a_press_picks_the_run_under_the_pointer)
                 return window;
         return nullptr;
     };
-    float middle[2] = {}, half = 0.0f;
+    float middle[3] = {}, half = 0.0f;
     int pressed = 0, cut = 0, wrong = 0;
     for (const float height : {600.0f, 150.0f, 165.0f, 180.0f}) {
         Window window(ui::DrawBlackMarket, 800.0f, height);
@@ -609,7 +609,7 @@ TEST(page_black_market_a_press_picks_the_run_under_the_pointer)
             return;
         if (height == 600.0f) {
             float x = 0.0f;
-            for (int i = 0; i < 2; ++i)
+            for (int i = 0; i < 3; ++i)
                 CHECK(Window::PlaceOf("ui: black market: row '" + runs[i] + "'", &x, &middle[i]));
             half = std::fabs(middle[1] - middle[0]) * 0.5f;
             CHECK(half > 5.0f && list()->ScrollMax.y == 0.0f);
@@ -620,7 +620,7 @@ TEST(page_black_market_a_press_picks_the_run_under_the_pointer)
             last = list()->Scroll.y;
             const ImRect room = list()->InnerClipRect;
             for (float y = room.Min.y + 1.0f; y < room.Max.y - 1.0f; y += 3.0f)
-                for (int i = 0; i < 2; ++i) {
+                for (int i = 0; i < 3; ++i) {
                     const float at = middle[i] - last;  // of that row, now
                     if (std::fabs(y - at) > half - 2.0f)
                         continue;
@@ -660,7 +660,7 @@ TEST(page_black_market_one_run_has_no_order)
         return text;
     };
     CHECK(Has(list("log-last.fl"), "Best first, "));
-    CHECK(Has(Said("ui: black market: 1 goods, "), "2 runs open"));
+    CHECK(Has(Said("ui: black market: 1 goods, "), "3 runs open"));
     CHECK(!Has(list("two-systems.fl"), "Best first, "));
     CHECK(Has(Said("ui: black market: 1 goods, "), "1 runs open"));
 }
@@ -1002,5 +1002,41 @@ TEST(page_black_market_remove_from_map)
             CHECK(pages.window.Click("ui: route button 'map'") && !pages.MapIsEmpty() && pages.window.frame.shared->routeOwner == ui::kTabRoutes);
         }
         CHECK(pages.PutRun() && !pages.MapIsEmpty());
+    }
+}
+
+// Without the money for any run the page opens on a good by itself. A press on the row of that very good is a pick like any other:
+// from then on the good stays when a newer save would have the page open on something else. Nothing on the page moves for it.
+TEST(page_black_market_a_press_on_what_is_up_already_picks_it)
+{
+    Player poor = Now("log-last.fl"), rich = ATrader();
+    poor.pilot.money = 5.0;
+    const std::string row = "ui: black market: row 'Gold'", shows = "ui: black market: shows ";
+    for (const bool press : {false, true}) {
+        Window window(ui::DrawBlackMarket, ui::kWindowWidth, ui::kWindowHeight);
+        window.frame.known = window.frame.visited = &poor.known;
+        window.frame.pilot = &poor.pilot;
+        window.frame.patrols = &MiniPatrols();
+        window.Draw();
+        CHECK(window.Click("ui: black market: row 'How smuggling works'"));  // from here on nothing is left of an older pick
+        static fl::Index other;
+        other = Mini();
+        window.frame.index = &other;
+        window.Draw();
+        window.frame.index = &Mini();
+        window.frame.knownVersion += 100000;
+        const std::string before = Flat(window.Draw());
+        CHECK_EQ(Said(shows).substr(0, 23), std::string("good 'Gold', by itself;"));
+        CHECK(Has(before, "do not buy any of it"));
+        if (press) {
+            stand_ins::Logged().push_back("(pressed)");
+            CHECK(window.Click(row));
+            CHECK_EQ(Flat(window.Draw()), before);
+        }
+        window.frame.pilot = &rich.pilot;  // the next save: now there are runs to fly
+        window.frame.knownVersion += 100000;
+        window.Draw();
+        CHECK_EQ(Said(shows).substr(0, press ? 20 : 3), std::string(press ? "good 'Gold', picked;" : "run"));
+        other = Mini();
     }
 }

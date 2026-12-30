@@ -92,7 +92,7 @@ TEST(full_data_pilot_of_the_newest_save)
     std::string error;
     CHECK(fl::LoadPilot(newest.path, &pilot, &error));
     CheckAgainst(*index, Factions(*index), newest.path.filename().u8string(), pilot);
-    CHECK_EQ(pilot.standing.size(), size_t(55));
+    CHECK_EQ(pilot.standing.size(), index->factions.factions.size());
 
     // Every locked gate is a connection of the index, or an object that is closed to the player
     // for a mission; each connection is flagged when its own object is in the list, and only then.

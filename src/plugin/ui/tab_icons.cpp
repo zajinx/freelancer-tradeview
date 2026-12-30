@@ -142,6 +142,15 @@ void DrawTabIcon(ImDrawList* canvas, int tab, ImVec2 corner, float side, ImU32 c
             pen.Line(5, y, 12, y);
         }
         break;
+    case kTabMarket:  // a price as it goes up and down
+        pen.Line(0, 0, 0, 12);
+        pen.Line(0, 12, 12, 12);
+        pen.Slant(3, 9, 5, 5);
+        pen.Slant(5, 5, 8, 8);
+        pen.Slant(8, 8, 12, 1);
+        pen.Line(9, 1, 12, 1);
+        pen.Line(12, 1, 12, 4);
+        break;
     case kTabDiagnostics:  // a pulse
         pen.Line(0, 6, 3, 6);
         pen.Slant(3, 6, 5, 1);
@@ -152,6 +161,27 @@ void DrawTabIcon(ImDrawList* canvas, int tab, ImVec2 corner, float side, ImU32 c
     default:
         break;
     }
+}
+
+void DrawLockedTabIcon(ImDrawList* canvas, int tab, ImVec2 corner, float side, ImU32 colour, ImU32 padlock)
+{
+    // In whole pixels: how wide the lock is, how thick its bow, how tall its body, and the clear space around it.
+    const float stroke = std::max(1.0f, std::floor(side / 12.0f + 0.5f));
+    const float width = std::max(7.0f, std::floor(side * 0.52f + 0.5f)), body = std::floor(width * 0.55f + 0.5f), bow = std::max(3.0f, width - body);
+    const ImVec2 end(corner.x + side, corner.y + side), lock(end.x - width, end.y - body - bow), clear(lock.x - stroke, lock.y - stroke);
+    // What is left of the icon: all of it at the left of the lock, and what is over the lock.
+    canvas->PushClipRect(corner, ImVec2(clear.x, end.y), true);
+    DrawTabIcon(canvas, tab, corner, side, colour);
+    canvas->PopClipRect();
+    canvas->PushClipRect(ImVec2(clear.x, corner.y), ImVec2(end.x, clear.y), true);
+    DrawTabIcon(canvas, tab, corner, side, colour);
+    canvas->PopClipRect();
+
+    const float left = lock.x + stroke, right = end.x - stroke, shoulder = lock.y + bow;
+    canvas->AddRectFilled(ImVec2(lock.x, shoulder), end, padlock);
+    canvas->AddRectFilled(ImVec2(left + stroke, lock.y), ImVec2(right - stroke, lock.y + stroke), padlock);  // the bow, its corners left out
+    canvas->AddRectFilled(ImVec2(left, lock.y + stroke), ImVec2(left + stroke, shoulder), padlock);
+    canvas->AddRectFilled(ImVec2(right - stroke, lock.y + stroke), ImVec2(right, shoulder), padlock);
 }
 
 TabFit FitTabBar(const float* names, int count, float room, const TabMeasures& usual)

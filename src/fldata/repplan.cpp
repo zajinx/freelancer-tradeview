@@ -7,6 +7,7 @@
 
 #include "doubles.h"
 #include "ini_reader.h"
+#include "landing.h"
 #include "lore.h"
 
 namespace fl {
@@ -59,13 +60,6 @@ int ShipsToHostile(double standing, double perShip)
     if (PastTheLimit(standing))
         return 1 + ShipsToHostile(WithinLimits(standing + perShip), perShip);
     return std::max(1, static_cast<int>(std::ceil((standing - kHostileStanding) / -perShip - kHair)));
-}
-
-// Ships dock with an object in space. Some bases of the game's list have none; what the files say
-// about their people is never of use to anyone.
-bool CanBeDockedAt(const Index& index, int base)
-{
-    return index.baseOwner[static_cast<size_t>(base)] >= 0 || !index.universe.bases[static_cast<size_t>(base)].owner.empty();
 }
 
 bool Lacks(const RepPlace& place, Need need)
@@ -301,8 +295,8 @@ private:
         }
 
         for (const RepBase& at : rules_.bases) {
-            if (!CanBeDockedAt(index_, at.base))
-                continue;
+            if (at.base != pilot_.base && !CanLand(index_, &pilot_, at.base))
+                continue;  // what the files say about its people is of use to nobody who is not there already
             bool any = false;
             RepPlace best;
             for (const RepPerson& person : at.people) {
@@ -337,8 +331,8 @@ private:
         SetEffect(&way, EffectsOf(with).missionDone, false);
 
         for (const RepBase& at : rules_.bases) {
-            if (!CanBeDockedAt(index_, at.base))
-                continue;
+            if (at.base != pilot_.base && !CanLand(index_, &pilot_, at.base))
+                continue;  // what the files say about its people is of use to nobody who is not there already
             bool any = false;
             RepPlace best;
             const auto consider = [&](const JobRange& range, const RepPerson* person) {
@@ -445,7 +439,7 @@ std::vector<Stake> FactionsAtStake(const Index& index, const RepRules& rules, co
     for (size_t i = 0; i < index.baseOwner.size(); ++i) {
         const int base = static_cast<int>(i);
         const int owner = index.baseOwner[i];
-        if (owner < 0 || (known != nullptr && !known->Base(base)))
+        if (owner < 0 || (known != nullptr && !known->Base(base)) || !CanLand(index, &pilot, base))
             continue;
         Stake& stake = all[static_cast<size_t>(owner)];
         if (stake.attitude != Attitude::Hostile && base != pilot.base && pilot.Closed(base))

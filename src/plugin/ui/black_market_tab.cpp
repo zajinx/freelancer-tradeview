@@ -20,6 +20,7 @@
 #include "render/style.h"
 #include "ui/black_market_model.h"
 #include "ui/reputation_view.h"
+#include "tabs.h"
 #include "ui_common.h"
 
 namespace tv::ui {
@@ -84,6 +85,7 @@ struct State {
     // --- what everything was made from; another of any of these, and it is made again
     const fl::Index* index = nullptr;
     int knownVersion = -1;
+    int askedVersion = -1;
     const fl::PatrolMap* patrols = nullptr;
     const fl::Situation* pilot = nullptr;
     const fl::Known* known = nullptr;
@@ -99,6 +101,7 @@ struct State {
     // --- the page
     bool pageStale = true;
     int pageFrames = 0;                   // frames it has been drawn since it was made
+    WaypointsNote note;                   // what came of "Remove from map", where it was to take waypoints out of the game too
     fl::WayChoice way = fl::WayChoice::Balanced;
     bool wayByHand = false;               // picked on the page of this run
     int part = kWay;
@@ -278,10 +281,11 @@ void MakeList(const Frame& frame)
     }
     s.index = &index;
     s.knownVersion = frame.knownVersion;
+    s.askedVersion = frame.askedVersion;
     s.patrols = frame.patrols;
     s.pilot = frame.pilot;
     s.known = frame.known;
-    s.asker = sm::MakeAsker(index, frame.patrols, frame.known, frame.pilot);
+    s.asker = sm::MakeAsker(index, frame.patrols, frame.known, frame.pilot, frame.asked);
     s.offers = sm::FindOffers(s.asker);
     s.why = sm::WhyNoRuns(s.asker, s.offers);
     s.listFrames = 0;
@@ -807,6 +811,7 @@ void DrawFences(const Frame& frame)
     const size_t shown = std::min(s.fences.size(), kMostFences);
     float bases = 0.0f, systems = 0.0f;
     double dearest = 0.0;
+    bool moved = false;
     for (size_t row = 0; row < shown; ++row) {
         const int base = s.fences[row].base;
         bases = std::max(bases, ImGui::CalcTextSize(BaseName(index, base).c_str()).x);
@@ -814,10 +819,11 @@ void DrawFences(const Frame& frame)
             bases = std::max(bases, ImGui::CalcTextSize("turns you away").x);
         systems = std::max(systems, ImGui::CalcTextSize(SystemOfBase(index, base).c_str()).x);
         dearest = std::max(dearest, s.fences[row].price);
+        moved = moved || !Usually(frame, base, s.contraband.good).empty();
     }
     const std::vector<TableColumn> columns = {{"Base", ImGuiTableColumnFlags_WidthStretch, 3.0f, bases},
                                               {"System", ImGuiTableColumnFlags_WidthStretch, 2.0f, systems},
-                                              {"Pays", ImGuiTableColumnFlags_WidthFixed, 84.0f * frame.scale, FigureWidth(dearest)}};
+                                              {"Pays", ImGuiTableColumnFlags_WidthFixed, 84.0f * frame.scale, PriceWidth(dearest, moved)}};
     {
         const Sideways around("around the fences", LeastWidth(columns));
         if (!ImGui::BeginTable("fences", static_cast<int>(columns.size()), kTableFlags & ~ImGuiTableFlags_Resizable, ImVec2(around.Width(), 0.0f)))
@@ -840,9 +846,9 @@ void DrawFences(const Frame& frame)
                 LeadTo(frame, Leads::Base, fence.base);
             ImGui::PopStyleColor();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip)) {
-                const std::string owner = OwnerLine(frame, fence.base);
-                if (!owner.empty())
-                    ImGui::SetTooltip("%s", owner.c_str());
+                const std::string owner = OwnerLine(frame, fence.base), usually = UsuallyLine(frame, fence.base, s.contraband.good);
+                if (!owner.empty() || !usually.empty())
+                    ImGui::SetTooltip("%s%s%s", owner.c_str(), owner.empty() || usually.empty() ? "" : "\n", usually.c_str());
             }
             if (!words.empty()) {
                 ImGui::SetCursorScreenPos(beside ? ImVec2(at.x + after, at.y) : ImVec2(at.x, at.y + line));
@@ -851,7 +857,7 @@ void DrawFences(const Frame& frame)
             ImGui::TableNextColumn();
             ImGui::TextDisabled("%s", SystemOfBase(index, fence.base).c_str());
             ImGui::TableNextColumn();
-            NumberCell(fence.price);
+            PriceCell(frame, fence.base, s.contraband.good, fence.price);
             ImGui::PopID();
         }
         ImGui::EndTable();
@@ -1045,22 +1051,30 @@ void RunFoot(const Frame& frame)
     const bool there = ItIsOnTheMap(frame) && s.way == s.onMap.way;
     const bool pressed = ImGui::Button(there ? "Remove from map###map" : "Show on map###map");
     if (there)
-        ImGui::SetItemTooltip("Takes this run off the map.");
+        ImGui::SetItemTooltip("Takes this run off the map.%s", WaypointsGoToo(*frame.shared, kTabBlackMarket));
+    else if (Locked(frame, kTabMap))
+        ImGui::SetItemTooltip("%s", LeadTip(frame, kTabMap, "").c_str());
     else
         ImGui::SetItemTooltip("Draws the %s way on the map.", s.way == fl::WayChoice::Shortest ? "shortest" : s.way == fl::WayChoice::Quietest ? "quietest" : "balanced");
     if (frame.diagnostics && s.pageFrames == 3)
         LogPlace(there ? "button 'Remove from map'" : "button 'Show on map'");
     if (pressed && there) {
+        TakeWaypointsOut(frame.shared, kTabBlackMarket);
         TakeOffTheMap(frame.shared);
         s.pageFrames = 0;  // another button: its place is logged again
         if (frame.diagnostics)
             Log("ui: black market: taken off the map");
     } else if (pressed) {
-        PutOnMap(frame, s.run.run, s.way);
+        if (!Locked(frame, kTabMap))
+            PutOnMap(frame, s.run.run, s.way);
         frame.shared->showTab = kTabMap;
     }
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
+    if (!s.note.text.empty()) {
+        NoteText(s.note);
+        ImGui::SameLine();
+    }
     // One line, and as much of it as there is room for.
     static const char* const kHints[] = {"Estimates. Point at a way for who is on it and the damage.", "Estimates. Point at a way to see who is on it.",
                                          "Estimates. Point at a way.", "Estimates."};
@@ -1087,9 +1101,13 @@ void DrawGood(const Frame& frame)
     const bool hasRun = one.sellBase >= 0;
     const auto priced = [&](const char* lead, int base) {
         PlaceLine(frame, lead, base);
-        const std::string price = fl::FormatNumber(index.PriceAt(base, one.good));
+        const std::string price = fl::FormatNumber(fl::PriceNow(index, frame.asked, base, one.good)), usually = Usually(frame, base, one.good);
         SameLineIfRoom(price.c_str());
         ImGui::TextUnformatted(price.c_str());
+        if (!usually.empty()) {
+            SameLineIfRoom(("(" + usually + ")").c_str());
+            ImGui::TextDisabled("(%s)", usually.c_str());
+        }
     };
     if (s.ends.buyBase >= 0)
         priced("buy at", s.ends.buyBase);
@@ -1273,6 +1291,8 @@ void DrawList(const Frame& frame)
     const fl::Index& index = *frame.index;
     const float below = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y * 2.0f + ImGui::GetStyle().SeparatorTextBorderSize;
     ImGui::BeginChild("rows", ImVec2(0.0f, -below));
+    if (frame.asked != nullptr && !s.offers.goods.empty())
+        PricesHaveMoved(frame, false, frame.diagnostics && s.listFrames == 3);
     if (!s.offers.goods.empty()) {
         SectionText("Contraband");
         for (const fl::Contraband& one : s.offers.goods) {
@@ -1325,7 +1345,7 @@ void KeepRunOnMapCurrent(const Frame& frame)
     if (shared.routeOwner != kTabBlackMarket || (there.index == frame.index && there.knownVersion == frame.knownVersion && there.patrols == frame.patrols))
         return;
     fl::RunOffer run;
-    if (there.index == frame.index && sm::FindRun(sm::MakeAsker(*frame.index, frame.patrols, frame.known, frame.pilot), there.good, there.buyBase, there.sellBase, &run)) {
+    if (there.index == frame.index && sm::FindRun(sm::MakeAsker(*frame.index, frame.patrols, frame.known, frame.pilot, frame.asked), there.good, there.buyBase, there.sellBase, &run)) {
         PutOnMap(frame, run.run, there.way);
         return;
     }
@@ -1339,12 +1359,13 @@ void KeepRunOnMapCurrent(const Frame& frame)
 void DrawBlackMarket(const Frame& frame)
 {
     State& s = g_state;
-    if (s.index != frame.index || s.knownVersion != frame.knownVersion || s.patrols != frame.patrols || s.pilot != frame.pilot || s.known != frame.known)
+    if (s.index != frame.index || s.knownVersion != frame.knownVersion || s.askedVersion != frame.askedVersion || s.patrols != frame.patrols || s.pilot != frame.pilot || s.known != frame.known)
         MakeList(frame);
     if (frame.tabFrames == 1)
         s.listFrames = s.pageFrames = 0;  // everything may be somewhere else since the page was last up
     ++s.listFrames;
     s.diagnostics = frame.diagnostics;
+    FollowWaypointsNote(frame, kTabBlackMarket, &s.note);
 
     // --- left: what to look at ------------------------------------------------------------------
     // In a narrow window it gives way to the page, as far as a run's numbers then still find room on two lines.

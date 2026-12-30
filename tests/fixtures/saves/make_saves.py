@@ -24,7 +24,8 @@ The files in past\\ are the saves of one folder after some weeks of playing, for
 in which an older save was loaded and flown another way, and a second career begun after it. They have
 everything of a real save that changes over a career: what is fitted, the game's own log, the map,
 the two clocks, missions, damage. What happens in them is told at the bottom of this file. damaged\\
-holds what is left of a save that was cut off.
+holds what is left of a save that was cut off. modules\\ holds three saves of a pilot who buys and sells the
+computer's modules.
 
 FLHDE writes these files as plain text; the original game scrambles them and puts "FLS1" in
 front. Two files are written both ways.
@@ -129,8 +130,8 @@ def stamp(day, clock):
     return "%d,%d" % (ticks >> 32, ticks & 0xFFFFFFFF)
 
 
-def later(plain, clock, seconds, kills, missions, rank=4, money=12345, title=None, navy=None, police=None, gold=0, failed=0, room=None):
-    """The same save as made by a pilot who has come this far, at that time on 25 December."""
+def later(plain, clock, seconds, kills, missions, rank=4, money=12345, title=None, navy=None, police=None, gold=0, failed=0, room=None, day=25):
+    """The same save as made by a pilot who has come this far, at that time on 25 December (or another day)."""
     text = plain.decode("latin-1")
 
     def swap(old, new):
@@ -146,7 +147,7 @@ def later(plain, clock, seconds, kills, missions, rank=4, money=12345, title=Non
                                    "rm_completed = 0, %d" % missions, "total_time_played = %f" % seconds]
          + (["rm_failed = 4, %d" % failed] if failed else []))
     # The two clocks. The game's own runs a little ahead of the time played, and the further the longer.
-    swap("tstamp = 31154297, 2974221568", ["tstamp = " + stamp(25, clock)])
+    swap("tstamp = 31154297, 2974221568", ["tstamp = " + stamp(day, clock)])
     swap("seconds = 4711.5", ["seconds = %g" % (seconds * 1.005 + 40)])
     if navy is not None:
         swap("house = -0.700000, li_n_grp", ["house = %f, li_n_grp" % navy])
@@ -197,6 +198,12 @@ hole_open = later(four.replace(shut % hole, b"").replace(found, found + sees % h
 been = b"sys_visited = %u\r\n"
 epsilon = evening[-1][1].replace(been % create_id("Dd01"), been % create_id("Dd01") + been % create_id("Ee01"))
 assert epsilon != evening[-1][1]
+# For the Market page: ten hours played, docked at Beta Station, and the 30 gold of log-2.fl sold there a moment ago. In this
+# pilot's world (src/fldata/economy.h) Alpha is then short of water. tests/test_economy_data.cpp keeps an eye on both. They have been to
+# no third base, or nothing would say where the gold was sold.
+market = later(two, "03:05:00", 36000, 20, 5, 5, 9200, room="Bb01_01_Bar", day=26)
+# A quarter of an hour before that, with the gold still aboard: for who remembers log-now.fl too, where that of log-2.fl was sold long since.
+loaded = later(two, "02:48:00", 35000, 19, 5, 5, 4700, room="Bb01_01_Bar", gold=30, day=26)
 # Not a save game at all.
 other = b"[Something]\r\nelse = 1\r\n"
 
@@ -205,7 +212,7 @@ for name, data in (("two-systems.fl", two), ("two-systems-scrambled.fl", scrambl
                    ("pilot-docked.fl", docked), ("pilot-docked-scrambled.fl", scramble(docked)),
                    ("pilot-in-space.fl", new_pilot()), *evening, ("log-no-money.fl", no_money), ("log-40-left.fl", paid),
                    ("log-gate-closed.fl", gate_closed), ("log-hole-open.fl", hole_open),
-                   ("log-epsilon.fl", epsilon)):
+                   ("log-epsilon.fl", epsilon), ("log-market.fl", market), ("log-loaded.fl", loaded)):
     with open(name, "wb") as out:
         out.write(data)
     print("%-28s %5d bytes" % (name, len(data)))
@@ -349,7 +356,24 @@ DAMAGED = {
     "whole.fl": whole,
 }
 
-for folder, files in (("past", PAST), ("damaged", DAMAGED)):
+# modules\: the pilot of log-now.fl, log-later.fl and log-last.fl in an install that has the ship's computer
+# (..\modules): first with Mk1 fitted, then with Mk3 in the hold as well, and last with that one sold again. The
+# hardpoint is empty, as it is for what sits inside a ship.
+def with_modules(plain, fitted=(), held=()):
+    cargo = b"cargo = 2596081674, 12, , , 0\r\n"
+    assert plain.count(cargo) == 1
+    lines = ["equip = %u, , 1" % create_id(m) for m in fitted] + ["cargo = %u, 1, , , 0" % create_id(m) for m in held]
+    return plain.replace(cargo, cargo + "".join(line + "\r\n" for line in lines).encode("latin-1"))
+
+
+SAID = dict(evening)
+MODULES = {
+    "1-recorder-fitted.fl": with_modules(SAID["log-now.fl"], fitted=["tv_computer_mk1"]),
+    "2-nav-in-the-hold.fl": with_modules(SAID["log-later.fl"], fitted=["tv_computer_mk1"], held=["tv_computer_mk3"]),
+    "3-nav-sold-again.fl": with_modules(SAID["log-last.fl"], fitted=["tv_computer_mk1"]),
+}
+
+for folder, files in (("past", PAST), ("damaged", DAMAGED), ("modules", MODULES)):
     os.makedirs(folder, exist_ok=True)
     for name, data in files.items():
         with open(os.path.join(folder, name), "wb") as out:

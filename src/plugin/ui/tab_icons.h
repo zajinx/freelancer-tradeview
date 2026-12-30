@@ -11,6 +11,9 @@ namespace tv::ui {
 // and side are whole pixels: every level and upright line then fills whole pixels too, at any size. All
 // eight have the same stroke, which grows with the side. Made for sides of 12 and more.
 void DrawTabIcon(ImDrawList* canvas, int tab, ImVec2 corner, float side, ImU32 colour);
+// The same for a page that is switched off (tabs.h): a padlock, in a colour of its own, stands in the icon's lower right
+// corner, and the icon makes room for it.
+void DrawLockedTabIcon(ImDrawList* canvas, int tab, ImVec2 corner, float side, ImU32 colour, ImU32 padlock);
 
 // What the tabs are made of, in whole pixels.
 struct TabMeasures {

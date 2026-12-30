@@ -8,6 +8,7 @@
 
 #include "fldata/image.h"
 #include "fldata/lore.h"
+#include "fldata/modules.h"
 #include "fldata/pilot.h"
 #include "fldata/universe.h"
 namespace fl { struct Index; }
@@ -40,6 +41,8 @@ struct Scope {
     bool havePilot = false; // false: the save could not be read for the pilot either
     fl::Situation pilot;    // who is flying, where, in what, as of that save
     int storyReached = -1;  // how far into the story they are (fl::StoryReached); -1 if not known
+    fl::Modules modules;    // which levels of the ship's computer are aboard, and which pages are off for want of one
+    bool storyPath = false; // the story is showing them the way to its next meeting (fl::StoryPathWaiting)
 };
 
 // Null until the data is ready.

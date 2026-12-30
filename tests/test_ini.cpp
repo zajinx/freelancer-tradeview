@@ -3,6 +3,12 @@
 #include "fldata/ini_reader.h"
 
 #include <filesystem>
+#include <fstream>
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 
 namespace {
 
@@ -199,6 +205,33 @@ TEST(ini_load_says_why_a_file_could_not_be_read)
     const bool ok = fl::LoadIni(std::filesystem::path(TV_FIXTURE_DIR) / "no-such-file.ini", &file, &error);
     CHECK(!ok);
     CHECK(error.find("no-such-file.ini") != std::string::npos);
+}
+
+// A read that fails on the way is no shorter file: whoever asks would take what is missing for not being there.
+TEST(ini_load_does_not_take_a_part_for_the_whole)
+{
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "tradeview-part.ini";
+    {
+        std::ofstream made(path, std::ios::binary);
+        for (int i = 0; i < 10000; ++i)
+            made << "[Object]\nnickname = one\n";
+    }
+    const HANDLE other = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(other != INVALID_HANDLE_VALUE);
+    CHECK(LockFile(other, 100000, 0, 4096, 0) != 0);  // nobody else can read these
+    fl::IniFile file;
+    std::string error;
+    CHECK(!fl::LoadIni(path, &file, &error));
+    CHECK(error.find("tradeview-part.ini") != std::string::npos);
+    CHECK_EQ(file.sections.size(), size_t(0));
+    CloseHandle(other);
+    CHECK(fl::LoadIni(path, &file, &error));
+    CHECK_EQ(error, std::string());
+    CHECK_EQ(file.sections.size(), size_t(10000));
+    std::ofstream(path, std::ios::binary | std::ios::trunc).close();  // an empty one is whole
+    CHECK(fl::LoadIni(path, &file, &error) && file.sections.empty());
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
 }
 
 TEST(less_no_case_orders_names_the_way_a_reader_expects)

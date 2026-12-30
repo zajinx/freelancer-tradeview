@@ -45,6 +45,12 @@ A dimmed line is out of your reach. Point at it to see why.
 **"closed for now"** behind the name of a base, here and in the list below, means that the story has closed that station: you cannot dock
 there. If you are docked in it, the line is not dimmed, but once you have left you cannot dock again.
 
+With `show = all` some lines are dimmed because no ship of yours can land at that base. They stand at the end of the list, here and in the
+list below, whatever their price. Point at one to read which of two reasons it is: "Player ships cannot land here: there are only moorings, for
+transports and other big ships." or "Nothing in space leads here." They count in the number above the list, which
+says how many they are: "Sold at 9 bases (1 where you cannot land)". If the story has brought you to
+such a base, its line is like any other for as long as you are docked there. See [How it works](How-It-Works.md#where-you-can-land).
+
 If nobody sells it, the page says "No base you have been to has it for sale.", or "No base has it for sale." with `show = all`.
 
 ### Bought, but not sold, at ...
@@ -53,6 +59,9 @@ Commodities only: the bases that take it but do not sell it, best price first. T
 it as well, at the price shown there.
 
 Click a base in either list to open it in [Stations](Stations.md).
+
+With [`economy = on`](Market.md#the-other-pages-go-by-what-the-trader-asks) both lists have what the traders of the running game ask, and are in that
+order. A small arrow marks a price that has moved. Point at the line to read the usual one. The list price at the top stays the game's.
 
 ## Good to know
 

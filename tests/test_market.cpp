@@ -143,7 +143,7 @@ TEST(markets_have_one_entry_per_base)
     const Loaded data = Load();
     CHECK(data.marketsOk);
     CHECK_EQ(data.markets.bases.size(), data.universe.bases.size());
-    CHECK_EQ(data.markets.bases.size(), size_t(4));
+    CHECK_EQ(data.markets.bases.size(), size_t(7));
 }
 
 TEST(markets_a_line_gives_level_reputation_stock_and_multiplier)
@@ -209,9 +209,9 @@ TEST(index_builds_from_the_exe_folder)
     CHECK(fl::BuildIndex(MiniExe(), &index, &error));
     CHECK_EQ(error, std::string());
     CHECK_EQ(index.universe.systems.size(), size_t(5));
-    CHECK_EQ(index.universe.bases.size(), size_t(4));
+    CHECK_EQ(index.universe.bases.size(), size_t(7));
     CHECK_EQ(index.goods.goods.size(), size_t(8));
-    CHECK_EQ(index.markets.bases.size(), size_t(4));
+    CHECK_EQ(index.markets.bases.size(), size_t(7));
 }
 
 TEST(index_a_folder_that_is_not_an_install_is_refused)
@@ -226,13 +226,13 @@ TEST(index_gives_display_names)
 {
     const fl::Index& index = MiniIndex();
     CHECK_EQ(index.systemNames.size(), size_t(5));
-    CHECK_EQ(index.baseNames.size(), size_t(4));
+    CHECK_EQ(index.baseNames.size(), size_t(7));
     CHECK_EQ(index.goodNames.size(), size_t(8));
     if (index.systemNames.size() == 5) {
         CHECK_EQ(index.systemNames[0], std::string("Alpha"));
         CHECK_EQ(index.systemNames[4], std::string("Epsilon"));
     }
-    if (index.baseNames.size() == 4) {
+    if (index.baseNames.size() == 7) {
         CHECK_EQ(index.baseNames[0], std::string("Planet Alpha"));
         CHECK_EQ(index.baseNames[3], std::string("Delta Base"));
     }

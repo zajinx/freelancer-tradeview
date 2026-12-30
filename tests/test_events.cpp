@@ -473,14 +473,14 @@ TEST(events_what_the_ship_got_at_the_end_counts_less_what_was_traded_in)
     Load(&loot, "turret", 1);
     CHECK_EQ(Onward(RichCatalog(), {loot, With(after, 8030)}), std::string("-1970, -2000 of it to go on"));
 
-    // Another ship at 20,000, for the old one (0.8 of 10,000) with its engine (0.8 of 500).
+    // Another ship at 20,000, for the old one (0.8 of 10,000) with its engine (0.3 of 500).
     before = With(Leaving(AtAlpha()), 50000);
     Fit(&before, "test_engine_01", "HpEngine01");
-    after = With(Leaving(AtBeta()), 50000 - 20000 + 8000 + 400);
+    after = With(Leaving(AtBeta()), 50000 - 20000 + 8000 + 150);
     after.pilot.ship = CreateId("freighter");
-    CHECK_EQ(Onward(RichCatalog(), {before, after}), std::string("-11600, -11600 less old of it to go on"));
+    CHECK_EQ(Onward(RichCatalog(), {before, after}), std::string("-11850, -11850 less old of it to go on"));
     after.pilot.money += 777;
-    CHECK_EQ(Onward(RichCatalog(), {before, after}), std::string("-10823, -11600~ less old of it to go on"));
+    CHECK_EQ(Onward(RichCatalog(), {before, after}), std::string("-11073, -11850~ less old of it to go on"));
 }
 
 TEST(events_a_flight_that_ends_in_space)
@@ -631,7 +631,7 @@ TEST(events_beside_a_save_of_no_known_kind_a_place_is_a_guess)
             before.hold.clear();
             Fit(&before, "test_engine_01", "HpEngine01");
             after.pilot.ship = CreateId("freighter");  // and a ship, with what went with it
-            after.pilot.money = before.pilot.money - 20000 + 0.8 * 10000 + 0.8 * 500;
+            after.pilot.money = before.pilot.money - 20000 + 0.8 * 10000 + 0.3 * 500;
             CHECK(guessed(RichCatalog(), before, after));
         }
         // Not where there is one base only: whenever the save was made, it was there.
@@ -1021,13 +1021,13 @@ TEST(events_another_ship)
     fl::Snapshot before = AtBeta(), after = AtBeta();
     Fit(&before, "test_engine_01", "HpEngine01");
     after.pilot.ship = CreateId("freighter");
-    after.pilot.money = 10000 - 20000 + 0.8 * 10000 + 0.8 * 500 + 5000;  // and 5,000 from somewhere
+    after.pilot.money = 10000 - 20000 + 0.8 * 10000 + 0.3 * 500 + 5000;  // and 5,000 from somewhere
     CHECK_EQ(Between(RichCatalog(), before, after),
-             std::string("ShipChanged freighter for Test Fighter @Beta Station -12000~; Removed 1 Test Engine traded 1 @Beta Station with ship +400~; "
+             std::string("ShipChanged freighter for Test Fighter @Beta Station -12000~; Removed 1 Test Engine traded 1 @Beta Station with ship +150~; "
                          "OtherMoney +5000"));
     after.pilot.money -= 5000;
     CHECK_EQ(Between(RichCatalog(), before, after),
-             std::string("ShipChanged freighter for Test Fighter @Beta Station -12000=; Removed 1 Test Engine traded 1 @Beta Station with ship +400="));
+             std::string("ShipChanged freighter for Test Fighter @Beta Station -12000=; Removed 1 Test Engine traded 1 @Beta Station with ship +150="));
 
     // What is new on it came with it, or from a base that sells it; and it cannot have been bought
     // where nobody has it.
@@ -1053,6 +1053,170 @@ TEST(events_another_ship)
     given.fitted.clear();
     start.pilot.ship = 0;  // a save that names no ship says nothing about it
     CHECK_EQ(Between(RichCatalog(), start, given), std::string());
+}
+
+// A freighter for sale at Beta Station with all that is on it, and the pilot who trades their fighter in for it there.
+struct TradeIn {
+    explicit TradeIn(bool equipmentDealer = true);
+    TradeIn(const TradeIn&) = delete;  // the catalog keeps hold of the index
+    const fl::Index index;
+    const fl::Catalog catalog;
+    fl::Snapshot before = With(AtBeta(), 50000), after = AtBeta();
+    // What there is to say of it with nothing else done, without how sure it is, and the credits it leaves.
+    std::vector<std::string> lines;
+    static constexpr double kLeft = 50000 - 12000 + 150 + 600 + 60 + 45 - 800 - 1200 - 200 - 150;
+
+    // All of that said, in whatever order, and nothing else.
+    void Says(const char* sign) const
+    {
+        const std::string text = "; " + Between(catalog, before, after) + "; ";
+        size_t there = 0;
+        for (const std::string& line : lines)
+            there += text.find("; " + line + sign + "; ") != std::string::npos;
+        const bool all = there == lines.size() && std::count(text.begin(), text.end(), ';') == static_cast<std::ptrdiff_t>(lines.size()) + 1;
+        CHECK_EQ(all ? "" : std::to_string(there) + " of " + std::to_string(lines.size()) + " lines are in " + text, std::string());
+    }
+};
+fl::Index WithAllOnIt(bool equipmentDealer)
+{
+    fl::Index index = RichCatalog().index;
+    const auto part = [&index](const char* nickname, const char* kind, double price) {
+        fl::Good made;
+        made.nickname = made.equipment = nickname;
+        made.category = fl::GoodCategory::Equipment;
+        made.price = price;
+        fl::Equipment item;
+        item.nickname = nickname;
+        item.kind = kind;
+        index.goods.equipmentIndex[nickname] = static_cast<int>(index.goods.equipment.size());
+        index.goods.equipment.push_back(item);
+        index.goods.goodIndex[nickname] = static_cast<int>(index.goods.goods.size());
+        index.goods.goods.push_back(made);
+        index.goodNames.push_back(nickname);
+        index.goodPrices.push_back(price);
+        index.goodVolumes.push_back(0.0);
+    };
+    part("old_power", "Power", 2001);  // used 600.3: 600
+    part("new_engine", "Engine", 800);
+    part("new_power", "Power", 1200);
+    part("scanner", "Scanner", 200);
+    part("tractor", "Tractor", 150);
+    part("shield", "ShieldGenerator", 1000);
+    fl::Good& package = index.goods.goods[static_cast<size_t>(index.goods.FindGood("freighter_package"))];
+    for (const char* own : {"new_engine", "new_power", "scanner", "tractor", "shield"}) {
+        fl::Good::Addon addon;
+        addon.good = own;
+        package.addons.push_back(addon);
+    }
+    std::vector<fl::MarketGood>& sold = index.markets.bases[static_cast<size_t>(index.universe.FindBase("Bb01_01_Base"))].goods;
+    if (!equipmentDealer)
+        sold.erase(std::remove_if(sold.begin(), sold.end(), [&](const fl::MarketGood& line) {
+            return index.goods.goods[static_cast<size_t>(line.good)].category == fl::GoodCategory::Equipment;
+        }), sold.end());
+    return index;
+}
+const std::string kWithShip = " traded 1 @Beta Station with ship ";
+TradeIn::TradeIn(bool equipmentDealer) : index(WithAllOnIt(equipmentDealer)), catalog(index)
+{
+    after.pilot.ship = CreateId("freighter");
+    after.pilot.money = kLeft;
+    for (const char* own : {"test_engine_01", "old_power", "scanner", "tractor"})
+        Fit(&before, own, "");
+    for (const char* own : {"new_engine", "new_power", "scanner", "tractor"})
+        Fit(&after, own, "");
+    lines = {"ShipChanged freighter for Test Fighter @Beta Station -12000",
+             "Removed 1 Test Engine" + kWithShip + "+150",
+             "Removed 1 old_power" + kWithShip + "+600",
+             "Removed 1 scanner" + kWithShip + "+60",
+             "Removed 1 tractor" + kWithShip + "+45",
+             "Fitted 1 new_engine" + kWithShip + "-800",
+             "Fitted 1 new_power" + kWithShip + "-1200",
+             "Fitted 1 scanner" + kWithShip + "-200",
+             "Fitted 1 tractor" + kWithShip + "-150"};
+}
+
+// By the game's own reckoning (docs/references.md, Prices): 0.8 of the price for the old hull alone, 0.3 for each thing built into it, also
+// for a scanner and a tractor beam the new ship has the same of: that one has its own, at the full price.
+TEST(events_what_is_built_into_a_ship_traded_in_goes_as_used_equipment)
+{
+    TradeIn trade;
+    trade.Says("=");
+    // The old scanner taken along in the hold: nothing was paid for it, and the new ship's own cost what it costs.
+    Load(&trade.after, "scanner", 1);
+    trade.after.pilot.money -= 60;
+    trade.lines.erase(trade.lines.begin() + 3);
+    trade.Says("=");
+    // Where the credits do not come out the same amounts are the listed ones: about right.
+    trade.after.pilot.money += 777;
+    const std::string text = Between(trade.catalog, trade.before, trade.after, {EventKind::Removed, EventKind::OtherMoney});
+    CHECK(text.find("Test Engine" + kWithShip + "+150~") != std::string::npos && text.find("old_power" + kWithShip + "+600~") != std::string::npos);
+    CHECK(text.find("OtherMoney +777") != std::string::npos && text.find('=') == std::string::npos);
+}
+
+// 60 credits went for something no save tells of, a repair say. The old scanner fetched as much, but it stayed with the dealer, who pays
+// for it: it is not told as lost to make the credits come out.
+TEST(events_nothing_built_into_a_ship_traded_in_is_lost)
+{
+    TradeIn trade;
+    trade.after.pilot.money -= 60;
+    const std::string text = Between(trade.catalog, trade.before, trade.after);
+    std::printf("    %s\n", text.c_str());
+    CHECK(text.find("Lost") == std::string::npos && text.find('=') == std::string::npos);
+    CHECK(text.find("Removed 1 scanner" + kWithShip + "+60~") != std::string::npos && text.find("OtherMoney -60") != std::string::npos);
+
+    // Where the story gave the ship nobody bought the old one, and what was on it is gone.
+    fl::Snapshot given = Pilot("Cc01", "", {"Aa01", "Bb01", "Cc01"}, kGates), start = given;
+    given.pilot.ship = CreateId("freighter");
+    Fit(&start, "scanner", "");
+    CHECK_EQ(Between(trade.catalog, start, given, {EventKind::Removed}), std::string("Removed 1 scanner with ship"));
+}
+
+// A shield generator is not built in, it can go across to the new ship. That one has its own all the same: here the same as the old one had.
+TEST(events_a_ship_traded_in_for_one_with_the_same_shield_generator)
+{
+    const std::string own = "Fitted 1 shield" + kWithShip + "-1000", old = "Removed 1 shield" + kWithShip + "+300";
+    const auto fitBoth = [](TradeIn* trade, const char* where) {
+        Fit(&trade->before, "shield", where);
+        Fit(&trade->after, "shield", where);
+    };
+    {  // one of the two in the hold now: the new ship's own was paid in full
+        TradeIn trade;
+        fitBoth(&trade, "HpShield01");
+        Load(&trade.after, "shield", 1);
+        trade.after.pilot.money -= 1000;
+        trade.lines.push_back(own);
+        trade.Says("=");
+    }
+    {  // the old one left with the dealer
+        TradeIn trade;
+        fitBoth(&trade, "HpShield01");
+        trade.after.pilot.money += 300 - 1000;
+        trade.lines.insert(trade.lines.end(), {own, old});
+        trade.Says("=");
+        // Of two the new ship came with one.
+        fitBoth(&trade, "HpShield02");
+        trade.Says("=");
+    }
+    {  // the old one taken across, the new one never paid: by the saves it looks the same, and only the credits tell. Nothing to say.
+        TradeIn trade;
+        fitBoth(&trade, "HpShield01");
+        trade.Says("=");
+        // Where they come out neither way nobody knows which it was: nothing is said of it then either.
+        trade.after.pilot.money -= 777;
+        const std::string text = Between(trade.catalog, trade.before, trade.after);
+        CHECK(text.find("shield") == std::string::npos && text.find('=') == std::string::npos && text.find("OtherMoney -777") != std::string::npos);
+    }
+}
+
+// Whoever sells the ship takes the old one with all that is left on it, also where nobody deals in equipment.
+TEST(events_a_ship_traded_in_where_nobody_deals_in_equipment)
+{
+    TradeIn trade(false);
+    CHECK(!trade.catalog.HasEquipmentDealer(trade.index.universe.FindBase("Bb01_01_Base")));
+    Fit(&trade.before, "shield", "HpShield01");
+    trade.after.pilot.money += 300;
+    trade.lines.push_back("Removed 1 shield" + kWithShip + "+300");
+    trade.Says("=");
 }
 
 // --- missions, standings, damage ------------------------------------------------------------------

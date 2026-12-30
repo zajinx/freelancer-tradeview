@@ -19,6 +19,7 @@ changed prices.
 | Which files to read | `EXE\freelancer.ini` |
 | Systems, bases, jump gates and jump holes, who owns a base, who flies where | `DATA\UNIVERSE` and the system files |
 | Goods, ships, equipment and what each base trades | The goods, equipment, ship and market files |
+| Where a ship can dock | The system files, `DATA\SOLAR\solararch.ini` and `DATA\SHIPS\shiparch.ini` |
 | Names and descriptions | The game's text DLLs in `EXE` |
 | Factions and what they scan for | `DATA\initialworld.ini`, `DATA\MISSIONS\faction_prop.ini` |
 | How your acts change what the factions think of you | `DATA\MISSIONS\empathy.ini`, `rankdiff.ini` |
@@ -34,7 +35,8 @@ It looks for them in `Documents\My Games\Freelancer\Accts\SinglePlayer`. If HD E
 in `EXE\flplusplus.ini`, it follows that.
 
 The lists work from the save with the newest date. `Restart.fl` does not count: it is the game's template for a new
-game. TradeView looks for a newer save when you open the window and once a second while it is open. The log and the
+game. TradeView looks for a newer save when you open the window and once a second while it is open, and with `economy = on` also while
+it is closed. The log and the
 charts use all your saves, and those in the [ship's memory](The-Ships-Memory.md).
 
 **One of the game's option files**, `PerfOptions.ini`, for the volume of the interface sounds.
@@ -62,11 +64,33 @@ It writes nothing into the game's folders and nothing into your save games.
 **It does not use the network.** There is no call for that in its source, and the DLL asks Windows for none of its network libraries,
 only for `KERNEL32`, `USER32`, `SHELL32`, `WINMM` and `MSACM32`.
 
+## Where you can land
+
+The game's files list 198 bases for HD Edition. A ship of yours can land at 167 of them. The other 31 are in the files like any base, but
+no ship of yours can land there:
+
+- **15 have moorings only.** They are all called Asteroid Miner. Transports and other big ships tie up there. Every ship you can buy needs
+  a berth or the ring of a planet, and there is none. Gas Miner Naha and Gas Miner Ogashawa have berths: those are not meant.
+- **16 have nothing in space that leads to them.** Four are scenes of the game's own that are called Planet Manhattan. The others are
+  Benford Station, Ithaca Research Station, seven times the battleship Osiris, Mining Station Glorious, Planet Sprague and Baxter Research
+  Station. Ten of the 16 are in the story's scripts, which put them into space for a mission or set you down there.
+
+No route, smuggling run, bribe or job sends you to one of them. If the story has brought you into one, it counts like any other for as long
+as you are docked there, except that nothing you carry is to be brought back to it. [Market](Market.md) does not name them, no shortage is about a good that only they
+buy, and a page that the [ship's computer](Modules.md) aboard does not have does not send you there to buy a better one. With `show = all`, Stations and Items list them and say why you cannot land
+there. The Map shows the 15 in grey and leaves the 16 out. A base where you have been is always shown.
+
+It goes by three things in the files: which object in space leads to a base, what kind of dock that object has, and what kind your ship may
+use. If any of this cannot be read, or the object has no dock at all, the base counts as one where you can land. So with another mod's bases or ships the answer follows
+that mod's files. A plugin that changes the rule itself is not noticed: see
+[the question about the Asteroid Miners](Troubleshooting-and-FAQ.md#questions).
+
 ## What is estimated
 
 | What | How sure |
 |---|---|
 | **Prices** | Worked out from the game's files, by the rule in the game's own code: what is behind the point is left off. One purchase in a real game came out to the credit that way. Not compared with the trading screen in the game yet |
+| **Prices of the living market** | Not the game's at all: TradeView makes them up by rules of its own. See [Market](Market.md). With `economy = on` the other pages go by them too, but only by those that were read back in the running game after they had been set |
 | **Hostile and friendly** (-0.60 and 0.60) | The figures players and modders have long given. Both are in the game's own code. Not tried out in flight for this mod |
 | **The Scan column** | Counts the factions that patrol in a system. It does not know how near to a patrol you pass. See [Trade Routes](Trade-Routes.md#the-scan-column) |
 | **How patrols scan** | From the game's files and from studies of its code. Not checked in the game |
@@ -76,6 +100,7 @@ only for `KERNEL32`, `USER32`, `SHELL32`, `WINMM` and `MSACM32`.
 | **What a bribe costs and does** | From studies of the game's code. Not confirmed in the game. See [Reputation](Reputation.md#how-sure-is-this) |
 | **Amounts in the log** | "about" is worked out from list prices, "exactly" comes out to the credit. See [The Ship's Log](The-Ships-Log.md#how-sure-a-line-is) |
 | **Where something was bought or sold** | The log says "probably" unless the credits come out with that base and no other |
+| **Where a ship can land** | From the game's files, by the rule in the game's own code. Not tried in flight: nobody has asked an Asteroid Miner for a dock for this mod |
 | **Closed gates and stations** | Taken from your save. For gates the game keeps two lists that do not always agree; TradeView takes both together |
 | **News and rumours for your point in the story** | The same rule as the game's. The game also asks for a certain standing for some rumours; that is not applied |
 
@@ -83,8 +108,8 @@ only for `KERNEL32`, `USER32`, `SHELL32`, `WINMM` and `MSACM32`.
 
 - **Anything since the last save.** What you buy, where you fly and what you shoot is only seen when the game
   saves.
-- **Which game you are playing, if you load an older save.** It takes the newest one until the game writes
-  another.
+- **Which game you are playing, if you load an older save.** It takes the newest save file until the game writes
+  another. Until then the window shows the pilot of that one: seen in the game on 30 December 2026.
 - **Which save follows which, in every case.** Two installs in which you began a game each, or a computer's clock that was wrong, can
   mislead the log. See [Which saves it uses](The-Ships-Log.md#which-saves-it-uses).
 - **How long a trip takes.** It counts jumps. Distances inside a system, trade lanes and fights are not
@@ -94,18 +119,32 @@ only for `KERNEL32`, `USER32`, `SHELL32`, `WINMM` and `MSACM32`.
 - **Where most of your credits came from,** if there is no save from between the job and the pay. The log calls it "Other
   income".
 - **What a repair cost, and the state of the hull.** The saves do not hold them.
+- **What a thing cost when you bought it.** The saves do not hold that either. The log takes the prices of today, so a mod that changes prices
+  can change what it says of old flights. See [The Ship's Log](The-Ships-Log.md#what-it-cannot-know).
 
 ## What is not tested
 
-- What was changed in 0.5.0 after its author flew it, on 27 and 28 December 2026. It is tested outside the game only. Most of all: prices
-  are cut to whole credits, and a flight's amount in the log leaves out what was bought at its end.
+Version 0.6.0 was flown for half an hour on 29 December 2026, with the settings it ships with, and nothing went wrong. That does not show that these are right:
+
+- The button [Set waypoints](Map.md#waypoints-in-the-game). It came after that flight. On a copy of the game its waypoints were set once, on 30 December, shown by the game and taken out
+  again. Nobody has flown along them, and that they lead to where you buy first, if that is in another system, has not been in the game.
+- The higher levels of the ship's computer. The Mk1 and the Mk2 were bought on a copy of the game on 30 December, worked, and were taken out again with the pack.
+  What has not been seen of them is on the page [Modules](Modules.md#what-has-been-seen-in-the-game).
+- That a trader asks the prices of `economy = on`. On a copy of the game they were set twice, the second time those of the living market. They were read back in the
+  game, the pages went by them, and they were put back later. But nobody landed at a trader in between. See [Market](Market.md#in-the-game-as-well).
+- What was changed in 0.5.1. It was in that flight, but nobody has checked it there: which bases your ship can land at, which columns a list of
+  round trips keeps, where the ledger says "about", and what the parts of a ship bring that you trade in.
+- What was changed in 0.5.0 after its author flew it, on 27 and 28 December 2026. The same holds for that. Most of all:
+  prices are cut to whole credits, and a flight's amount in the log leaves out what was bought at its end.
 - Prices against the trading screen.
+- What used equipment brings, the engine, power plant, scanner and tractor beam of a ship you trade in among it. The 0.3 of the price that the
+  log counts was read in the game's code. The equipment dealer's screen has it beside these four parts, but no sale in a save has borne it out.
 - Bribes: neither the price nor the effect.
 - Scans: none of the rules on the page [Black Market](Black-Market.md).
 - Some of when the game saves by itself. By its code it does so when you take off from a base, when you arrive in another system, and when
   a game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end it in space, it
   does not save. When you land it saves only where the story asks for it. In the flight with 0.5.0 it saved at take-off, on arriving and
-  on leaving Freelancer while docked. Nobody has watched the other cases yet.
+  on leaving Freelancer while docked, and on 30 December on loading another game while docked. Nobody has watched the other cases yet.
 - What radiation, minefields and the like take off a ship.
 - **Multiplayer.** TradeView reads single-player saves only. On a server it would show the pilot of your newest single-player
   game, and a server can have its own prices. A server may also look at the files of whoever joins. Nobody knows what any of them makes
@@ -113,7 +152,6 @@ only for `KERNEL32`, `USER32`, `SHELL32`, `WINMM` and `MSACM32`.
 - Freelancer without HD Edition, and other mods.
 - HD Edition with dgVoodoo or with the old Direct3D 8 file as its graphics option. The tests and the runs in the
   game used DxWrapper, with ReShade.
-- Saves kept in the game's own folder (`save_in_directory = true` in `flplusplus.ini`).
 
 ## Why it is safe to take out
 
@@ -126,6 +164,12 @@ only for `KERNEL32`, `USER32`, `SHELL32`, `WINMM` and `MSACM32`.
 - What it changes while the game runs, it changes in memory only: the calls with which the game shows its picture and
   reads the mouse, and the messages for its window, pass through TradeView first. That is gone when the game
   closes.
+- With `economy = on`, and only then, it also changes prices in the running game: those of trade goods, in single player, through a function the
+  game has for it. It ships as `preview`, which changes nothing. That too is gone when the game closes. See [Market](Market.md#in-the-game-as-well).
+- If you press **Set waypoints** on the [Map](Map.md#waypoints-in-the-game), and only then, it hands the game waypoints for its own navigation, in single player,
+  through the function the game answers the Nav Map's Best Path with. By the game's code no save holds them. They are gone at the next load.
+- The [module pack](Modules.md) is another matter: it is a separate download with an installer of its own, and it does add files to the game. It takes them out
+  again itself.
 - One thing more it asks of Windows, once, at the first picture: to keep 32 KB of the game's stack in reserve. The stack is memory that
   every running program works with; the game's has 1 MB. If TradeView ever used it up by a mistake of its own, the fault can then be
   caught and the window switched off, where otherwise the game would end. This changes no file and none of the game's data, you notice

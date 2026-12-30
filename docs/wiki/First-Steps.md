@@ -35,6 +35,9 @@ The window is called **NEURAL NET : SHIP'S COMPUTER**. Behind that stands which 
 | [Reputation](Reputation.md) | How the factions regard you, and how to improve it |
 | [Black Market](Black-Market.md) | Contraband, and how closely the ways are watched |
 | [Log](The-Ships-Log.md) | What happened in your career, and where the credits came from |
+| [Market](Market.md) | What goods would cost in a living market |
+
+A small padlock on a tab means that the game has the [module pack](Modules.md), and your ship's computer is of a level without that page.
 
 Each tab has a small picture. If the window is too narrow for all the names, the tabs show their pictures only, and the name of
 the open page stands to the right of them, if there is room. Point at a tab to read its name.
@@ -45,7 +48,7 @@ the page about it opens. In a list you pick from, the whole row can be clicked, 
 ## The line at the top
 
 ![The top of the window: the pilot's line and the tabs](images/header.png)
-<!-- PICTURE: images/header.png: the top of the window only: title bar, the one line with the pilot on the left and "... bases in ... systems · save ..." on the right, the seven tabs with icons and names; made-up pilot, show = visited -->
+<!-- PICTURE: images/header.png: the top of the window only: title bar, the one line with the pilot on the left and "... bases in ... systems · save ..." on the right, the eight tabs with icons and names; made-up pilot, show = visited -->
 
 *From a test run with a made-up pilot.*
 
@@ -85,7 +88,9 @@ To see every base and system in the game:
 3. Change `show = visited` to `show = all`.
 4. Start the game.
 
-This tells you about places the game has not shown you yet.
+This tells you about places the game has not shown you yet. Among them are 31 bases where no ship of yours can land, such as the Asteroid
+Miners. Items and Stations say so, and no route goes there. See
+[Where you can land](How-It-Works.md#where-you-can-land).
 
 ## Colours
 

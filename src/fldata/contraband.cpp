@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 #include "ini_reader.h"
+#include "landing.h"
 
 namespace fl {
 namespace {
@@ -20,14 +21,16 @@ bool UsableBase(const Index& index, const TradeRules& rules, int base)
     return base >= 0 && static_cast<size_t>(base) < index.universe.bases.size() && (rules.known == nullptr || rules.known->Base(base));
 }
 
-// A base to trade at: one the pilot can get to. A few of the game's bases have a market and no
-// object in space to dock with; the universe has neither an owner nor an infocard for those.
+// A base to trade at: one the pilot can get into. Some of the game's bases have a market and no dock for their ship.
 bool TradingBase(const Index& index, const TradeRules& rules, int base)
 {
-    if (!UsableBase(index, rules, base))
-        return false;
-    const Base& place = index.universe.bases[static_cast<size_t>(base)];
-    return !place.owner.empty() || place.idsInfo != 0;
+    return UsableBase(index, rules, base) && CanLand(index, rules.pilot, base);
+}
+// One to buy at: the pilot may be in it already, however they got there.
+bool BuyingBase(const Index& index, const TradeRules& rules, int base)
+{
+    return TradingBase(index, rules, base) ||
+           (UsableBase(index, rules, base) && (base == rules.begunAt || (rules.pilot != nullptr && base == rules.pilot->base)));
 }
 
 // How much hold space one unit takes; something that takes none is not cargo.
@@ -37,7 +40,7 @@ Dealer MakeDealer(const Index& index, const TradeRules& rules, int base, const M
 {
     Dealer dealer;
     dealer.base = base;
-    dealer.price = index.PriceAt(base, line.good);
+    dealer.price = PriceNow(index, rules.asked, base, line.good);
     dealer.sells = line.sells;
     dealer.owner = index.baseOwner[static_cast<size_t>(base)];
     dealer.unlawful = dealer.owner >= 0 &&
@@ -100,12 +103,14 @@ JumpFilter TradeRules::Travel() const
 bool LetsIn(const Index& index, const Situation* pilot, int base)
 {
     double standing = 0.0;
+    if (!CanLand(index, pilot, base))
+        return false;
     return pilot == nullptr || (!pilot->Closed(base) && (!StandingAt(index, *pilot, base, &standing) || AttitudeAt(standing) != Attitude::Hostile));
 }
 
 bool CanBuyAt(const Index& index, const Situation* pilot, int base)
 {
-    return LetsIn(index, pilot, base) || (base >= 0 && pilot->base == base);
+    return LetsIn(index, pilot, base) || (base >= 0 && pilot != nullptr && pilot->base == base);
 }
 
 bool Outlawed(const Index& index, int good)
@@ -130,11 +135,12 @@ std::vector<Contraband> FindContraband(const Index& index, const TradeRules& rul
         contraband.good = good;
         for (size_t b = 0; b < index.markets.bases.size(); ++b) {
             const int base = static_cast<int>(b);
-            const MarketGood* line = TradingBase(index, rules, base) ? index.Offer(base, good) : nullptr;
+            const MarketGood* line = BuyingBase(index, rules, base) ? index.Offer(base, good) : nullptr;
             if (line == nullptr)
                 continue;
             const Dealer dealer = MakeDealer(index, rules, base, *line);
-            contraband.buyers.push_back(dealer);
+            if (TradingBase(index, rules, base))
+                contraband.buyers.push_back(dealer);
             if (line->sells)
                 contraband.sellers.push_back(dealer);
         }
@@ -180,7 +186,7 @@ std::vector<Contraband> FindContraband(const Index& index, const TradeRules& rul
 std::vector<CargoOffer> LawfulCargo(const Index& index, const TradeRules& rules, int buyBase, int sellBase)
 {
     std::vector<CargoOffer> offers;
-    if (!TradingBase(index, rules, buyBase) || !TradingBase(index, rules, sellBase))
+    if (!BuyingBase(index, rules, buyBase) || !TradingBase(index, rules, sellBase))
         return offers;
     for (const MarketGood& line : index.markets.bases[static_cast<size_t>(buyBase)].goods) {
         if (!line.sells || index.goods.goods[static_cast<size_t>(line.good)].category != GoodCategory::Commodity ||
@@ -191,8 +197,8 @@ std::vector<CargoOffer> LawfulCargo(const Index& index, const TradeRules& rules,
         const double space = SpaceOf(index, line.good);
         CargoOffer offer;
         offer.good = line.good;
-        offer.buyPrice = index.PriceAt(buyBase, line.good);
-        offer.sellPrice = index.PriceAt(sellBase, line.good);
+        offer.buyPrice = PriceNow(index, rules.asked, buyBase, line.good);
+        offer.sellPrice = PriceNow(index, rules.asked, sellBase, line.good);
         if (space <= 0.0 || offer.sellPrice <= offer.buyPrice)
             continue;
         offer.marginPerSpace = (offer.sellPrice - offer.buyPrice) / space;

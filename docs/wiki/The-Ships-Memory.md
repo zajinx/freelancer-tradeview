@@ -41,7 +41,8 @@ ends with the newest save in that folder. If you began a game in each install, t
 3. Change `remember = on` to `remember = off`.
 4. Start the game.
 
-The memory is then neither read nor written. The log and the charts show only what is in your save folder at the moment. The
+The memory is then neither read nor written. The log and the charts show only what is in your save folder at the moment, and there is no
+[living market](Market.md): the page Market says so, and with `economy = on` the game charges its own prices. The
 file stays where it is. Switch the setting on again and it goes on from there; the saves written over in the meantime are
 missing.
 
@@ -50,8 +51,8 @@ missing.
 Close the game and delete `computer.db`, together with the two files beside it if they are there. At the next start a new one is
 made from the saves in your folder.
 
-**What you lose:** every save that is no longer in the folder, and with it the flights that only those saves could tell of. Your
-save games and the game itself are not touched.
+**What you lose:** every save that is no longer in the folder, and with it the flights that only those saves could tell of. On the page
+[Market](Market.md) other shortages and gluts may go on from then on. Your save games and the game itself are not touched.
 
 There is no way to delete one career only. Careers you no longer play stay in the memory, but the log shows only the one you are
 playing.

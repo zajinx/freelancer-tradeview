@@ -7,16 +7,19 @@
 #include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "fldata/doubles.h"
 #include "fldata/format.h"
 #include "fldata/ini_reader.h"
+#include "fldata/landing.h"
 #include "fldata/search.h"
 #include "imgui_internal.h"  // ItemAdd and ButtonBehavior, for a name that is an item; a table's columns, to set their widths
 #include "log.h"
 #include "render/icons.h"
 #include "render/style.h"
 #include "reputation_view.h"
+#include "tabs.h"
 
 namespace tv::ui {
 
@@ -167,8 +170,13 @@ bool CanBeLandedOn(const Frame& frame, int base)
 {
     if (base < 0 || static_cast<size_t>(base) >= frame.index->universe.bases.size())
         return false;
-    const fl::Base& one = frame.index->universe.bases[static_cast<size_t>(base)];
-    return (!one.doors.empty() && OnTheGamesMap(frame, one.system)) || (frame.visited != nullptr && frame.visited->Base(base));
+    const int system = frame.index->universe.bases[static_cast<size_t>(base)].system;
+    return (fl::CanLand(*frame.index, frame.pilot, base) && OnTheGamesMap(frame, system)) || (frame.visited != nullptr && frame.visited->Base(base));
+}
+
+bool NoWayIn(const Frame& frame, int base)
+{
+    return (frame.pilot == nullptr || frame.pilot->base != base) && !fl::CanLand(*frame.index, frame.pilot, base);
 }
 
 // --- names that lead to a page -----------------------------------------------------------------------
@@ -193,11 +201,13 @@ bool GoodHasPage(const Frame& frame, int good)
     return static_cast<size_t>(good) < listed.size() && listed[static_cast<size_t>(good)] != 0;
 }
 
+int PageOf(Leads leads) { return leads == Leads::Good ? kTabItems : leads == Leads::Faction ? kTabReputation : kTabStations; }
+
 }  // namespace
 
 bool LeadsSomewhere(const Frame& frame, Leads leads, int index)
 {
-    if (index < 0)
+    if (index < 0 || Locked(frame, PageOf(leads)))
         return false;
     const size_t at = static_cast<size_t>(index);
     switch (leads) {
@@ -215,7 +225,7 @@ void LeadTo(const Frame& frame, Leads leads, int index)
     if (leads == Leads::Nowhere)
         return;
     (leads == Leads::Base ? shared.showBase : leads == Leads::System ? shared.showSystem : leads == Leads::Good ? shared.showGood : shared.showFaction) = index;
-    shared.showTab = leads == Leads::Good ? kTabItems : leads == Leads::Faction ? kTabReputation : kTabStations;
+    shared.showTab = PageOf(leads);
 }
 
 void NameLine(ImVec2 at, float width, const ImVec4& colour, bool pointed)
@@ -453,6 +463,69 @@ void StandingCell(double standing)
     if (standing > -1.0)
         _snprintf_s(text, sizeof(text), _TRUNCATE, "%.2f", standing);
     FigureRight(text);
+}
+
+// --- prices that have moved ------------------------------------------------------------------------------------
+
+std::string Usually(const Frame& frame, int base, int good)
+{
+    const bool moved = frame.asked != nullptr && frame.asked->Find(base, good) != nullptr;
+    return moved ? "usually " + fl::FormatNumber(frame.index->PriceAt(base, good)) : std::string();
+}
+
+std::string UsuallyLine(const Frame& frame, int base, int good)
+{
+    const std::string usually = Usually(frame, base, good);
+    return usually.empty() ? usually : "Its price here is " + usually + ".";
+}
+
+namespace {
+float ArrowSize() { return std::floor(ImGui::GetFontSize() * 0.4f); }
+}  // namespace
+
+float PriceWidth(double largest, bool moved)
+{
+    return FigureWidth(largest) + (moved ? ArrowSize() * 2.0f : 0.0f);
+}
+
+void PriceCell(const Frame& frame, int base, int good, double price)
+{
+    NumberCell(price);
+    const fl::AskedPrices::One* const one = frame.asked != nullptr ? frame.asked->Find(base, good) : nullptr;
+    if (one == nullptr)
+        return;
+    const float size = ArrowSize(), up = one->price > frame.index->PriceAt(base, good) ? 1.0f : -1.0f;
+    const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    const ImVec2 middle(a.x - size * 1.3f, (a.y + b.y) * 0.5f);
+    const float side = size * 0.5f, tall = size * 0.45f * up;
+    ImVec2 ends[2] = {ImVec2(middle.x + side, middle.y + tall), ImVec2(middle.x - side, middle.y + tall)};
+    if (up < 0.0f)
+        std::swap(ends[0], ends[1]);  // Dear ImGui smooths the edges of what goes round clockwise
+    ImGui::GetWindowDrawList()->AddTriangleFilled(ImVec2(middle.x, middle.y - tall), ends[0], ends[1], ImGui::GetColorU32(style::Dim));
+}
+
+void PricesHaveMoved(const Frame& frame, bool beside, bool log)
+{
+    static const char* const kSaid = "Some prices have moved:";
+    static const char* const kLink = "see Market";
+    const auto fits = [](float width) {
+        const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+        return ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + width <= right;
+    };
+    const float link = ImGui::CalcTextSize(kLink).x;
+    if (beside && fits(ImGui::CalcTextSize(kSaid).x + ImGui::GetStyle().ItemSpacing.x + link))
+        ImGui::SameLine();
+    ImGui::TextDisabled("%s", kSaid);
+    if (fits(link))
+        ImGui::SameLine();
+    bool pointed = false;
+    // As a button does, it goes to the page also while that is off: there it says what is missing.
+    if (PressableText(kLink, style::Dim, &pointed))
+        frame.shared->showTab = kTabMarket;
+    if (pointed && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+        ImGui::SetTooltip("%s", LeadTip(frame, kTabMarket, "What the traders ask now is not what they usually ask. See what has moved it.").c_str());
+    if (log)
+        LogCentre("ui: 'see Market' link");
 }
 
 // --- charts with a dot for every save ------------------------------------------------------------------------
@@ -766,6 +839,111 @@ void TakeOffTheMap(Shared* shared)
     shared->routeNote.clear();
     shared->routeByGates = false;
     shared->routeOwner = Shared::kNobody;
+}
+
+namespace {
+
+bool HasWaypointsOf(const Shared& shared, int page)
+{
+    return shared.waypoints.ours && (page == kTabMap || page == shared.waypointsOf);
+}
+
+void AskFor(Shared* shared, live::GameWaypoints::Wish wish, int page)
+{
+    shared->waypoints.wish = wish;
+    if (shared->waypointsAskedOn != page)
+        shared->note = WaypointsNote();  // it was the other page's
+    shared->waypointsAskedOn = page;
+}
+
+Drawn OnTheMapNow(const Shared& shared) { return {shared.routeGood, shared.routeFrom, shared.routeTo, shared.routeWay, shared.routeJumps}; }
+
+}  // namespace
+
+const char* WaypointsGoToo(const Shared& shared, int page)
+{
+    return HasWaypointsOf(shared, page) ? "\nThe waypoints set in the game from the Map are taken out as well, with any you have added since." : "";
+}
+
+void TakeWaypointsOut(Shared* shared, int page)
+{
+    if (HasWaypointsOf(*shared, page))
+        AskFor(shared, live::GameWaypoints::Wish::Empty, page);
+}
+
+void PutWaypointsIn(Shared* shared, const fl::WaypointList& list, const std::string& first)
+{
+    AskFor(shared, live::GameWaypoints::Wish::Set, kTabMap);
+    shared->waypoints.list = list;
+    shared->waypointsOf = shared->routeOwner;
+    shared->waypointsFirst = first;
+}
+
+const char* GameSaysNo(live::WaypointsState state)
+{
+    using To = live::WaypointsState;
+    switch (state) {
+    case To::Ready: return nullptr;
+    case To::NotAsked: return "The game has not been asked yet.";  // for one frame
+    case To::NotOffered: return "This version of the game does not offer it.";
+    case To::Off: return "It went wrong, and is off until the game is started again. The log says what happened.";
+    case To::OtherPlayers: return "Only in a single-player game.";
+    case To::Nobody: return "No pilot is in the game.";
+    case To::Mission: return "Not during a mission: the game's navigation shows its objectives.";
+    }
+    return "";
+}
+
+bool FollowWaypointsNote(const Frame& frame, int page, WaypointsNote* note)
+{
+    using Answer = live::GameWaypoints::Answer;
+    Shared& shared = *frame.shared;
+    live::GameWaypoints& game = shared.waypoints;
+    const Answer answer = std::exchange(game.answer, Answer::None);
+    if (answer != Answer::None) {
+        const char* const no = GameSaysNo(game.state);
+        shared.noteFor = OnTheMapNow(shared);
+        shared.noteOfSet = answer == Answer::Set;
+        shared.note.warns = answer == Answer::NotSet || answer == Answer::NotEmptied;
+        shared.note.text = answer == Answer::Set       ? std::to_string(game.count) + (game.count == 1 ? " waypoint set" : " waypoints set")
+                           : answer == Answer::Emptied ? "The game's waypoints were taken out as well."
+                           : answer == Answer::NotSet  ? std::string("No waypoints were set. ") + (no != nullptr ? no : "")
+                                                       : "The game's waypoints could not be taken out. Its Nav Map can do it.";
+        if (shared.noteOfSet && !shared.waypointsFirst.empty())
+            shared.note.text += ". They begin where you are and lead to " + shared.waypointsFirst + " first.";
+        if (frame.diagnostics)
+            Log("ui: %s: the waypoints' note: %s", shared.waypointsAskedOn == kTabRoutes ? "routes" : shared.waypointsAskedOn == kTabBlackMarket ? "black market" : "map", shared.note.text.c_str());
+    } else if (!shared.note.text.empty()) {
+        const bool left = page == shared.waypointsAskedOn && frame.tabFrames == 1;  // and come back to
+        if (!(shared.noteFor == OnTheMapNow(shared)) || (shared.noteOfSet ? !game.ours : left))
+            shared.note = WaypointsNote();
+    }
+    const WaypointsNote now = page == shared.waypointsAskedOn ? shared.note : WaypointsNote();
+    const bool news = note->text != now.text;
+    *note = now;
+    return news;
+}
+
+void NoteText(const WaypointsNote& note)
+{
+    ImGui::PushStyleColor(ImGuiCol_Text, note.warns ? style::Warning : style::Text);
+    const bool cut = CutText(note.text.c_str());
+    ImGui::PopStyleColor();
+    if (cut)
+        ImGui::SetItemTooltip("%s", note.text.c_str());
+}
+
+bool CutText(const char* text)
+{
+    const ImVec2 at = ImGui::GetCursorScreenPos(), size = ImGui::CalcTextSize(text);
+    const float room = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    if (size.x <= room) {
+        ImGui::TextUnformatted(text);
+        return false;
+    }
+    ImGui::Dummy(ImVec2(room, size.y));
+    ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), at, ImVec2(at.x + room, at.y + size.y), at.x + room, at.x + room, text, nullptr, &size);
+    return true;
 }
 
 bool InSight(float top, float bottom)

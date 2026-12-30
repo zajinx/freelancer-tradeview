@@ -818,14 +818,14 @@ FlightWords Narrator::Tell(const Flight& flight) const
 std::vector<Purpose> PurposesOf(const Ledger& ledger)
 {
     std::vector<Purpose> purposes = {
-        {"Goods sold", "Commodities, at the listed prices.", ledger.goodsEarned},
-        {"Goods bought", "Commodities, at the listed prices.", ledger.goodsSpent},
+        {"Goods sold", "Commodities, at the listed prices.", ledger.goodsEarned, ledger.guessed.goodsEarned},
+        {"Goods bought", "Commodities, at the listed prices.", ledger.goodsSpent, ledger.guessed.goodsSpent},
         {"Mission pay", "Missions of the job board whose pay the saves tell.", ledger.missions},
-        {"Other income", "Income the saves cannot break down: usually loot sold along the way, and mission pay the saves do not name.", ledger.otherIncome},
-        {"Other costs", "Costs the saves cannot break down: usually repairs, and supplies bought and used up on the way.", ledger.otherCosts},
-        {"Ships", "New ships, less what the old ones fetched.", ledger.ships},
-        {"Equipment", "Guns, shields, engines and the like: what was bought, less what was sold.", ledger.equipment},
-        {"Ammunition and kits", "Ammunition, repair kits and shield batteries: what was bought, less what was sold.", ledger.supplies},
+        {"Other income", "Income the saves cannot break down: usually loot sold along the way, and mission pay the saves do not name.", ledger.otherIncome, ledger.guessed.otherIncome},
+        {"Other costs", "Costs the saves cannot break down: usually repairs, and supplies bought and used up on the way.", ledger.otherCosts, ledger.guessed.otherCosts},
+        {"Ships", "New ships, less what the old ones fetched.", ledger.ships, ledger.guessed.ships},
+        {"Equipment", "Guns, shields, engines and the like: what was bought, less what was sold.", ledger.equipment, ledger.guessed.equipment},
+        {"Ammunition and kits", "Ammunition, repair kits and shield batteries: what was bought, less what was sold.", ledger.supplies, ledger.guessed.supplies},
     };
     purposes.erase(std::remove_if(purposes.begin(), purposes.end(), [](const Purpose& purpose) { return purpose.credits == 0.0; }), purposes.end());
     std::stable_sort(purposes.begin(), purposes.end(), [](const Purpose& a, const Purpose& b) {

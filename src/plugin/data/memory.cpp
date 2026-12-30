@@ -498,6 +498,9 @@ History MakeHistory(const fl::Catalog& catalog, const std::vector<fl::Snapshot>&
         };
         history.flights = Follow(catalog, look, career.line, lineage.againstClock, true, &accounts);
         history.ledger = fl::MakeLedger(catalog, accounts.saves, accounts.stretches);
+        history.past.seed = fl::CareerSeed(history.pilot, list[static_cast<size_t>(career.line.front())].savedAt);
+        history.past.now = accounts.saves.back().pilot.secondsPlayed;
+        history.past.trades = fl::TradesOf(catalog, accounts.saves, accounts.stretches);
         for (const fl::Lineage::Branch& branch : career.branches) {
             History::OffLine off;
             off.from = branch.from;

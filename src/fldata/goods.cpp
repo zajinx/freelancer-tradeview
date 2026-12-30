@@ -1,6 +1,7 @@
 #include "goods.h"
 
 #include "ini_reader.h"
+#include "landing.h"
 
 namespace fl {
 namespace {
@@ -111,6 +112,8 @@ bool LoadGoods(const GameFiles& files, GoodsData* out, std::string* error)
             ship.idsInfo = static_cast<uint32_t>(section.Int("ids_info", 0));
             ship.holdSize = static_cast<int>(section.Int("hold_size", 0));
             ship.hullPoints = section.Num("hit_pts");
+            for (const IniEntry* entry : section.All("mission_property"))
+                ship.docks |= DocksFor(entry->Str());
             if (!Claim(&out->shipIndex, ship.nickname, out->ships.size())) {
                 out->warnings.push_back("ship " + ship.nickname + " is defined more than once; the first definition is used");
                 continue;

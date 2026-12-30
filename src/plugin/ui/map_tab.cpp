@@ -9,15 +9,21 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "config.h"
+#include "fldata/exposure.h"
+#include "fldata/flhash.h"
 #include "fldata/ini_reader.h"
+#include "fldata/landing.h"
 #include "fldata/starmap.h"
+#include "fldata/waypoints.h"
 #include "imgui_internal.h"  // RenderTextEllipsis
 #include "linger.h"
 #include "log.h"
 #include "render/style.h"
+#include "tabs.h"
 #include "ui_common.h"
 
 namespace tv::ui {
@@ -30,6 +36,7 @@ constexpr float kEnd = 6.0f;         // a system the picked route starts or ends
 constexpr float kRing = 11.0f;       // around the pilot's system
 constexpr float kRouteGlow = 8.0f;   // how wide the picked route is drawn, its glow included
 constexpr float kLane = 5.0f;        // between a gate and a hole that join the same two systems
+constexpr float kBeside = 9.0f;      // between the picked route and the dashed way to its beginning, where both take one line: clear of its arrow heads
 constexpr float kMargin = 18.0f;     // between the outermost systems and the edge of a map without the picture
 constexpr float kColumnGap = 14.0f;  // between the map and the column beside it
 constexpr float kLeastColumn = 200.0f;  // narrower than this a column is not worth having
@@ -42,10 +49,25 @@ constexpr char kSmuggled[] = "smuggling run";
 constexpr char kThroughClosed[] = "through a connection that is closed to you";
 
 // What stands where the picked route would.
-constexpr char kNoRoute[] = "Pick a route in Trade Routes, or a run in Black Market, to see its way here.";
+const char* NoRoute(const Frame& frame)
+{
+    const bool routes = !Locked(frame, kTabRoutes), runs = !Locked(frame, kTabBlackMarket);
+    return routes && runs ? "Pick a route in Trade Routes, or a run in Black Market, to see its way here."
+           : routes       ? "Pick a route in Trade Routes to see its way here."
+           : runs         ? "Pick a run in Black Market to see its way here."
+                          : "The way of a route is drawn here once Trade Routes or Black Market is switched on.";
+}
 
 // The button beside what is drawn.
-constexpr char kClear[] = "Clear", kClearTip[] = "Empty the map. A route picked in Trade Routes is let go of too.";
+constexpr char kClear[] = "Clear";
+std::string ClearTip(const Frame& frame)
+{
+    std::string tip = Locked(frame, kTabRoutes) ? "Empty the map." : "Empty the map. A route picked in Trade Routes is let go of too.";
+    return tip + WaypointsGoToo(*frame.shared, kTabMap);
+}
+
+// And the one that hands the way to the game's own navigation.
+constexpr char kSetWaypoints[] = "Set waypoints";
 
 // A name on the picked route would hide it. For how many ordinary lines the route counts when the
 // names are given their places.
@@ -106,8 +128,28 @@ struct State {
     std::string routeLine, wayLine;        // what is said about it under the map...
     Page routePage;                        // ...or beside it
 
+    // The same way as the game's own navigation would have it.
+    fl::WaypointList list;
+    bool beginsAtFrom = false;             // the pilot has yet to go to the base the cargo is bought at
+    std::vector<int> wayThere;             // from another system: the jumps that take them to that base's (Universe::jumps)
+    std::string noWayThere;                // why there are none; empty if they are not needed
+    struct Dashed {
+        int line = -1;                     // in `lines`
+        bool back = false;                 // it goes from the line's end to its beginning
+        bool beside = false;               // the route takes it as well
+        std::vector<fl::DrawPoint> path;   // what it is drawn through
+    };
+    std::vector<Dashed> dashed;            // how that way is drawn
+    bool dashesPlaced = false;             // those paths are worked out
+    bool listed = false;                   // the list is that of what follows
+    const fl::PatrolMap* listedBy = nullptr;
+    uint32_t listedDockedAt = 0, listedIn = 0;
+    WaypointsNote note;                    // what came of the last press
+    std::string saidWhyNot = "?";          // in the log already
+
     int pointedAt = -1;                    // the system the column is about: the one under the pointer, or that was
     Linger linger;                         // until a moment ago
+    int asked = -1;                        // the system another page wants shown (Shared::markSystem)
     Page systemPage;                       // what is said about that one
     bool showRoute = true, showLegend = true;  // the column has room for them besides
     bool logDrawing = false;               // the drawing has not been reported to the log since it changed
@@ -174,6 +216,110 @@ bool IsRun(const Frame& frame)
     return frame.shared->routeGood >= 0 && frame.shared->routeOwner == kTabBlackMarket;
 }
 
+// The jumps the way takes, one for each line that is drawn for it; -1 for one there is none for.
+std::vector<int> JumpsOnTheWay(const Frame& frame)
+{
+    const State& s = g_state;
+    const fl::Universe& universe = frame.index->universe;
+    const bool given = s.way.systems == s.routeWay && s.routeJumps.size() + 1 == s.routeWay.size();
+    std::vector<int> jumps;
+    for (size_t leg = 1; leg < s.way.systems.size(); ++leg) {
+        const int by = given ? s.routeJumps[leg - 1] : -1, line = LineOfLeg(s, leg);
+        jumps.push_back(by >= 0 && At(by) < universe.jumps.size() ? by
+                        : line < 0                                ? -1
+                                                                  : fl::JumpBetween(universe, s.way.systems[leg - 1], s.way.systems[leg], s.lines[At(line)].kind, frame.known,
+                                                                                    frame.pilot != nullptr ? &frame.pilot->closedJumps : nullptr));
+    }
+    return jumps;
+}
+
+// For a pilot who has yet to fetch the cargo, from the system `in` (CreateId) to the one it is bought in: the shortest way they know by
+// connections that are open to them, and by gates alone where the route was found for who takes nothing else.
+void FindWayThere(const Frame& frame, uint32_t in)
+{
+    State& s = g_state;
+    const fl::Universe& universe = frame.index->universe;
+    const auto here = std::find_if(universe.systems.begin(), universe.systems.end(), [in](const fl::System& system) { return fl::CreateId(system.nickname) == in; });
+    const int from = here != universe.systems.end() ? static_cast<int>(here - universe.systems.begin()) : -1;
+    if (in == 0 || from == s.fromSystem)
+        return;
+    fl::JumpFilter rules;
+    rules.known = frame.known;
+    rules.gatesOnly = s.routeByGates;
+    rules.avoidLocked = frame.pilot != nullptr;  // without a pilot only the locks of a new game are known, long opened for most
+    rules.closed = frame.pilot != nullptr ? &frame.pilot->closedJumps : nullptr;
+    s.wayThere = fl::JumpsThere(universe, from, s.fromSystem, rules);
+    if (!s.wayThere.empty())
+        return;
+    s.noWayThere = std::string("The cargo is bought in another system") + (frame.pilot != nullptr ? ", and your newest save has none of it aboard. " : ". ");
+    const std::string none = frame.known != nullptr ? "You know no " : "There is no ";
+    if (rules.gatesOnly) {
+        rules.gatesOnly = false;
+        if (!fl::JumpsThere(universe, from, s.fromSystem, rules).empty()) {
+            s.noWayThere += none + "open way there by jump gates alone.";
+            return;
+        }
+    }
+    rules.avoidLocked = false;
+    s.noWayThere += fl::JumpsThere(universe, from, s.fromSystem, rules).empty() ? none + "way there from here." : "The way there leads through a connection that is closed to you.";
+}
+
+// Which lines that way is drawn by. None for a jump there is no line for: one of the systems is not on the map.
+void DashTheWayThere(const Frame& frame)
+{
+    State& s = g_state;
+    std::string by;
+    for (const int which : s.wayThere) {
+        const fl::Jump& jump = frame.index->universe.jumps[At(which)];
+        for (size_t i = 0; i < s.lines.size(); ++i) {
+            if (s.lines[i].kind != jump.kind || s.lines[i].a != std::min(jump.from, jump.to) || s.lines[i].b != std::max(jump.from, jump.to))
+                continue;
+            State::Dashed one;
+            one.line = static_cast<int>(i);
+            one.back = jump.from == s.lines[i].b;
+            for (size_t leg = 1; leg < s.way.systems.size(); ++leg)
+                one.beside |= LineOfLeg(s, leg) == one.line;
+            s.dashed.push_back(one);
+            by += std::string(by.empty() ? "" : ", ") + (jump.kind == fl::JumpKind::Gate ? "gate" : jump.kind == fl::JumpKind::Hole ? "hole" : "other");
+        }
+    }
+    if (frame.diagnostics && !by.empty())
+        Log("ui: map: the dashed way to %s is drawn by: %s", BaseAndSystem(*frame.index, s.routeFrom).c_str(), by.c_str());
+}
+
+// The waypoints for what is drawn. The base the cargo is bought at is the first, unless the pilot is docked there or has some of
+// that cargo already: the way drawn begins there, and the game would lead them past it. From another system the way there comes before
+// it. What is behind the pilot is left out.
+void ListWaypoints(const Frame& frame)
+{
+    State& s = g_state;
+    if (!g_cfg.waypoints)
+        return;
+    const uint32_t dockedAt = frame.shared->waypoints.dockedAt, in = frame.shared->waypoints.system;
+    if (s.listed && s.listedBy == frame.patrols && s.listedDockedAt == dockedAt && s.listedIn == in)
+        return;
+    s.listed = true;
+    s.listedBy = frame.patrols;
+    s.listedDockedAt = dockedAt;
+    s.listedIn = in;
+    s.list = fl::WaypointList();
+    s.beginsAtFrom = false;
+    s.wayThere.clear();
+    s.noWayThere.clear();
+    s.dashed.clear();
+    s.dashesPlaced = false;
+    if (s.routeLine.empty() || s.way.systems.empty() || frame.patrols == nullptr)
+        return;
+    const bool there = dockedAt != 0 && dockedAt == fl::CreateId(frame.index->universe.bases[At(s.routeFrom)].nickname);
+    const bool loaded = frame.pilot != nullptr && std::any_of(frame.pilot->cargo.begin(), frame.pilot->cargo.end(), [&s](const auto& stack) { return stack.good == s.routeGood && stack.count > 0; });
+    s.beginsAtFrom = !there && !loaded;
+    if (s.beginsAtFrom)
+        FindWayThere(frame, in);
+    s.list = fl::FindWaypoints(frame.index->universe, *frame.patrols, {s.routeFrom, s.routeTo, s.beginsAtFrom, JumpsOnTheWay(frame), in, s.wayThere});
+    if (s.list.state == fl::WaypointList::State::Ready)
+        DashTheWayThere(frame);
+}
+
 void WorkOutRoute(const Frame& frame)
 {
     State& s = g_state;
@@ -182,7 +328,7 @@ void WorkOutRoute(const Frame& frame)
     s.way = fl::MapWay();
     s.routeLine.clear();
     s.wayLine.clear();
-    s.routePage = {{{{kNoRoute, style::Dim}}}};
+    s.routePage = {{{{NoRoute(frame), style::Dim}}}};
     s.onRoute.assign(index.universe.systems.size(), 0);
     const int from = SystemOf(index, s.routeFrom), to = SystemOf(index, s.routeTo);
     if (from < 0 || to < 0 || s.routeGood < 0 || At(s.routeGood) >= index.goodNames.size())
@@ -339,6 +485,9 @@ void LayOut(const Frame& frame, ImVec2 room)
         ++(line.kind == fl::JumpKind::Gate ? s.gates : line.kind == fl::JumpKind::Hole ? s.holes : s.others);
         s.closed += line.closedFromA || line.closedFromB;
     }
+    s.dashed.clear();
+    s.listed = false;
+    ListWaypoints(frame);  // the legend has a word for the dashed way
 
     // Under the map, where there is no column: the route's line and the legend.
     const float under = ImGui::GetTextLineHeightWithSpacing() * (WarningsHaveALine(room.x) ? 2.0f : 1.0f) + DrawLegend(frame, ImVec2(), room.x, false, nullptr) + ImGui::GetStyle().ItemSpacing.y;
@@ -367,9 +516,13 @@ void LayOut(const Frame& frame, ImVec2 room)
 
     s.bases.assign(count, std::vector<int>());
     for (size_t i = 0; i < index.universe.bases.size(); ++i) {
-        const int system = index.universe.bases[i].system;
-        if (system >= 0 && At(system) < count && (frame.known == nullptr || frame.known->Base(static_cast<int>(i))))
-            s.bases[At(system)].push_back(static_cast<int>(i));
+        const int base = static_cast<int>(i), system = index.universe.bases[i].system;
+        if (system < 0 || At(system) >= count || (frame.known != nullptr && !frame.known->Base(base)))
+            continue;
+        // What nothing in space leads to is not on this map, unless the pilot has been there all the same.
+        const bool been = (frame.visited != nullptr && frame.visited->Base(base)) || (frame.pilot != nullptr && frame.pilot->base == base);
+        if (been || fl::LandingAt(index, frame.pilot, base) != fl::Landing::NoWayIn)
+            s.bases[At(system)].push_back(base);
     }
     for (std::vector<int>& bases : s.bases)
         std::sort(bases.begin(), bases.end(), [&index](int a, int b) {
@@ -453,6 +606,55 @@ void PilotRing(ImDrawList* canvas, ImVec2 at, float u)
     // A second ring runs outwards every two seconds, as on a radar screen.
     const float part = static_cast<float>(std::fmod(ImGui::GetTime(), 2.0)) * 0.5f;
     canvas->AddCircle(at, radius + 12.0f * u * part, Ink(style::Accent, 0.55f * (1.0f - part)), 0, 1.4f * u);
+}
+
+void DashedWay(ImDrawList* canvas, const ImVec2* points, int count, float u) { Dashes(canvas, points, count, Ink(style::Accent), 2.2f * u, 7.0f * u, 5.0f * u); }
+
+// Where the way to the cargo goes. Where the route takes the same line it is beside that, as on it, it could not be seen: all the way on
+// the same hand of who flies it, and of the two on the one where less of it is behind names.
+void PlaceDashes(const Frame& frame)
+{
+    State& s = g_state;
+    s.dashesPlaced = true;
+    const auto place = [&](bool left) {
+        int hidden = 0;  // points of it that are
+        for (State::Dashed& one : s.dashed) {
+            one.path = s.paths[At(one.line)];
+            const float x = one.path.back().x - one.path.front().x, y = one.path.back().y - one.path.front().y, length = std::hypot(x, y);
+            if (!one.beside || !(length > 0.0f))
+                continue;
+            const float aside = (one.back == left ? 1.0f : -1.0f) * kBeside * frame.scale / length;
+            for (fl::DrawPoint& point : one.path)
+                point = {point.x - y * aside, point.y + x * aside};
+            for (int part = 0; part <= 16; ++part) {
+                const fl::DrawPoint at = PointOn(one.path, static_cast<float>(part) / 16.0f);
+                for (size_t i = 0; i < s.nameSpots.size(); ++i)
+                    hidden += s.nameSpots[i].shown && at.x >= s.nameSpots[i].at.x && at.x <= s.nameSpots[i].at.x + s.nameSizes[i].width && at.y >= s.nameSpots[i].at.y &&
+                              at.y <= s.nameSpots[i].at.y + s.nameSizes[i].height;
+            }
+        }
+        return hidden;
+    };
+    const int onLeft = place(true), onRight = place(false);
+    if (onLeft < onRight)
+        place(true);
+    for (const State::Dashed& one : s.dashed) {
+        if (!frame.diagnostics || !one.beside)
+            continue;
+        const fl::DrawPoint at = PointOn(one.path, 0.5f), route = PointOn(s.paths[At(one.line)], 0.5f);
+        Log("ui: map: dashed on the %s of who flies there: middle %.1f, %.1f from the route's; behind names: %d on the left, %d on the right", onLeft < onRight ? "left" : "right", at.x - route.x,
+            at.y - route.y, onLeft, onRight);
+    }
+}
+
+void DrawWayThere(const Frame& frame, ImDrawList* canvas, ImVec2 corner)
+{
+    State& s = g_state;
+    if (!s.dashesPlaced)
+        PlaceDashes(frame);
+    ImVec2 points[kMostPoints];
+    for (const State::Dashed& one : s.dashed)
+        DashedWay(canvas, points, OnScreen(one.path, corner, points), frame.scale);
 }
 
 void DrawLines(const Frame& frame, ImDrawList* canvas, ImVec2 corner)
@@ -664,9 +866,24 @@ void AddFactions(const Frame& frame, const char* heading, const std::vector<int>
 
 ImVec4 BaseColour(const Frame& frame, int base)
 {
+    if (!fl::CanLand(*frame.index, frame.pilot, base))
+        return style::Dim;  // whatever its owners think of the pilot
     fl::Attitude attitude;
     double standing;
     return BaseAttitude(frame, base, &attitude, &standing) ? AttitudeColour(attitude) : style::Text;
+}
+
+// "A, B and C", each name once: a system can have several bases of one name.
+std::string NamesOf(const fl::Index& index, const std::vector<int>& bases)
+{
+    std::vector<std::string> names;
+    for (const int base : bases)
+        if (std::find(names.begin(), names.end(), index.baseNames[At(base)]) == names.end())
+            names.push_back(index.baseNames[At(base)]);
+    std::string text;
+    for (size_t i = 0; i < names.size(); ++i)
+        text += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+    return text;
 }
 
 struct Fliers {
@@ -697,8 +914,10 @@ Page SystemPage(const Frame& frame, int system, bool brief)
     if (system == s.pilotSystem)
         page.back().pieces.push_back({"you are here", style::Accent});
     const std::vector<int>& bases = s.bases[At(system)];
-    if (bases.empty())
-        page.push_back({{{frame.known != nullptr ? "You have not landed on a base here." : "There is no base here.", style::Dim}}});
+    if (bases.empty()) {
+        const bool leftOut = std::any_of(index.universe.bases.begin(), index.universe.bases.end(), [system](const fl::Base& base) { return base.system == system; });
+        page.push_back({{{frame.known != nullptr ? "You have not landed on a base here." : leftOut ? "There is no base to land on here." : "There is no base here.", style::Dim}}});
+    }
     Paragraph all;
     for (size_t i = 0; i < bases.size(); ++i) {
         const int owner = At(bases[i]) < index.baseOwner.size() ? index.baseOwner[At(bases[i])] : -1;
@@ -722,15 +941,20 @@ Page SystemPage(const Frame& frame, int system, bool brief)
                                   index.systemNames[At(line.a == system ? line.b : line.a)] + " is closed to you.",
                               style::Bad}}});
     // Nobody lands on these for now, whoever they belong to.
-    std::vector<const char*> closed;
+    std::vector<int> closed;
     for (const int base : bases)
         if (frame.pilot != nullptr && frame.pilot->Closed(base))
-            closed.push_back(index.baseNames[At(base)].c_str());
-    if (!closed.empty()) {
-        std::string names;
-        for (size_t i = 0; i < closed.size(); ++i)
-            names += (i == 0 ? "" : i + 1 == closed.size() ? " and " : ", ") + std::string(closed[i]);
-        page.push_back({{{"The story has closed " + names + " for now.", style::Bad}}});
+            closed.push_back(base);
+    if (!closed.empty())
+        page.push_back({{{"The story has closed " + NamesOf(index, closed) + " for now.", style::Bad}}});
+    // And on these no ship ever does.
+    for (const fl::Landing landing : {fl::Landing::WrongDock, fl::Landing::NoWayIn}) {
+        std::vector<int> shut;
+        for (const int base : bases)
+            if (fl::LandingAt(index, frame.pilot, base) == landing)
+                shut.push_back(base);
+        if (!shut.empty())
+            page.push_back({{{fl::WhyNoLanding(index, frame.pilot, shut[0], NamesOf(index, shut)), style::Dim}}});
     }
     if (!bases.empty())
         page.push_back({{{"Click to see its bases in Stations.", style::Dim}}, 0.3f});
@@ -738,6 +962,8 @@ Page SystemPage(const Frame& frame, int system, bool brief)
 }
 
 float LegendHeight(const Frame& frame, float width);
+float ButtonsHeight(float width);
+
 float SectionGap() { return ImGui::GetTextLineHeight(); }  // between the parts of the column
 float ClearAbove() { return std::floor(ImGui::GetTextLineHeight() * 0.3f); }  // over the button under the route
 
@@ -756,7 +982,7 @@ void PointAt(const Frame& frame, int system)
     else
         s.systemPage = {{{{"Point at a system to see what is there.", style::Dim}}}};
     if (s.plan.beside) {
-        const float width = s.plan.column.Width(), apart = SectionGap(), route = DrawPage(s.routePage, ImVec2(), width, nullptr).y + (s.routeLine.empty() ? 0.0f : ClearAbove() + ImGui::GetTextLineHeight()) + apart;
+        const float width = s.plan.column.Width(), apart = SectionGap(), route = DrawPage(s.routePage, ImVec2(), width, nullptr).y + ButtonsHeight(width) + apart;
         const auto fits = [&](float more) { return DrawPage(s.systemPage, ImVec2(), width, nullptr).y + more <= s.plan.column.Height(); };
         if (system >= 0 && !fits(route))
             s.systemPage = SystemPage(frame, system, true);
@@ -814,6 +1040,8 @@ void Pressables(const Frame& frame, ImVec2 corner)
                              mouse.y >= tab.y + words.top && mouse.y < tab.y + words.bottom;
         about = s.linger.Now(pointed, onWords, ImGui::GetTime());
     }
+    if (about < 0 && s.asked >= 0 && At(s.asked) < s.lit.size() && s.lit[At(s.asked)])
+        about = s.asked;  // as long as the pointer is on no other
     if (about != s.pointedAt)
         PointAt(frame, about);
     if (pointed >= 0 && !s.plan.beside && ImGui::BeginTooltip()) {
@@ -834,16 +1062,80 @@ void Pressables(const Frame& frame, ImVec2 corner)
 // --- under the map, or beside it ----------------------------------------------------------------------
 
 // Takes what is drawn off the map. As tall as a line of text.
-float ClearWidth() { return ImGui::CalcTextSize(kClear).x + ImGui::GetStyle().FramePadding.x * 2.0f; }
+float ButtonWidth(const char* label) { return ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f; }
 void ClearButton(const Frame& frame, bool log)
 {
     const bool pressed = ImGui::SmallButton(kClear);
-    ImGui::SetItemTooltip("%s", kClearTip);
+    ImGui::SetItemTooltip("%s", ClearTip(frame).c_str());
     if (log)
         LogCentre("ui: map: button 'Clear'");
-    if (pressed)
-        ClearTheMap(frame);  // the page follows in the next frame
+    if (!pressed)
+        return;
+    TakeWaypointsOut(frame.shared, kTabMap);
+    ClearTheMap(frame);  // the page follows in the next frame
 }
+
+// Why the way that is drawn cannot be handed to the game just now. Null if it can.
+const char* WhyNoWaypoints(const Frame& frame)
+{
+    using List = fl::WaypointList::State;
+    const State& s = g_state;
+    if (s.routeLine.empty())
+        return "Nothing is on the map yet.";
+    if (s.way.systems.empty())
+        return "The way there is not known.";
+    if (frame.patrols == nullptr)
+        return "The places on the way are still being read.";
+    if (s.list.state == List::NoWay || s.list.state == List::NotKnown)
+        return "The game's files do not say where every gate and base on this way is.";
+    if (s.list.state == List::TooMany)
+        return "This way has more points than the game's navigation takes.";
+    if (const char* const no = GameSaysNo(frame.shared->waypoints.state))
+        return no;
+    if (s.list.state == List::Elsewhere)
+        return s.beginsAtFrom ? s.noWayThere.c_str() : "This way does not go through the system you are in.";
+    return frame.storyPath ? "The story is showing you the way to the next meeting, and your own waypoints would hide it." : nullptr;
+}
+
+void WaypointsButton(const Frame& frame, bool log)
+{
+    State& s = g_state;
+    live::GameWaypoints& game = frame.shared->waypoints;
+    game.shown = !s.routeLine.empty();
+    const char* const whyNot = WhyNoWaypoints(frame);
+    ImGui::BeginDisabled(whyNot != nullptr);
+    const bool pressed = ImGui::SmallButton(kSetWaypoints);
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled)) {
+        std::string tip = "Put this way into the game's own navigation. It takes the place of waypoints you have set there.";
+        if (whyNot != nullptr)
+            tip = std::string("Puts the way on this map into the game's own navigation.\n") + whyNot;
+        else if (!s.wayThere.empty())
+            tip += "\nIt begins where you are and leads to " + BaseAndSystem(*frame.index, s.routeFrom) + " first." +
+                   (frame.pilot != nullptr ? " Your newest save has none of the cargo aboard." : "") + (s.dashed.empty() ? "" : "\nThe dashed line is the way there.");
+        else if (s.beginsAtFrom)
+            tip += "\nIt begins at " + BaseAndSystem(*frame.index, s.routeFrom) + ", where you buy.";
+        else if (s.list.behind > 0)
+            tip += "\nIt begins in the system where you are now.";
+        ImGui::SetTooltip("%s", tip.c_str());
+    }
+    if (log)
+        LogCentre("ui: map: button 'Set waypoints'");
+    if (const std::string why = whyNot != nullptr ? whyNot : ""; frame.diagnostics && s.saidWhyNot != why) {
+        s.saidWhyNot = why;
+        Log("ui: map: the waypoints' button is %s%s", why.empty() ? "ready" : "grey: ", why.c_str());
+    }
+    if (pressed)
+        PutWaypointsIn(frame.shared, s.list, s.wayThere.empty() ? std::string() : frame.index->baseNames[At(s.routeFrom)]);
+}
+
+// The note, as a page of its own beside the map.
+Page NotePage() { return {{{{g_state.note.text, g_state.note.warns ? style::Warning : style::Text}}}}; }
+
+// The buttons under the route's text beside the map, and the note under them. With nothing on the map there is only the one that says so.
+bool HasButtons() { return !g_state.routeLine.empty() || g_cfg.waypoints; }
+float NoteHeight(float width) { return g_state.note.text.empty() ? 0.0f : ClearAbove() + DrawPage(NotePage(), ImVec2(), width, nullptr).y; }
+float ButtonsHeight(float width) { return (HasButtons() ? ClearAbove() + ImGui::GetTextLineHeight() : 0.0f) + NoteHeight(width); }
 
 // What the player has to know about the picked route besides where it leads.
 std::vector<const char*> RouteWarnings()
@@ -861,33 +1153,31 @@ std::vector<const char*> RouteWarnings()
 bool WarningsHaveALine(float width)
 {
     const std::vector<const char*> warnings = RouteWarnings();
-    float wide = ClearWidth() + ImGui::GetStyle().ItemSpacing.x + ImGui::CalcTextSize(g_state.routeLine.c_str()).x;
+    const float apart = ImGui::GetStyle().ItemSpacing.x;
+    float wide = ButtonWidth(kClear) + apart + ImGui::CalcTextSize(g_state.routeLine.c_str()).x;
+    if (g_cfg.waypoints)
+        wide += ButtonWidth(kSetWaypoints) + apart;
+    if (!g_state.note.text.empty())
+        wide += ImGui::CalcTextSize(g_state.note.text.c_str()).x + apart;
     for (const char* const warning : warnings)
-        wide += ImGui::GetStyle().ItemSpacing.x + ImGui::CalcTextSize(warning).x;
+        wide += apart + ImGui::CalcTextSize(warning).x;
     return !warnings.empty() && wide > width;
-}
-
-// Text that ends in dots where the room does. True if it does.
-bool CutText(const char* text)
-{
-    const ImVec2 at = ImGui::GetCursorScreenPos(), size = ImGui::CalcTextSize(text);
-    const float room = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-    if (size.x <= room) {
-        ImGui::TextUnformatted(text);
-        return false;
-    }
-    ImGui::Dummy(ImVec2(room, size.y));
-    ImGui::RenderTextEllipsis(ImGui::GetWindowDrawList(), at, ImVec2(at.x + room, at.y + size.y), at.x + room, at.x + room, text, nullptr, &size);
-    return true;
 }
 
 void RouteLine(const Frame& frame)
 {
     const State& s = g_state;
+    const auto note = [&s] {
+        if (s.note.text.empty())
+            return;
+        NoteText(s.note);
+        ImGui::SameLine();
+    };
     if (s.routeLine.empty()) {
+        note();
         ImGui::PushStyleColor(ImGuiCol_Text, style::Dim);
-        if (CutText(kNoRoute))
-            ImGui::SetItemTooltip("%s", kNoRoute);
+        if (CutText(NoRoute(frame)))
+            ImGui::SetItemTooltip("%s", NoRoute(frame));
         ImGui::PopStyleColor();
         return;
     }
@@ -911,6 +1201,11 @@ void RouteLine(const Frame& frame)
     const float warned = ImGui::GetItemRectMax().x;
     ClearButton(frame, s.reporting);  // before the line that may end in dots, not before the warnings, which may not
     ImGui::SameLine();
+    if (g_cfg.waypoints) {
+        WaypointsButton(frame, s.reporting);
+        ImGui::SameLine();
+    }
+    note();
     const bool cut = CutText(s.routeLine.c_str());
     if (!s.wayLine.empty() || cut)
         ImGui::SetItemTooltip("%s%s%s", cut ? s.routeLine.c_str() : "", cut && !s.wayLine.empty() ? "\n" : "", s.wayLine.c_str());
@@ -933,10 +1228,11 @@ float DrawLegend(const Frame& frame, ImVec2 corner, float width, bool column, Im
 {
     const State& s = g_state;
     const float u = frame.scale, line = ImGui::GetTextLineHeight(), sign = 26.0f * u, apart = 18.0f * u;
-    enum Sign { kHere, kGate, kHole, kOther, kClosed, kUnknown };
+    enum Sign { kHere, kGate, kHole, kOther, kThere, kClosed, kUnknown };
     const struct { bool there; Sign sign; const char* text; } entries[] = {
         {s.pilotSystem >= 0, kHere, "you are here"}, {s.gates > 0, kGate, "jump gate"},       {s.holes > 0, kHole, "jump hole"},
-        {s.others > 0, kOther, "another way"},       {s.closed > 0, kClosed, "closed to you"}, {s.faint > 0, kUnknown, "not visited"}};
+        {s.others > 0, kOther, "another way"},       {!s.dashed.empty(), kThere, "first, to buy"},
+        {s.closed > 0, kClosed, "closed to you"},    {s.faint > 0, kUnknown, "not visited"}};
     float widest = 0.0f;
     for (const auto& entry : entries)
         if (entry.there)
@@ -961,6 +1257,7 @@ float DrawLegend(const Frame& frame, ImVec2 corner, float width, bool column, Im
             case kGate: DrawConnection(canvas, ends, 2, fl::JumpKind::Gate, false, 1.0f, u); break;
             case kHole: DrawConnection(canvas, ends, 2, fl::JumpKind::Hole, false, 1.0f, u); break;
             case kOther: DrawConnection(canvas, ends, 2, fl::JumpKind::Other, false, 1.0f, u); break;
+            case kThere: DashedWay(canvas, ends, 2, u); break;
             case kClosed: ClosedMark(canvas, middle, u); break;
             case kUnknown: canvas->AddCircleFilled(middle, kFaintDot * u, Ink(style::Dim, 0.7f)); break;
             }
@@ -988,13 +1285,21 @@ void Column(const Frame& frame, ImVec2 tab, ImDrawList* canvas)
     float y = corner.y;
     if (s.showRoute) {
         ImGui::PushID("route");
-        y += DrawPage(s.routePage, corner, width, canvas, end.y - corner.y, &frame).y + apart;
+        y += DrawPage(s.routePage, corner, width, canvas, end.y - corner.y, &frame).y;
         ImGui::PopID();
-        if (!s.routeLine.empty()) {
-            ImGui::SetCursorScreenPos(ImVec2(corner.x, std::floor(y - apart + ClearAbove())));
-            ClearButton(frame, s.logNames);
-            y += ClearAbove() + ImGui::GetTextLineHeight();
+        if (HasButtons()) {
+            ImGui::SetCursorScreenPos(ImVec2(corner.x, std::floor(y + ClearAbove())));
+            if (!s.routeLine.empty())
+                ClearButton(frame, s.logNames);
+            if (!s.routeLine.empty() && g_cfg.waypoints)
+                ImGui::SameLine();
+            if (g_cfg.waypoints)
+                WaypointsButton(frame, s.logNames);
         }
+        y += ButtonsHeight(width);
+        if (!s.note.text.empty())
+            DrawPage(NotePage(), ImVec2(corner.x, std::floor(y - NoteHeight(width) + ClearAbove())), width, canvas);
+        y += apart;
         rule(y - apart * 0.5f);
     }
     DrawPage(s.systemPage, ImVec2(corner.x, y), width, canvas, end.y - y, &frame);
@@ -1054,15 +1359,28 @@ void DrawMap(const Frame& frame)
 {
     State& s = g_state;
     TakeTestRoute(frame);
+    if (frame.shared->markSystem >= 0 || frame.tabFrames == 1)
+        s.asked = std::exchange(frame.shared->markSystem, -1);
 
+    const bool news = FollowWaypointsNote(frame, kTabMap, &s.note);
     const ImVec2 avail = ImGui::GetContentRegionAvail(), room(std::floor(avail.x), std::floor(avail.y));
     const fl::Index* const index = frame.index;
     if (s.builtFor != index || s.knownVersion != frame.knownVersion || s.room.x != room.x || s.room.y != room.y || s.onPicture != (frame.mapPicture != 0) ||
         s.routeGood != frame.shared->routeGood || s.routeFrom != frame.shared->routeFrom || s.routeTo != frame.shared->routeTo || s.routeWay != frame.shared->routeWay ||
         s.routeByGates != frame.shared->routeByGates || s.routeNote != frame.shared->routeNote ||
-        s.routeJumps != frame.shared->routeJumps || s.smuggled != IsRun(frame)) {
+        s.routeJumps != frame.shared->routeJumps || s.smuggled != IsRun(frame) || (news && !s.plan.beside)) {
         LayOut(frame, room);
         PointAt(frame, -1);
+    } else {
+        const bool dashed = !s.dashed.empty();
+        ListWaypoints(frame);  // the pilot may have come to another system
+        const bool changes = dashed == s.dashed.empty();  // the legend
+        if (changes && !s.plan.beside) {
+            LayOut(frame, room);
+            PointAt(frame, -1);
+        } else if (changes || news) {
+            PointAt(frame, s.pointedAt);  // the legend and the note take room from what stands between them
+        }
     }
     const ImVec2 size = s.size;
     if (size.x < 60.0f || size.y < 60.0f)
@@ -1092,6 +1410,7 @@ void DrawMap(const Frame& frame)
         canvas->AddImage(frame.mapPicture, corner, end, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f),
                          Ink(ImVec4(kPictureLight, kPictureLight, kPictureLight, 1.0f)));
     DrawLines(frame, canvas, corner);
+    DrawWayThere(frame, canvas, corner);
     DrawPlates(canvas, corner, false);
     DrawWay(frame, canvas, corner);
     DrawPlates(canvas, corner, true);

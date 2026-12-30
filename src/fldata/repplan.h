@@ -125,8 +125,8 @@ struct Stake {
     bool nearHostile = false;
     // How many of its ships destroyed would make it hostile; 0 if it is, -1 if that never would.
     int shipsToHostile = -1;
-    // The bases it owns that the pilot knows. Of a faction that is not hostile, only those the story
-    // has not closed: there its regard decides nothing for now.
+    // The bases it owns that the pilot knows and can land at (landing.h). Of a faction that is not hostile, only
+    // those the story has not closed: there its regard decides nothing for now.
     std::vector<int> bases;
     std::vector<int> markets;  // those of them that trade in something the pilot has in the hold
     std::vector<int> goods;    // what that is

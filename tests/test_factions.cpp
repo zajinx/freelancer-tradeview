@@ -205,8 +205,8 @@ TEST(index_names_the_factions)
 TEST(index_knows_who_owns_each_base)
 {
     const fl::Index& index = MiniIndex();
-    CHECK_EQ(index.baseOwner.size(), size_t(4));
-    if (index.baseOwner.size() == 4) {
+    CHECK_EQ(index.baseOwner.size(), size_t(7));
+    if (index.baseOwner.size() == 7) {
         CHECK_EQ(index.baseOwner[0], 0);   // the navy
         CHECK_EQ(index.baseOwner[1], 1);   // the police, "LI_P_GRP" in the file
         CHECK_EQ(index.baseOwner[2], -1);  // names a faction that does not exist
@@ -259,11 +259,11 @@ TEST(index_builds_without_any_faction_data)
     fl::Index index;
     std::string error;
     CHECK(fl::BuildIndex(InstallWithout("no-initialworld", "InitialWorld.ini"), &index, &error));
-    CHECK_EQ(index.universe.bases.size(), size_t(4));
+    CHECK_EQ(index.universe.bases.size(), size_t(7));
     CHECK(index.factions.factions.empty());
     CHECK(index.factionNames.empty());
     // The lists that go with bases, systems and goods still have an entry for each.
-    CHECK(index.baseOwner == (std::vector<int>{-1, -1, -1, -1}));
+    CHECK(index.baseOwner == std::vector<int>(7, -1));
     CHECK_EQ(index.systemFactions.size(), size_t(5));
     CHECK_EQ(index.goodScans.size(), index.goods.goods.size());
     CHECK(Warnings(index.warnings, "InitialWorld.ini") >= 1);

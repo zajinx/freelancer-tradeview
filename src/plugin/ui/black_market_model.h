@@ -40,9 +40,11 @@ struct Asker {
 
     bool WaysKnown() const;  // somebody can say how watched a way is
 };
-Asker MakeAsker(const fl::Index& index, const fl::PatrolMap* patrols, const fl::Known* known, const fl::Situation* pilot);
+// `asked`: Frame::asked.
+Asker MakeAsker(const fl::Index& index, const fl::PatrolMap* patrols, const fl::Known* known, const fl::Situation* pilot,
+                const fl::AskedPrices* asked = nullptr);
 
-// Whether a run can begin at a base: it lets this pilot in, or the pilot is docked there now.
+// Whether a run can begin at a base: it lets this pilot in, or the pilot is docked there now, whatever leads there.
 bool TakesIn(const Asker& asker, int base);
 // Whether a run can end there. A base that is hostile, or closed by the story, takes nobody back who has left
 // it, and the load of a run has to be fetched: that the pilot is docked there now changes nothing.
@@ -78,7 +80,8 @@ std::string FencesHeading(const Asker& asker, const fl::Contraband& contraband);
 std::string FencesFoot(const fl::Contraband& contraband, size_t shown);
 
 // One particular run, whether or not it is among the best. False if it cannot be: the good is not
-// traded that way, or one of the bases is not known to the pilot. Its ways may still be none.
+// traded that way, no ship can land where it ends, or one of the bases is not known to the pilot. Its ways may
+// still be none. Where it begins is not asked for a landing: the pilot may have been docked there, and have left.
 bool FindRun(const Asker& asker, int good, int buyBase, int sellBase, fl::RunOffer* out);
 
 // Why there is nothing in Offers::open, or nothing in it that is worth the risk. Empty if there is.

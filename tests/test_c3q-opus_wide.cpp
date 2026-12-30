@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "fldata/format.h"
+#include "fldata/exposure.h"
 #include "fulldata.h"
 #include "page_window.h"
 
@@ -214,6 +215,122 @@ TEST(page_wide_the_buttons_that_clear_the_map_are_in_sight)
         window.Draw();
     }
     index = Mini();
+}
+
+// Pilots of every kind, with every base of the game in their lists: next to no money or more than anybody has, a hold that is the
+// smallest, the largest that is sold (275) or far larger, full or empty, docked at the base with the longest name; and one who has
+// been nowhere. In the window as it opens on a screen of Full HD and on one of 2560 by 1600 no column goes or is cut for any of them.
+TEST(page_wide_no_pilot_loses_a_column)
+{
+    const fl::Index* const index = fulldata::Install();
+    if (index == nullptr)
+        return;
+    static fl::PatrolMap patrols;
+    fl::LoadPatrols(*index, &patrols);
+    fl::Known nothing;
+    nothing.systems.assign(index->universe.systems.size(), 0);
+    nothing.bases.assign(index->universe.bases.size(), 0);
+    nothing.jumps.assign(index->universe.jumps.size(), 0);
+    const int far = static_cast<int>(std::max_element(index->baseNames.begin(), index->baseNames.end(), [](const std::string& a, const std::string& b) { return a.size() < b.size(); }) - index->baseNames.begin());
+    const struct {
+        const char* who;
+        int hold;
+        double money;
+        bool full, docked, beenAnywhere;
+    } pilots[] = {{"no money to speak of, the smallest hold", 20, 70.0, false, true, true},
+                  {"the largest hold, full", 275, 5000.0, true, true, true},
+                  {"the largest hold and all the money", 275, 999999999.0, false, false, true},
+                  {"a hold nobody has", 5000, 999999999.0, false, true, true},
+                  {"been nowhere", 20, 2000.0, false, false, false}};
+    int version = 95000;
+    for (const float scale : {1.0f, 1600.0f / 1080.0f})
+        for (const auto& one : pilots) {
+            fl::Situation pilot = fl::MakeSituation(*index, fl::Pilot());
+            pilot.name = "Somebody";
+            pilot.rank = 90;
+            pilot.hold = one.hold;
+            pilot.money = one.money;
+            pilot.system = index->universe.bases[static_cast<size_t>(far)].system;
+            pilot.base = one.docked ? far : -1;
+            if (one.full) {
+                pilot.cargo.push_back({index->goods.FindGood("commodity_gold"), one.hold});
+                pilot.cargoUnits = one.hold;
+            }
+            const float width = std::floor(ui::kWindowWidth * scale), height = std::floor(ui::kWindowHeight * scale);
+            const auto show = [&](Window& window) {
+                window.frame.index = index;
+                window.frame.pilot = &pilot;
+                window.frame.patrols = &patrols;
+                window.frame.known = one.beenAnywhere ? nullptr : &nothing;
+                window.frame.visited = window.frame.known;
+                window.frame.knownVersion = ++version;
+                window.Draw(4);
+            };
+            // The pages keep what they have worked out, and "Start in" its system by number: whoever comes next in the small index
+            // must not be asked for one of the game's. (The plugin has one index for as long as it runs.)
+            static fl::Situation nobody = fl::MakeSituation(Mini(), fl::Pilot());
+            nobody.hold = 100;
+            const auto leave = [&](Window& window) {
+                window.frame.index = &Mini();
+                window.frame.pilot = &nobody;
+                window.frame.known = window.frame.visited = nullptr;
+                window.frame.patrols = nullptr;
+                window.frame.knownVersion = ++version;
+                window.frame.tabFrames = 0;
+                window.Click("ui: 'My ship' button");
+                window.Draw(4);
+            };
+            std::string told;
+            {
+                Window window(ui::DrawTradeRoutes, width, height);
+                const GameLook look(&window, scale);
+                show(window);
+                window.Click("ui: 'Look anywhere' button");  // where nothing starts in the pilot's own system
+                for (const bool both : {false, true}) {
+                    window.frame.tabFrames = 0;
+                    stand_ins::Logged().clear();
+                    const std::string text = Flat(window.Draw(4));
+                    std::string columns;
+                    for (const std::string& line : stand_ins::Logged())
+                        if (line.find(" columns in ") != std::string::npos)
+                            columns = line;
+                    if (one.beenAnywhere)
+                        CHECK(Has(columns, both ? ": 11 of 11 columns in " : ": 10 of 10 columns in ") && Has(columns, ", 0 of them cut; left out: none"));
+                    else
+                        CHECK(Has(text, "You have not"));
+                    told += (told.empty() ? "" : "; ") + (columns.empty() ? "no table" : columns.substr(4, columns.find(" columns") - 4));
+                    CHECK(window.Click("ui: 'Round trip' box"));
+                }
+                leave(window);
+            }
+            // Black Market: the runs in sight, one after another, each with its table of ways.
+            Window window(ui::DrawBlackMarket, width, height);
+            const GameLook look(&window, scale);
+            show(window);
+            std::vector<std::string> rows;
+            for (const std::string& line : stand_ins::Logged())
+                if (line.find("ui: black market: row '") == 0 && line.find(" > ") != std::string::npos)
+                    rows.push_back(line.substr(0, line.find(" centre at ")));
+            int tables = 0;
+            for (const std::string& row : rows) {
+                CHECK(window.Click(row));
+                const ImGuiTable* const ways = TableWith("Scanned in");
+                if (ways == nullptr)
+                    continue;
+                ++tables;
+                CHECK_EQ(Cut("Scanned in"), std::string());
+                CHECK_EQ(OutOfReach(*ways), 0.0f);
+                float x = 0.0f, y = 0.0f;
+                CHECK(Window::PlaceOf("ui: black market: button 'Show on map'", &x, &y) && x < width && y < height);
+            }
+            CHECK_EQ(tables, static_cast<int>(rows.size()));
+            std::printf("    %.2f, %s: %s; %d runs of Black Market\n", scale, one.who, told.c_str(), tables);
+            const std::string says = Said("ui: black market: list says: ");
+            if (rows.empty())
+                std::printf("        its list says: %s\n", says.c_str());
+            CHECK(!rows.empty() || says != "(no such line)");
+            leave(window);
+        }
 }
 
 }  // namespace

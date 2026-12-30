@@ -214,8 +214,12 @@ bool LoadIni(const std::filesystem::path& path, IniFile* out, std::string* error
             *error = "cannot open " + path.u8string();
         return false;
     }
-    std::string bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-    if (stream.bad()) {
+    // Its size first: a read that fails on the way must not pass for the end of a shorter file.
+    stream.seekg(0, std::ios::end);
+    const std::streamoff size = stream.tellg();
+    stream.seekg(0, std::ios::beg);
+    std::string bytes(size > 0 ? static_cast<size_t>(size) : 0, '\0');
+    if (size < 0 || !stream.read(bytes.data(), static_cast<std::streamsize>(size))) {
         if (error != nullptr)
             *error = "cannot read " + path.u8string();
         return false;

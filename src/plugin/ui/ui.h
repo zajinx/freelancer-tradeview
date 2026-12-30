@@ -6,8 +6,9 @@
 #include <vector>
 
 #include "imgui.h"
-namespace fl { struct Index; struct Known; struct Situation; struct Lore; struct RepRules; struct PatrolMap; struct Mention; }
-namespace tv::data { struct Career; struct History; }
+#include "live/waypoints_run.h"
+namespace fl { struct Index; class AskedPrices; struct Known; struct Situation; struct Lore; struct RepRules; struct PatrolMap; struct Mention; struct Modules; }
+namespace tv::data { struct Career; struct Economy; struct History; struct PricesSet; }
 
 namespace tv::ui {
 
@@ -16,7 +17,24 @@ namespace tv::ui {
 // wide enough for every column of Trade Routes with the longest names there are.
 constexpr float kWindowWidth = 1140.0f, kWindowHeight = 660.0f;
 
-enum Tab { kTabRoutes, kTabStations, kTabItems, kTabMap, kTabReputation, kTabBlackMarket, kTabLog, kTabDiagnostics };
+enum Tab { kTabRoutes, kTabStations, kTabItems, kTabMap, kTabReputation, kTabBlackMarket, kTabLog, kTabMarket, kTabDiagnostics };
+
+// What the map draws, for telling whether it is still the same.
+struct Drawn {
+    int good = -1, from = -1, to = -1;
+    std::vector<int> way, jumps;
+
+    bool operator==(const Drawn& other) const
+    {
+        return good == other.good && from == other.from && to == other.to && way == other.way && jumps == other.jumps;
+    }
+};
+
+// What came of a press that had to do with the game's waypoints, in words. Empty: nothing to say.
+struct WaypointsNote {
+    std::string text;
+    bool warns = false;
+};
 
 // What one tab hands to another. Everything is -1 while there is nothing to hand over.
 struct Shared {
@@ -46,7 +64,16 @@ struct Shared {
     int showSystem = -1;  // Stations: the bases of this system
     int showGood = -1;  // Items: this good's page
     int showFaction = -1;  // Reputation: this faction (Factions::factions)
+    int markSystem = -1;  // Map: this system, until the pointer is on another or the map is left
     int showTab = -1;
+    // Between the Map's button "Set waypoints" and the running game, and what the pages say of it (ui_common.h has the functions).
+    live::GameWaypoints waypoints;
+    int waypointsOf = kNobody;       // whose way was handed over last, as in routeOwner
+    std::string waypointsFirst;      // the base it leads to before what the map draws begins; empty: it begins with that
+    int waypointsAskedOn = kTabMap;  // the page the last button was pressed on: it says what came of it
+    WaypointsNote note;              // that page's, about what the map drew then
+    Drawn noteFor;
+    bool noteOfSet = false;          // that they were set
 };
 
 struct Frame {
@@ -56,12 +83,22 @@ struct Frame {
     int knownVersion;            // changes whenever a newer save game has been read (known, pilot and story alike)
     const fl::Situation* pilot;  // who is flying, where and in what, as of the newest save; null if no save could be read
     int storyReached;            // how far into the story the pilot is (fl::StoryReached); -1 if not known
+    bool storyPath;              // the story is showing them the way to its next meeting, as of the same save
     const fl::Lore* lore;        // rumours and news; null until they have been read
     const data::Career* career;  // every save, for the log; null until they have been read
     // What the career adds up to: flights, ledger, standings over time (data/memory.h). Null until it
     // has been worked out; without any save it is there and empty. Its version says when it has changed.
     // It may be another one in the next frame, so keep no pointer into it.
     const data::History* history;
+    // The living market (data/economy.h), and what came of setting its prices in the game: null as long as nothing has been
+    // worked out, or told. As with the history, keep no pointer into them.
+    const data::Economy* economy;
+    const data::PricesSet* pricesSet;
+    // What the traders ask now where that is not what the game's files say (data::GetPricesInForce decides); null: the files' prices
+    // everywhere. For fl::PriceNow and whatever has an `asked`. What a page has reckoned with it is to be reckoned anew when the version
+    // is another. As with the history, keep no pointer into it beyond that.
+    const fl::AskedPrices* asked;
+    int askedVersion;
     // For the Reputation and the Black Market page (data/page_data.h). Null until each has been read,
     // the same for the rest of the session after that; empty, never null, where it could not be read.
     const fl::RepRules* repRules;              // what moves a standing, who sells bribes and has jobs
@@ -74,6 +111,7 @@ struct Frame {
     ImTextureID mapPicture;      // the picture behind the game's own universe map (square); 0 if there is none
     int tabFrames;               // frames this tab's contents have been drawn since it was last brought up (1 on the first)
     bool diagnostics;            // log what happened and where the controls are, for tests and for reading the log
+    const fl::Modules* modules;  // which levels of the ship's computer are aboard, and so which pages are off (tabs.h); null: none is
 };
 
 // The route picked in Trade Routes, as other tabs see it in Shared, brought up to date with the
@@ -86,6 +124,8 @@ void KeepPickedRouteCurrent(const Frame& frame);
 // Empties the map at the player's word: what it draws goes, a run of Black Market too, and the route picked in Trade
 // Routes is let go of, so that it does not come up from underneath.
 void ClearTheMap(const Frame& frame);
+// Lets go of the route picked in Trade Routes, if there is one, and takes it off the map if it is there.
+void LetGoOfPickedRoute(const Frame& frame);
 
 // The same for the run that Black Market has put on the map, by the way that was chosen for it. Call
 // it before the other: a run that is let go of leaves the map to the route picked in Trade Routes.
@@ -98,5 +138,6 @@ void DrawMap(const Frame& frame);
 void DrawReputation(const Frame& frame);
 void DrawBlackMarket(const Frame& frame);
 void DrawLog(const Frame& frame);
+void DrawMarket(const Frame& frame);
 
 }  // namespace tv::ui

@@ -1,8 +1,8 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Builds TradeView from the sources beside this script and packs build\release\TradeView-<version>.zip,
-    the archive that players download.
+    Builds TradeView from the sources beside this script and packs the two archives that players download:
+    build\release\TradeView-<version>.zip, and TradeView-modules-<version>.zip with the module pack.
 
 .DESCRIPTION
     The DLL in the archive is built here and now. The sources are copied into a new folder,
@@ -19,29 +19,41 @@
         scripts\install.ps1
         third_party\...    what is in the DLL from others, and under which licence
 
-    All of them are in one folder, TradeView-<version>, so that unpacking does not strew them about.
+    The module pack is what lies in pack\TradeView-modules, with the LICENSE beside it:
+
+        README.txt, LICENSE
+        Install modules.bat, Remove modules.bat
+        files\...          the four files that go into the game
+        setup\...          the script behind the two .bat files, and what it goes by
+
+    pack\make_pack.py makes that folder from the tables in it. Here it is asked whether it still would: it makes
+    everything once more, TVModules.dll with it, and each file has to be the one in the folder byte for byte.
+    (That DLL holds the names and descriptions and no code. Its source is in make_pack.py.) This needs Python 3.
+
+    In each archive everything is in one folder of the archive's name, so that unpacking does not strew it about.
     What goes in is a list in this script, so nothing gets in by lying in one of these folders.
     Texts get Windows' line endings in it, for the Notepad of older Windows.
 
-    An archive of the same version that is there already is deleted first. No new one is made, and the
-    reason is said, when
+    Archives of the same version that are there already are deleted first. Both are made or neither. None is
+    made, and the reason is said, when
       - a file is missing;
-      - README.md, README.txt, CMakeLists.txt or the wiki's Version-History.md is about another version;
+      - README.md, one of the two README.txt, CMakeLists.txt or the wiki's Version-History.md is about another version;
       - dist\TradeView.ini has a setting that is only for tests ("test_..." or "live");
       - one of the files still has a place marked "TO FILL IN";
+      - the module pack is not what make_pack.py makes, or that cannot be found out;
       - the build fails, or its DLL has another version;
       - one of the files names whoever is logged in here, this computer, or a folder of it.
 
     PowerShell 7 makes the release, and no other: Windows PowerShell would pack the same files in another way.
     Two archives of the same sources are never the same byte for byte, because the DLL says when it was
-    built. So the SHA-256 that is printed at the end belongs to this one file, and this file is the one to
-    test and to upload:
+    built. So each SHA-256 that is printed at the end belongs to this one file, and these files are the ones to
+    test and to upload. The test takes the second from beside the first:
 
         .\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-<version>.zip
 
 .PARAMETER Trial
-    Packs it although there are places to fill in, under the name TradeView-<version>-trial.zip. For
-    trying the archive out, not for giving it to anybody.
+    Packs them although there are places to fill in, under the names TradeView-<version>-trial.zip and
+    TradeView-modules-<version>-trial.zip. For trying the archives out, not for giving them to anybody.
 
 .EXAMPLE
     .\scripts\make-release.ps1
@@ -69,6 +81,19 @@ $files = [ordered]@{  # the name in the archive, and the file here
     'third_party\d3d8\LICENSE.md'         = 'third_party\d3d8\LICENSE.md'
     'third_party\sqlite\README.txt'       = 'third_party\sqlite\README.txt'
 }
+$modules = [ordered]@{  # the same of the module pack
+    'README.txt'                          = 'pack\TradeView-modules\README.txt'
+    'LICENSE'                             = 'LICENSE'
+    'Install modules.bat'                 = 'pack\TradeView-modules\Install modules.bat'
+    'Remove modules.bat'                  = 'pack\TradeView-modules\Remove modules.bat'
+    'files\EXE\TVModules.dll'             = 'pack\TradeView-modules\files\EXE\TVModules.dll'
+    'files\DATA\equipment\tv_equip.ini'   = 'pack\TradeView-modules\files\DATA\equipment\tv_equip.ini'
+    'files\DATA\equipment\tv_good.ini'    = 'pack\TradeView-modules\files\DATA\equipment\tv_good.ini'
+    'files\DATA\equipment\tv_market.ini'  = 'pack\TradeView-modules\files\DATA\equipment\tv_market.ini'
+    'setup\modules.ps1'                   = 'pack\TradeView-modules\setup\modules.ps1'
+    'setup\lines.tsv'                     = 'pack\TradeView-modules\setup\lines.tsv'
+    'setup\modules.tsv'                   = 'pack\TradeView-modules\setup\modules.tsv'
+}
 function Read-Text([string]$File) { return $latin1.GetString([IO.File]::ReadAllBytes((Join-Path $root $File))) }
 
 # --- the version ------------------------------------------------------------------------------------
@@ -83,7 +108,7 @@ $parts = foreach ($part in 'MAJOR', 'MINOR', 'PATCH') {
 # Whatever goes wrong from here on, nobody shall find an older archive under this name and take it for the new one.
 $release = Join-Path $root 'build\release'
 New-Item -ItemType Directory -Force $release | Out-Null
-foreach ($old in "TradeView-$version.zip", "TradeView-$version-trial.zip") {
+foreach ($old in "TradeView-$version.zip", "TradeView-$version-trial.zip", "TradeView-modules-$version.zip", "TradeView-modules-$version-trial.zip") {
     if (Test-Path -LiteralPath (Join-Path $release $old)) { Remove-Item -LiteralPath (Join-Path $release $old) -Force }
 }
 
@@ -91,12 +116,14 @@ if (($parts -join '.') -ne $version) { throw "src\plugin\version.h contradicts i
 
 # --- everything there, and all of one version? -------------------------------------------------------
 $says = [ordered]@{  # where each of them says its version; the first place counts
-    'README.md'                    = '(?m)^\*\*Version (\d+\.\d+\.\d+)\.\*\*'
-    'docs\release\README.txt'      = '\ATradeView (\d+\.\d+\.\d+)\r?\n'
-    'docs\wiki\Version-History.md' = '(?m)^## (\d+\.\d+\.\d+)'
-    'CMakeLists.txt'               = '(?m)^project\(TradeView VERSION (\d+\.\d+\.\d+)'
+    'README.md'                         = '(?m)^\*\*Version (\d+\.\d+\.\d+)\.\*\*'
+    'docs\release\README.txt'           = '\ATradeView (\d+\.\d+\.\d+)\r?\n'
+    'pack\TradeView-modules\README.txt' = '\ATradeView modules (\d+\.\d+\.\d+)\r?\n'
+    'docs\wiki\Version-History.md'      = '(?m)^## (\d+\.\d+\.\d+)'
+    'CMakeLists.txt'                    = '(?m)^project\(TradeView VERSION (\d+\.\d+\.\d+)'
 }
-$needed = @($files.Values | Where-Object { $_ }) + @($says.Keys) + 'scripts\build.ps1' | Select-Object -Unique
+$readmes = 'docs\release\README.txt', 'pack\TradeView-modules\README.txt'
+$needed = @($files.Values | Where-Object { $_ }) + @($modules.Values) + @($says.Keys) + 'scripts\build.ps1', 'pack\make_pack.py' | Select-Object -Unique
 $missing = @($needed | Where-Object { -not (Test-Path -LiteralPath (Join-Path $root $_) -PathType Leaf) })
 if ($missing.Count -gt 0) { throw "No release without these files: $($missing -join ', ')." }
 $others = foreach ($file in $says.Keys) {
@@ -104,29 +131,37 @@ $others = foreach ($file in $says.Keys) {
     if (-not $match.Success) { "  $file does not say its version where it is looked for" }
     elseif ($match.Groups[1].Value -ne $version) { "  $file is about version $($match.Groups[1].Value)" }
 }
-# In README.txt every version is this one. What it says about earlier ones would be forgotten at the next release.
-$others = @($others) + @([regex]::Matches((Read-Text 'docs\release\README.txt'), '\b\d+\.\d+\.\d+\b') | ForEach-Object { $_.Value } |
-        Where-Object { $_ -ne $version } | Select-Object -Unique | ForEach-Object { "  docs\release\README.txt names version $_" }) | Where-Object { $_ }
+# In a README.txt every version is this one. What it says about earlier ones would be forgotten at the next release.
+$others = @($others) + @(foreach ($file in $readmes) {
+        [regex]::Matches((Read-Text $file), '\b\d+\.\d+\.\d+\b') | ForEach-Object { $_.Value } |
+            Where-Object { $_ -ne $version } | Select-Object -Unique | ForEach-Object { "  $file names version $_" } }) | Where-Object { $_ }
 if ($others) { throw "src\plugin\version.h says $version, but`n$($others -join "`n")" }
 
 $testing = @([regex]::Matches((Read-Text 'dist\TradeView.ini'), '(?mi)^[ \t]*(test_\w*|live)[ \t]*=') | ForEach-Object { $_.Groups[1].Value })
 if ($testing) { throw "dist\TradeView.ini has what is only for tests: $($testing -join ', ')." }
 
 # --- what goes in, as it goes in ----------------------------------------------------------------------
-$contents = [ordered]@{}
+$archives = [ordered]@{ "TradeView-$version" = $files; "TradeView-modules-$version" = $modules }
+$contents = @{}  # by the names as they stand in the archives, folder and all
 $times = @{}
-foreach ($name in $files.Keys) {
-    $contents[$name] = $null
-    if (-not $files[$name]) { continue }
-    $contents[$name] = $latin1.GetBytes([regex]::Replace((Read-Text $files[$name]), '(?<!\r)\n', "`r`n"))
-    $times[$name] = (Get-Item -LiteralPath (Join-Path $root $files[$name])).LastWriteTime
+$from = [ordered]@{}
+foreach ($folder in $archives.Keys) {
+    foreach ($name in $archives[$folder].Keys) {
+        $file = $archives[$folder][$name]
+        if (-not $file) { continue }
+        $from["$folder\$name"] = $file
+        $text = Read-Text $file
+        if ($name -notlike '*.dll') { $text = [regex]::Replace($text, '(?<!\r)\n', "`r`n") }
+        $contents["$folder\$name"] = $latin1.GetBytes($text)
+        $times["$folder\$name"] = (Get-Item -LiteralPath (Join-Path $root $file)).LastWriteTime
+    }
 }
+$dll = "TradeView-$version\$dll"
 
 $mark = 'TO FILL IN'
-$open = foreach ($name in $contents.Keys) {
-    if (-not $files[$name]) { continue }
+$open = foreach ($name in $from.Keys) {
     $count = [regex]::Matches($latin1.GetString($contents[$name]), $mark).Count
-    if ($count -gt 0) { "  $($files[$name]): $count" }
+    if ($count -gt 0) { "  $($from[$name]): $count" }
 }
 if ($open -and -not $Trial) { throw "These files still have places marked '$mark':`n$($open -join "`n")`nFill them in first. To try the archive out before that, add -Trial." }
 
@@ -160,8 +195,15 @@ function Test-Personal([string]$Name) {
     }
     return $found
 }
-$found = foreach ($name in $contents.Keys) { if ($files[$name]) { Test-Personal $name } }
+$found = foreach ($name in $from.Keys) { Test-Personal $name }
 if ($found) { throw "These files are not fit to be published:`n$($found -join "`n")" }
+
+# --- the module pack: what its generator makes? ---------------------------------------------------------
+$python = Get-Command python, py -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $python) { throw 'No archive was made: Python 3 is not there, and pack\make_pack.py has to say whether the module pack is what it makes.' }
+$said = & $python.Source (Join-Path $root 'pack\make_pack.py') --check *>&1 | Out-String
+if ($LASTEXITCODE -ne 0) { throw "No archive was made. $($said.Trim())" }
+Write-Host $said.Trim()
 
 # --- the DLL, built from the sources that are here -----------------------------------------------------
 # In a folder of its own and from nothing: a build that goes on from an earlier one goes by the times of the files,
@@ -187,32 +229,35 @@ $times[$dll] = (Get-Item -LiteralPath $built).LastWriteTime
 $found = Test-Personal $dll
 if ($found) { throw "The DLL is not fit to be published:`n$($found -join "`n")" }
 
-# --- the archive ------------------------------------------------------------------------------------
-$zip = Join-Path $release "TradeView-$version$(if ($Trial) { '-trial' }).zip"
-$new = "$zip.new"  # takes the name only when it is complete
+# --- the archives -----------------------------------------------------------------------------------
+$zips = [ordered]@{}
+foreach ($folder in $archives.Keys) { $zips[$folder] = Join-Path $release "$folder$(if ($Trial) { '-trial' }).zip" }
 try {
-    $stream = [IO.File]::Create($new)
-    try {
-        $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
+    foreach ($folder in $archives.Keys) {
+        $stream = [IO.File]::Create("$($zips[$folder]).new")  # they take their names only when both are complete
         try {
-            foreach ($name in $contents.Keys) {
-                $entry = $archive.CreateEntry("TradeView-$version/" + $name.Replace('\', '/'), [IO.Compression.CompressionLevel]::Optimal)
-                $entry.LastWriteTime = [DateTimeOffset]$times[$name]
-                $into = $entry.Open()
-                try { $into.Write($contents[$name], 0, $contents[$name].Length) } finally { $into.Dispose() }
-            }
-        } finally { $archive.Dispose() }
-    } finally { $stream.Dispose() }
-    Move-Item -LiteralPath $new -Destination $zip
+            $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
+            try {
+                foreach ($name in $archives[$folder].Keys) {
+                    $entry = $archive.CreateEntry("$folder/" + $name.Replace('\', '/'), [IO.Compression.CompressionLevel]::Optimal)
+                    $entry.LastWriteTime = [DateTimeOffset]$times["$folder\$name"]
+                    $into = $entry.Open()
+                    try { $into.Write($contents["$folder\$name"], 0, $contents["$folder\$name"].Length) } finally { $into.Dispose() }
+                }
+            } finally { $archive.Dispose() }
+        } finally { $stream.Dispose() }
+    }
+    foreach ($zip in $zips.Values) { Move-Item -LiteralPath "$zip.new" -Destination $zip }
 } catch {
-    Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue
+    foreach ($zip in $zips.Values) { Remove-Item -LiteralPath "$zip.new", $zip -Force -ErrorAction SilentlyContinue }
     throw "No archive was made, because packing failed: $($_.Exception.Message)"
 }
 Remove-Item -LiteralPath $source -Recurse -Force
 
-Write-Host ''
-Write-Host "In the folder TradeView-${version}:"
-foreach ($name in $contents.Keys) { Write-Host ('  {0,10:N0}  {1}' -f $contents[$name].Length, $name) }
+foreach ($folder in $archives.Keys) {
+    Write-Host "`nIn the folder ${folder}:"
+    foreach ($name in $archives[$folder].Keys) { Write-Host ('  {0,10:N0}  {1}' -f $contents["$folder\$name"].Length, $name) }
+}
 if ($open) { Write-Warning "A trial, not for publishing: there are places marked '$mark' in`n$($open -join "`n")" }
 
 # Not in the archive, but public with the source.
@@ -223,7 +268,5 @@ $notes = foreach ($file in @(Get-Item -LiteralPath (Join-Path $root 'README.md')
     if ($places + $pictures -gt 0) { "  $($file.FullName.Substring($root.Length + 1)): $places to fill in, $pictures notes about pictures" }
 }
 if ($notes) { Write-Warning "Before the source is published, look at these:`n$($notes -join "`n")" }
-Write-Host ''
-Write-Host "Packed $zip with PowerShell $($PSVersionTable.PSVersion)"
-Write-Host 'Its SHA-256, to be published beside it:'
-Write-Host (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+Write-Host "`nPacked with PowerShell $($PSVersionTable.PSVersion). The SHA-256 is to be published beside each:"
+foreach ($zip in $zips.Values) { Write-Host "$zip`n  $((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash)" }

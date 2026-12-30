@@ -4,16 +4,19 @@
 // therefore shows that table and declarations agree, and comparing this DLL's export list with
 // the real one's shows that both are the game's.
 //
-// Built a second time with TV_WITHOUT_INSPECTCASH, where one function is missing.
+// Built a second time with TV_WITHOUT_INSPECTCASH, where that function is missing, and ReturnBestPath as well.
 
 #include "fake_game.h"
 
 #include <cstring>
 
 #define TV_GAME_API __declspec(dllexport)
-#include "live/game_decls.h"
+#define TV_COMMON_API __declspec(dllimport)
+#include "live/economy_decls.h"  // and game_decls.h; SinglePlayer comes from common.dll, as in the game
+#include "live/waypoints_decls.h"
 
-__declspec(dllimport) bool __cdecl SinglePlayer();  // from common.dll, as in the game
+extern "C" __declspec(dllimport) FakeMarketGood* __cdecl FakeMarketFind(unsigned base, unsigned good);
+extern "C" __declspec(dllimport) const float* __cdecl FakeMarketOwnPrice(unsigned good);
 
 namespace {
 
@@ -157,6 +160,30 @@ int __cdecl EnumerateCargo(unsigned int const& player, CargoEnumerator& visitor)
     return result;
 }
 
+#ifndef TV_WITHOUT_INSPECTCASH
+// Hands the bytes on to the client, looking at nothing: where the game's own would fault for want of a server, this one notes a bad
+// call. Then what the client does with them.
+int __cdecl ReturnBestPath(unsigned int player, unsigned char* data, int size)
+{
+    Asked("ReturnBestPath");
+    ++g_game.pathCalls;
+    struct Head { unsigned request; int count; unsigned char noWay; } head = {};
+    if (size >= 12)
+        memcpy(&head, data, sizeof(head));
+    if (player != kPilot || !g_game.pilotThere || !::SinglePlayer() || g_game.mission != 0 || size < 12 || head.count < 0 || head.count > 99 ||
+        size != 12 + 20 * head.count || head.noWay != 0) {
+        Bad("ReturnBestPath");
+        return g_game.pathResult;
+    }
+    g_game.waypointCount = head.count;
+    memcpy(g_game.waypoints, data + 12, static_cast<size_t>(head.count) * sizeof(FakeGame::Waypoint));
+    if (head.count > 0)
+        g_game.waypoints[head.count - 1].object = g_game.lastAskedFor;
+    memset(data, 0xDD, static_cast<size_t>(size));  // it has its own copy: whoever called may do with theirs what they like
+    return g_game.pathResult;
+}
+#endif
+
 }  // namespace Player
 
 namespace Reputation {
@@ -218,6 +245,12 @@ int __cdecl GetCommoditiesForSale(unsigned int base, unsigned int* const goods, 
 int __cdecl GetPrice(unsigned int base, unsigned int good, float& price)
 {
     Asked("GetPrice");
+    if (base != 0 && base == g_game.silentBase)
+        return kNotAllowed;
+    if (const FakeMarketGood* const traded = FakeMarketFind(base, good)) {
+        price = traded->price;
+        return 0;
+    }
     for (int i = 0; i < g_game.offerCount; ++i) {
         if (g_game.offers[i].base == base && g_game.offers[i].good == good) {
             price = g_game.offers[i].price;
@@ -226,6 +259,26 @@ int __cdecl GetPrice(unsigned int base, unsigned int good, float& price)
     }
     Bad("GetPrice");  // the game's own function can fault here
     return kNotAllowed;
+}
+
+int __cdecl GetNominalPrice(unsigned int good, float& price)
+{
+    Asked("GetNominalPrice");
+    const float* const own = FakeMarketOwnPrice(good);
+    if (own == nullptr)
+        return kNotAllowed;
+    price = *own;
+    return 0;
+}
+
+int __cdecl GetMinInventory(unsigned int base, unsigned int good, int& leastStock)
+{
+    Asked("GetMinInventory");
+    if (base != 0 && base == g_game.silentBase)
+        return kNotAllowed;
+    const FakeMarketGood* const traded = FakeMarketFind(base, good);
+    leastStock = traded != nullptr ? traded->least : 0;
+    return 0;
 }
 
 }  // namespace Market

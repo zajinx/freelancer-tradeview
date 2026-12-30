@@ -48,6 +48,9 @@
                     and check that the window then has the system's font and no fade.
     -SaveFaults     A shorter run in which every look at the save games fails (test_save_faults in the
                     run's ini) until the test lets one succeed: the tabs must be there all the same.
+    -Locked         A shorter run in which the game's data has two of the six levels of the ship's
+                    computer (tests\fixtures\modules\some) and the pilot the lower of them: the Map
+                    says what it needs, is there once that is bought and says so again once it is sold.
     -Large          A shorter run on a 2560x1600 back buffer instead of one of 1920x1080: the tabs only, for
                     looking at the window at the size it has on a large screen and at what drawing it costs.
 
@@ -67,6 +70,16 @@
                       nogame   no single-player game is running
                       off      the ini does not mention the probe: nothing is looked up or called
                       other    the ini says live = on, which is not a value it knows: likewise nothing
+                      prices   not the probe but the economy's writer: economy = on, every price a quarter up
+                      preview  the same with economy = preview: nothing is set
+                      economy  economy = on as a player has it, and with the ship's memory, which that needs:
+                               the prices made of the saves are set in the game, follow its saves while the
+                               window is closed, the Market tab says so, and Trade Routes and Stations go by them
+                      failing  the same until the game's function that sets a price faults: the pages go back
+                               to the files' prices, and Market says what could not be put back
+                      waypoints  the Map's button "Set waypoints": what the game is handed, when it is
+                               grey, and what Clear takes out again; then a second start in the same
+                               folder with waypoints = off, where the game is not looked at at all
                     off and other also go through the orders in which keys can be pressed and let go,
                     hundreds of them at random, off with F11 as the hotkey and other with a letter. No
                     other run does: after a change to the hooks, run off as well.
@@ -80,7 +93,7 @@
                     Without it a run with the made-up saves has remember = off, so that their history
                     is the one the checks were reasoned out for. A run with -SaveDir always has the
                     memory on: nothing is written over there, so nothing is remembered that the
-                    folder does not have.
+                    folder does not have. So have -Live economy and failing: there is no living market without.
 
     The window's font is the game's own, from DATA\FONTS of the install the plugin reads. With
     -GameDir the two font files are copied from there into the run's own DATA\FONTS (they are only
@@ -96,7 +109,7 @@
     resource DLLs next to the host, and DATA beside that folder.
 
     Results (result.txt, screenshots, TradeView.log) go to build\x86\test-results\<Stack>,
-    with -gamefont (native with -GameDir), -firstrun, -fault, -throw, -stack-<where>, -realdata, -realsaves, -slowdata, -showall, -plainlook, -small, -large, -live-<which>, -savefaults, -remember and/or
+    with -gamefont (native with -GameDir), -firstrun, -fault, -throw, -stack-<where>, -realdata, -realsaves, -slowdata, -showall, -plainlook, -small, -large, -live-<which>, -savefaults, -locked, -remember and/or
     -brief added to the folder name.
 
 .EXAMPLE
@@ -138,10 +151,12 @@ param(
     # Every tab once, instead of all that is on it.
     [switch]$Brief,
     # Only the live probe, against stand-ins for the game's own DLLs.
-    [ValidateSet('read', 'missing', 'fault', 'nogame', 'off', 'other')]
+    [ValidateSet('read', 'missing', 'fault', 'nogame', 'off', 'other', 'prices', 'preview', 'economy', 'failing', 'waypoints')]
     [string]$Live,
     # Looking at the save games fails at first. Goes with the made-up saves and show = visited.
     [switch]$SaveFaults,
+    # Only a page that needs one of the computer's modules, which is then bought and sold again.
+    [switch]$Locked,
     # The memory on (remember = on), also with the made-up saves, and a second start at the end.
     [switch]$Remember
 )
@@ -189,11 +204,13 @@ if ($Live -and ($Fault -or $Large)) { throw "-Live is a test of its own; it does
 if ($Live) { $outDir = "$outDir-live-$Live" }
 if ($SaveFaults -and $everything) { throw "-SaveFaults goes with the made-up saves and what they list as visited." }
 if ($SaveFaults) { $outDir = "$outDir-savefaults" }
+if ($Locked -and ($everything -or $Fault -or $Large -or $Brief -or $Live -or $SaveFaults -or $Remember)) { throw "-Locked is a test of its own, with the made-up saves and what they list as visited." }
+if ($Locked) { $outDir = "$outDir-locked" }
 if ($Remember -and ($Live -or $SaveFaults)) { throw "-Remember goes with neither -Live nor -SaveFaults: they do not look at the history." }
 if ($Remember) { $outDir = "$outDir-remember" }
 if ($Brief -and ($Fault -or $Live -or $SaveFaults)) { throw "-Brief goes with neither -Fault, -Live nor -SaveFaults: they do not walk through the pages at all." }
 if ($Brief) { $outDir = "$outDir-brief" }
-$memoryOn = $Remember -or [bool]$SaveDir
+$memoryOn = $Remember -or [bool]$SaveDir -or $Live -in 'economy', 'failing'
 
 # Every run works in a folder of its own, on its own copy of the ini.
 $suffix = ''
@@ -210,6 +227,7 @@ if ($Small) { $suffix += '-small' }
 if ($Large) { $suffix += '-large' }
 if ($Live) { $suffix += "-live-$Live" }
 if ($SaveFaults) { $suffix += '-savefaults' }
+if ($Locked) { $suffix += '-locked' }
 if ($Remember) { $suffix += '-remember' }
 if ($Brief) { $suffix += '-brief' }
 if ($FirstRun) { $suffix += '-' + [guid]::NewGuid().ToString('N').Substring(0, 8) }
@@ -257,7 +275,13 @@ $liveArgs = @()
 if ($Live) {
     Copy-Item (Join-Path $root "build\x86\fake-game\$Config\*.dll") $runDir
     if ($Live -eq 'missing') { Copy-Item (Join-Path $root "build\x86\fake-game-short\$Config\server.dll") $runDir -Force }
-    if ($Live -ne 'off') { Set-IniKey 'live' $(if ($Live -eq 'other') { 'on ; not a word it knows' } else { 'probe ; what the pilot has now' }) }
+    if ($Live -in 'prices', 'preview') {
+        Set-IniKey 'economy' $(if ($Live -eq 'prices') { 'on ; set them in the game' } else { 'preview ; look only' })
+        Set-IniKey 'test_economy_factor' '1.25'
+    }
+    elseif ($Live -in 'economy', 'failing') { Set-IniKey 'economy' 'on ; as a player writes it' }
+    elseif ($Live -eq 'waypoints') { Set-IniKey 'waypoints' "on ; the game's own navigation" }
+    elseif ($Live -ne 'off') { Set-IniKey 'live' $(if ($Live -eq 'other') { 'on ; not a word it knows' } else { 'probe ; what the pilot has now' }) }
     if ($Live -eq 'other') { Set-IniKey 'hotkey' '84 ; T, a key that types something' }  # the host knows
     if ($Live -eq 'off') {
         # Settings that cannot be taken: Esc as the hotkey, half a number, and words nobody knows.
@@ -314,6 +338,14 @@ Copy-Item (Join-Path $miniDir 'EXE\*') $runDir -Force
 $dataTarget = Join-Path (Split-Path -Parent $runDir) 'DATA'
 if (Test-Path $dataTarget) { Remove-Item -Recurse -Force $dataTarget }
 Copy-Item (Join-Path $miniDir 'DATA') $dataTarget -Recurse
+if ($Locked) {
+    # Two levels of the ship's computer, as a pack would add them, and a pilot who has the lower one.
+    Copy-Item (Join-Path $root 'tests\fixtures\modules\some') (Join-Path $dataTarget 'modules') -Recurse
+    Add-Content -LiteralPath (Join-Path $runDir 'freelancer.ini') -Value "`r`n[Data]`r`nequipment = modules\equip.ini`r`ngoods = modules\goods.ini`r`nmarkets = modules\market.ini"
+    $first = Join-Path $saves 'AutoSave.fl'
+    Copy-Item (Join-Path $fixtureSaves 'modules\1-recorder-fitted.fl') $first -Force
+    (Get-Item $first).LastWriteTime = (Get-Date).AddMinutes(-10)
+}
 
 # The game's font files, and which font the window should therefore end up with.
 $fontNames = 'AGENCYR.TTF', 'AGENCYB.TTF'
@@ -368,7 +400,7 @@ try {
     & (Join-Path $runDir 'Freelancer.exe') --out $outDir --label $Stack --fault $(if ($Fault) { '1' } else { '0' }) --throw $(if ($Throw) { '1' } else { '0' }) --out-of-stack $outOfStackNumber `
         --data $(if ($DataDir) { 'real' } else { 'mini' }) --slow-data $(if ($SlowData) { '1' } else { '0' }) `
         --show $(if ($everything) { 'all' } else { 'visited' }) --font $font --fade $(if ($PlainLook) { '0' } else { '1' }) `
-        --small $(if ($Small) { '1' } else { '0' }) --large $(if ($Large) { '1' } else { '0' }) --brief $(if ($Brief) { '1' } else { '0' }) --save-faults $(if ($SaveFaults) { '1' } else { '0' }) @saveArgs @liveArgs `
+        --small $(if ($Small) { '1' } else { '0' }) --large $(if ($Large) { '1' } else { '0' }) --brief $(if ($Brief) { '1' } else { '0' }) --save-faults $(if ($SaveFaults) { '1' } else { '0' }) --locked $(if ($Locked) { '1' } else { '0' }) @saveArgs @liveArgs `
         --remember $(if ($memoryOn) { '1' } else { '0' })
     $code = $LASTEXITCODE
     if ($Remember) {
@@ -379,12 +411,22 @@ try {
             --data $(if ($DataDir) { 'real' } else { 'mini' }) --remember 1 --second-start 1
         $code += $LASTEXITCODE
     }
+    if ($Live -eq 'waypoints') {
+        # Once more with the button switched off, and the autosave as it was at first.
+        Set-IniKey 'waypoints' 'off ; no button'
+        Copy-Item (Join-Path $fixtureSaves 'log-now.fl') (Join-Path $saves 'AutoSave.fl') -Force
+        (Get-Item (Join-Path $saves 'AutoSave.fl')).LastWriteTime = (Get-Date).AddMinutes(-10)
+        Write-Host ""
+        & (Join-Path $runDir 'Freelancer.exe') --out (Join-Path $outDir 'second-start') --label "$Stack, second start" --data mini --show $(if ($everything) { 'all' } else { 'visited' }) `
+            --font $font --fade $(if ($PlainLook) { '0' } else { '1' }) --small $(if ($Small) { '1' } else { '0' }) @saveArgs --live waypoints-off --remember 0
+        $code += $LASTEXITCODE
+    }
 } finally {
     Pop-Location
     $env:LOCALAPPDATA = $localBefore
 }
 
-if ($Remember) {
+if ($Remember -or $Live -eq 'waypoints') {
     # One line for both starts, last, for whoever reads only that.
     $checks = $failed = 0
     foreach ($part in $outDir, (Join-Path $outDir 'second-start')) {

@@ -122,7 +122,7 @@ class Window {
 public:
     Window(void (*page)(const ui::Frame&), float width, float height) : m_page(page)
     {
-        static int versions = 1000;  // the pages keep their state: whatever they are shown next has to count as new
+        static int versions = 1000;  // the pages keep their state: whatever they are shown next has to count as new, also where the last test has counted on by itself
         ImGui::CreateContext();
         ImGuiIO& io = ImGui::GetIO();
         io.IniFilename = nullptr;
@@ -136,7 +136,7 @@ public:
         io.Fonts->GetTexDataAsAlpha8(&texture, &textureWidth, &textureHeight);
         io.Fonts->SetTexID(1);
         frame.index = &Mini();
-        frame.knownVersion = ++versions;
+        frame.knownVersion = versions += 100;
         frame.storyReached = -1;
         frame.shared = &m_shared;
         frame.scale = 1.0f;

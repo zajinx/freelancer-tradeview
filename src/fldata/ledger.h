@@ -60,6 +60,14 @@ struct Ledger {
     double otherIncome = 0.0;  // not accounted for: mission pay that is not known, for the most part
     double otherCosts = 0.0;   // below zero
 
+    // Which of these have an amount in them that was worked out from the listed prices without the credits coming out
+    // (Money::Estimated), or that is left over beside such a one. The files are today's: where a mod has changed the prices since,
+    // these sums change with it.
+    struct Guessed {
+        bool goodsSpent = false, goodsEarned = false, ships = false, equipment = false, supplies = false, otherIncome = false, otherCosts = false;
+    };
+    Guessed guessed;
+
     double TradeProfit() const { return goodsEarned + goodsSpent; }
     double PerHour() const { return seconds > 0.0 ? (last - first) / seconds * 3600.0 : 0.0; }
 };

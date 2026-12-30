@@ -188,7 +188,15 @@ Ledger MakeLedger(const Catalog& catalog, const std::vector<Snapshot>& snapshots
             return event.when == When::Flight || event.when == When::AtEnd || event.kind == EventKind::Left;
         });
         const int number = static_cast<int>(i);
+        // What is left over beside an amount that was only worked out is worked out itself.
+        const bool guessed = std::any_of(stretch.events.begin(), stretch.events.end(), [](const Event& event) { return event.money == Money::Estimated; });
+        const auto add = [](double credits, bool guess, double* sum, bool* about) {
+            *sum += credits;
+            *about = *about || (guess && credits != 0.0);
+        };
+        Ledger::Guessed* const about = &ledger.guessed;
         for (const Event& event : stretch.events) {
+            const bool guess = event.money == Money::Estimated;
             const bool commodity = event.ware == Ware::Commodity && !event.forMission;
             switch (event.kind) {
             case EventKind::Bought:
@@ -205,23 +213,28 @@ Ledger MakeLedger(const Catalog& catalog, const std::vector<Snapshot>& snapshots
                     books.Lose(event);
                 break;
             case EventKind::ShipChanged:
-                ledger.ships += event.credits;
+                add(event.credits, guess, &ledger.ships, &about->ships);
                 break;
             case EventKind::MissionDone:
                 ledger.missions += event.credits;
                 break;
             case EventKind::OtherMoney:
-                (event.credits > 0.0 ? ledger.otherIncome : ledger.otherCosts) += event.credits;
+                if (event.credits > 0.0)
+                    add(event.credits, guessed, &ledger.otherIncome, &about->otherIncome);
+                else
+                    add(event.credits, guessed, &ledger.otherCosts, &about->otherCosts);
                 break;
             default:
                 break;
             }
-            if (event.ware == Ware::Commodity)
-                (event.credits > 0.0 ? ledger.goodsEarned : ledger.goodsSpent) += event.credits;
+            if (event.ware == Ware::Commodity && event.credits > 0.0)
+                add(event.credits, guess, &ledger.goodsEarned, &about->goodsEarned);
+            if (event.ware == Ware::Commodity && event.credits < 0.0)
+                add(event.credits, guess, &ledger.goodsSpent, &about->goodsSpent);
             if (event.ware == Ware::Equipment)
-                ledger.equipment += event.credits;
+                add(event.credits, guess, &ledger.equipment, &about->equipment);
             if (event.ware == Ware::Supplies)
-                ledger.supplies += event.credits;
+                add(event.credits, guess, &ledger.supplies, &about->supplies);
         }
     }
     books.Finish();

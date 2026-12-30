@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <string_view>
+#include <utility>
 
 #include "ini_reader.h"
 
@@ -151,6 +152,24 @@ const MarketGood* Index::Offer(int base, int good) const
         if (line.good == good)
             return &line;
     return nullptr;
+}
+
+AskedPrices::AskedPrices(std::vector<One> prices) : prices_(std::move(prices))
+{
+    std::sort(prices_.begin(), prices_.end(), [](const One& a, const One& b) { return a.base != b.base ? a.base < b.base : a.good < b.good; });
+}
+
+const AskedPrices::One* AskedPrices::Find(int base, int good) const
+{
+    const auto at = std::lower_bound(prices_.begin(), prices_.end(), std::make_pair(base, good),
+                                     [](const One& one, const std::pair<int, int>& wanted) { return one.base != wanted.first ? one.base < wanted.first : one.good < wanted.second; });
+    return at != prices_.end() && at->base == base && at->good == good ? &*at : nullptr;
+}
+
+double PriceNow(const Index& index, const AskedPrices* asked, int base, int good)
+{
+    const AskedPrices::One* const one = asked != nullptr ? asked->Find(base, good) : nullptr;
+    return one != nullptr ? one->price : index.PriceAt(base, good);
 }
 
 double Index::PriceAt(int base, int good) const

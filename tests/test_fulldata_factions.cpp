@@ -1,7 +1,8 @@
 // Checks of the factions against a real install; see tests/fulldata.h for how one is named.
-// The numbers were counted by a separate script over the same files, not by this library.
+// What is expected is counted in the install's own files by plain string work (raw_lines.h), not by this library.
 #include "testing.h"
 #include "fulldata.h"
+#include "raw_lines.h"
 #include "fldata/basepage.h"
 
 #include "fldata/exposure.h"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <set>
 
 namespace {
 
@@ -37,8 +39,13 @@ TEST(full_factions_are_all_there_with_a_name)
 {
     const fl::Index* index = fulldata::Install();
     if (index == nullptr) return;
-    CHECK_EQ(index->factions.factions.size(), size_t(55));
-    CHECK_EQ(index->factionNames.size(), size_t(55));
+    if (const raw::Install* files = raw::Files()) {
+        CHECK_EQ(index->factions.factions.size(), files->groups.size());
+        for (const std::pair<const std::string, raw::Section>& group : files->groups)
+            CHECK(index->factions.Find(group.first) >= 0);
+    }
+    CHECK(!index->factions.factions.empty());
+    CHECK_EQ(index->factionNames.size(), index->factions.factions.size());
     int withoutName = 0;
     for (size_t i = 0; i < index->factionNames.size(); ++i) {
         CHECK(index->factions.factions[i].idsShortName != 0);
@@ -87,10 +94,27 @@ TEST(full_factions_are_lawful_or_unlawful)
             CHECK(wanted.keenness >= 0 && wanted.keenness <= 2);
     }
     CHECK_EQ(count[static_cast<size_t>(fl::Legality::Unknown)], 0);
-    CHECK_EQ(count[static_cast<size_t>(fl::Legality::Lawful)], 30);
-    CHECK_EQ(count[static_cast<size_t>(fl::Legality::Unlawful)], 25);
-    CHECK_EQ(scanning, 25);
-    CHECK_EQ(lines, 222);
+    const int lawful = count[static_cast<size_t>(fl::Legality::Lawful)], unlawful = count[static_cast<size_t>(fl::Legality::Unlawful)];
+    std::printf("    %d lawful, %d unlawful; %d look for something in a hold, %d lines of it\n", lawful, unlawful, scanning, lines);
+    if (const raw::Install* files = raw::Files()) {
+        int lawfulInFiles = 0, unlawfulInFiles = 0, scanningInFiles = 0, linesInFiles = 0;
+        for (const std::pair<const std::string, raw::Section>& faction : files->factionProps) {
+            if (files->groups.count(faction.first) == 0)
+                continue;
+            const std::string legality = raw::Small(faction.second.Value("legality"));
+            lawfulInFiles += legality == "lawful" ? 1 : 0;
+            unlawfulInFiles += legality == "unlawful" ? 1 : 0;
+            const int here = static_cast<int>(std::count_if(faction.second.lines.begin(), faction.second.lines.end(),
+                                                            [](const std::pair<std::string, std::string>& line) { return line.first == "scan_for_cargo"; }));
+            scanningInFiles += here != 0 ? 1 : 0;
+            linesInFiles += here;
+        }
+        CHECK_EQ(lawful, lawfulInFiles);
+        CHECK_EQ(unlawful, unlawfulInFiles);
+        CHECK_EQ(scanning, scanningInFiles);
+        CHECK_EQ(lines, linesInFiles);
+        CHECK(linesInFiles > 0);
+    }
 }
 
 TEST(full_every_scanned_cargo_is_a_good)
@@ -109,15 +133,26 @@ TEST(full_every_scanned_cargo_is_a_good)
         goods += who.empty() ? 0 : 1;
     }
     CHECK_EQ(unknown, 0);
-    CHECK_EQ(scans, 222);  // no line lost on the way to the index
-    CHECK_EQ(goods, 33);
+    std::printf("    %d goods are looked for, %d times in all\n", goods, scans);
+    if (const raw::Install* files = raw::Files()) {  // no line lost on the way to the index
+        std::set<std::pair<std::string, std::string>> pairs;
+        std::set<std::string> looked;
+        for (const std::pair<const std::string, raw::Section>& faction : files->factionProps)
+            for (const std::pair<std::string, std::string>& line : faction.second.lines)
+                if (line.first == "scan_for_cargo" && files->groups.count(faction.first) != 0) {
+                    pairs.insert({faction.first, raw::Small(raw::Cut(line.second)[0])});
+                    looked.insert(raw::Small(raw::Cut(line.second)[0]));
+                }
+        CHECK_EQ(static_cast<size_t>(scans), pairs.size());
+        CHECK_EQ(static_cast<size_t>(goods), looked.size());
+    }
 }
 
 TEST(full_bases_belong_to_someone)
 {
     const fl::Index* index = fulldata::Install();
     if (index == nullptr) return;
-    CHECK_EQ(index->baseOwner.size(), size_t(198));
+    CHECK_EQ(index->baseOwner.size(), index->universe.bases.size());
     int owned = 0, trading = 0;
     for (size_t i = 0; i < index->baseOwner.size(); ++i) {
         if (index->baseOwner[i] >= 0) {
@@ -130,8 +165,14 @@ TEST(full_bases_belong_to_someone)
         CHECK_EQ(index->universe.bases[i].owner, std::string());  // it has no object; none names an unknown faction
     }
     std::printf("    %d bases have an owner; %d of the others have a market\n", owned, trading);
-    CHECK_EQ(owned, 183);
-    CHECK_EQ(trading, 10);
+    if (const raw::Install* files = raw::Files()) {  // a base has the owner of the object that leads into it
+        std::set<std::string> ownedInFiles;
+        for (const std::pair<std::string, raw::Section>& object : files->objects)
+            if (!object.second.Value("reputation").empty() && files->bases.count(raw::Small(object.second.Value("base"))) != 0)
+                ownedInFiles.insert(raw::Small(object.second.Value("base")));
+        CHECK_EQ(static_cast<size_t>(owned), ownedInFiles.size());
+        CHECK(owned > trading);
+    }
     CHECK_EQ(OwnerOf(*index, "Li01_01_Base"), std::string("li_p_grp"));
     CHECK_EQ(OwnerOf(*index, "Li01_03_Base"), std::string("li_n_grp"));
     CHECK_EQ(OwnerOf(*index, "Ew02_01_Base"), std::string("fc_ou_grp"));  // not the Nomads, whose city in St03b names this base too
@@ -148,7 +189,11 @@ TEST(full_factions_fly_in_most_systems)
         if (!index->systemFactions[i].empty())
             counts.push_back(index->systemFactions[i].size());
     }
-    CHECK_EQ(counts.size(), size_t(47));
+    if (const raw::Install* files = raw::Files()) {
+        CHECK_EQ(counts.size(), static_cast<size_t>(std::count_if(files->factionLines.begin(), files->factionLines.end(),
+                                                                  [](const std::pair<const std::string, int>& system) { return system.second > 0; })));
+        CHECK(!counts.empty());
+    }
     std::sort(counts.begin(), counts.end());
     if (!counts.empty())
         std::printf("    %zu systems have factions: %zu to %zu each, %zu in the middle\n", counts.size(), counts.front(), counts.back(),

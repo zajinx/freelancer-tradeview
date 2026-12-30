@@ -164,6 +164,10 @@ std::string Told(const tv::data::History& history)
     t << "ledger" << ledger.seconds << ledger.first << ledger.last << ledger.goodsSpent << ledger.goodsEarned << ledger.ships << ledger.equipment
       << ledger.supplies << ledger.missions << ledger.otherIncome << ledger.otherCosts;
     t.Line();
+    t << "past" << history.past.seed << history.past.now << "trades";
+    for (const fl::MarketTrade& trade : history.past.trades)
+        t << trade.at << trade.base << trade.good << trade.units;
+    t.Line();
     for (const fl::Ledger::Run& run : ledger.runs) {
         t << "run" << run.good << run.origin << run.from << run.to << run.units << run.spent << run.earned << run.trips << run.seconds << run.addsUp;
         t.Line();

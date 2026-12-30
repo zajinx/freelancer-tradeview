@@ -18,4 +18,14 @@ void SetData(const fl::Index* index, const fl::Lore* lore);
 // Whether a logged line begins that way.
 bool LoggedLine(const char* beginning);
 
+// As long as one of these is there, no memory is left for this thread: every `new` of this program throws std::bad_alloc. The stand-ins for the
+// game's DLLs have a heap of their own, and the log goes on, as the plugin's own needs none for a line.
+class NoMemory {
+public:
+    NoMemory();
+    ~NoMemory();
+    NoMemory(const NoMemory&) = delete;
+    NoMemory& operator=(const NoMemory&) = delete;
+};
+
 }  // namespace stand_ins

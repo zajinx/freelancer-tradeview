@@ -78,9 +78,9 @@ bool GameSavesAs(const Run& run, const wchar_t* made, unsigned minutesLater, con
     unsigned high = 0, low = 0;
     if (at == std::string::npos || sscanf(bytes.c_str() + at, "tstamp = %u,%u", &high, &low) != 2)
         return false;
-    low += minutesLater * 600000000u + (GetTickCount() % 100000u) * 10000u;
+    const unsigned long long when = (static_cast<unsigned long long>(high) << 32 | low) + minutesLater * 600000000ull + (GetTickCount() % 100000u) * 10000ull;
     char line[60];
-    snprintf(line, sizeof(line), "tstamp = %u,%u", high, low);
+    snprintf(line, sizeof(line), "tstamp = %u,%u", static_cast<unsigned>(when >> 32), static_cast<unsigned>(when));
     bytes.replace(at, bytes.find_first_of("\r\n", at) - at, line);
     FILE* out = _wfopen(to.c_str(), L"wb");
     if (out == nullptr)

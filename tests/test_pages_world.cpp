@@ -229,6 +229,105 @@ TEST(page_trade_routes_what_it_is_sorted_by_stays)
     CHECK(order(fl::RouteColumn::BuyPrice));
 }
 
+namespace {
+
+// How the table of Trade Routes shares its room out, as the page tells it.
+struct Sharing {
+    int there = 0, all = 0, cut = -1;
+    bool shortNames = false;  // the bases stand without their systems
+    std::string gone;
+};
+Sharing SharingOf(Window& window)
+{
+    window.frame.tabFrames = 0;
+    stand_ins::Logged().clear();
+    window.Draw();
+    Sharing sharing;
+    for (const std::string& line : stand_ins::Logged()) {
+        const size_t at = line.find(" columns in "), counted = line.rfind(": ", at);
+        if (line.find("ui: routes") != 0 || at == std::string::npos)
+            continue;
+        CHECK_EQ(std::sscanf(line.c_str() + counted, ": %d of %d columns in %*f pixels, %d of them cut", &sharing.there, &sharing.all, &sharing.cut), 3);
+        sharing.shortNames = Has(line, "bases without their systems");
+        sharing.gone = line.substr(line.find("left out: ") + 10);
+    }
+    return sharing;
+}
+
+// A pilot who can go anywhere between the made-up bases and pay for what they carry.
+Player SomebodyWithMoney()
+{
+    Player player = Now("log-last.fl");
+    for (const fl::Faction& faction : Mini().factions.factions)
+        player.pilot.standing[faction.nickname] = 0.1;
+    player.pilot.money = 100000.0;
+    return player;
+}
+
+}  // namespace
+
+// No column of Trade Routes goes while there would be room for all of them if the bases stood without their systems, which
+// the pointer has. So the first thing to give way in a window made narrower are the systems, and once a column has gone too,
+// no window narrower than that has them all again.
+TEST(page_trade_routes_the_systems_give_way_before_any_column)
+{
+    const Player player = SomebodyWithMoney();
+    Window window(ui::DrawTradeRoutes, 1400.0f, 600.0f);
+    window.frame.known = window.frame.visited = &player.known;
+    window.frame.pilot = &player.pilot;
+    window.Draw();
+    for (const bool both : {false, true}) {
+        CHECK_EQ(SharingOf(window).all, both ? 11 : 10);
+        int whole = 0, named = 0, fewer = 0;
+        for (float width = 1400.0f; width >= 660.0f; width -= 4.0f) {
+            ImGui::GetIO().DisplaySize.x = width;
+            const Sharing sharing = SharingOf(window);
+            const bool all = sharing.there == sharing.all;
+            if (all && fewer > 0)
+                testing::Fail(__FILE__, __LINE__, "a window of " + std::to_string(static_cast<int>(width)) + " has every column, and " + std::to_string(fewer) + " wider ones had not");
+            CHECK(!all || sharing.shortNames || named == 0);  // nor do the systems come back
+            CHECK_EQ(sharing.cut, 0);
+            ++(!all ? fewer : sharing.shortNames ? named : whole);
+        }
+        std::printf("    %s: every column with the systems in %d windows, every column without them in %d, fewer columns in %d\n", both ? "round trips" : "routes", whole, named, fewer);
+        CHECK(whole > 0 && named > 0 && (fewer > 0 || !both));
+        ImGui::GetIO().DisplaySize.x = 1400.0f;
+        SharingOf(window);  // where the box is now
+        CHECK(window.Click("ui: 'Round trip' box"));  // on, and off again: the page keeps the tick
+    }
+}
+
+// The same in the window as it opens on a screen of 1920 by 1080, with bases whose names are longer and longer: whoever has been to
+// such bases has as many columns there as anybody.
+TEST(page_trade_routes_long_names_take_no_column_away)
+{
+    const Player player = SomebodyWithMoney();
+    static fl::Index index;  // the page keeps hold of it
+    int whole = 0, named = 0;
+    for (size_t letters = 12; letters <= 28; ++letters) {
+        index = Mini();
+        for (std::string& name : index.baseNames)
+            name = (name + " Freeport and Mining Station").substr(0, letters);
+        Window window(ui::DrawTradeRoutes, ui::kWindowWidth, ui::kWindowHeight);
+        window.frame.index = &index;
+        window.frame.known = window.frame.visited = &player.known;
+        window.frame.pilot = &player.pilot;
+        window.Draw();
+        for (const bool both : {false, true}) {
+            const Sharing sharing = SharingOf(window);
+            if (both && sharing.there < sharing.all)
+                testing::Fail(__FILE__, __LINE__, "with names of " + std::to_string(letters) + " letters these are gone: " + sharing.gone);
+            CHECK_EQ(sharing.there, both ? 11 : 10);
+            CHECK_EQ(sharing.cut, 0);
+            ++(sharing.shortNames ? named : whole);
+            CHECK(window.Click("ui: 'Round trip' box"));
+        }
+    }
+    std::printf("    with the systems %d times, without them %d times\n", whole, named);
+    CHECK(whole > 0 && named > 0);
+    index = Mini();
+}
+
 // The top of a base's page: whose it is, by its mission where no system's file has it; nothing where the game names
 // nobody; and that it is not known only where a file could not be read.
 TEST(page_stations_whose_a_base_is)

@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "fldata/economy.h"
 #include "fldata/events.h"
 #include "fldata/ledger.h"
 
@@ -69,6 +70,7 @@ struct History {
     // (Flight::State::InSpace), or be no flight yet but what was done at the base (OnBase).
     std::vector<fl::Flight> flights;
     fl::Ledger ledger;               // over the whole line
+    fl::EconomyPast past;            // what the living market (economy.h) has to know of it, as of its last save
 
     // How every faction regarded the pilot: standing[f][i] is that of Factions::factions[f] in the save
     // moments[line[i]], whose secondsPlayed says where that goes on a chart. 0 for a faction the save

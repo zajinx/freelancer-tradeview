@@ -2,8 +2,8 @@
 // CheckReputation: see the top of check_reputation.h for where the pilot is then. It may leave any tab up.
 //
 // What there is to show with the hand-made install: gold, which the Navy and the Police scan for and the
-// Bandits and Anglers are after. Planet Alpha sells it; Beta Station and Gamma Outpost buy it (so
-// does Delta Base, which nobody can dock at). Patrols fly at the gate from Alpha to Beta (Navy, Police), at
+// Bandits and Anglers are after. Planet Alpha sells it; Beta Station, Gamma Outpost and Delta Base buy it (so
+// do three bases no ship can land at: see check_landing.h). Patrols fly at the gate from Alpha to Beta (Navy, Police), at
 // the gate from Beta to Gamma (Anglers), and between the hole from Alpha and Gamma Outpost (Bandits).
 //
 // With the made-up saves read last the pilot is docked at Planet Alpha, whose owners are hostile: the
@@ -360,11 +360,11 @@ void CheckBlackMarket(const Run& run)
     Check(sscanf(list.c_str(), "ui: black market: %d goods, %d runs open, %d runs closed", &goods, &open, &closed) == 3,
           "black market: the goods and the runs were worked out (%s)", list.c_str());
     if (inside)
-        Check(goods == 1 && open == 2 && closed == 0 && list.find("hold 35, 25,800 credits, from 'Alpha'") != std::string::npos,
-              "black market: one good and two runs, for this pilot's hold and credits, from where they are");
+        Check(goods == 1 && open == 3 && closed == 0 && list.find("hold 35, 25,800 credits, from 'Alpha'") != std::string::npos,
+              "black market: one good and three runs, for this pilot's hold and credits, from where they are");
     else if (run.miniData)
-        Check(goods == 1 && open == 0 && closed == 2 && LogSince(list.c_str()).find("ui: black market: list says: None: every run you know of needs a base that turns you away.\r") != std::string::npos,
-              "black market: from Beta Station both runs need hostile Planet Alpha, and the page says so");
+        Check(goods == 1 && open == 0 && closed == 3 && LogSince(list.c_str()).find("ui: black market: list says: None: every run you know of needs a base that turns you away.\r") != std::string::npos,
+              "black market: from Beta Station all runs need hostile Planet Alpha, and the page says so");
     else
         Check(goods > 0, "black market: there is contraband in this install (%d goods, %d runs, %d that need a base that turns the pilot away)", goods, open, closed);
     SaveView(L"2p-black-market.png");
@@ -479,19 +479,26 @@ void CheckBlackMarket(const Run& run)
         const std::string all = ReadLog();
         const size_t at = all.find("ui: black market: row '");
         const std::string row = at == std::string::npos ? std::string() : all.substr(at + 18, all.find("' centre at ", at) - at - 17);  // the first row is a good's
+        // Without the money for any run the page came up with a good by itself, maybe this one, and a press on what is up already
+        // shows nothing new: then another page goes first.
+        const std::string shows = row.empty() ? row : "good " + row.substr(4) + ", ";
+        if (LogLastWord("ui: black market: shows ", '\r').find(shows) == 0)
+            Check(ClickMarket("row 'How smuggling works'") && LogLastWord("ui: black market: shows ", '\r').find("how smuggling works, picked") == 0, "black market: from the good that is up by itself to another page");
         size_t before = LogEnd();
-        Check(!row.empty() && ClickMarket(row) && LogHasSince(before, "ui: black market: shows good '"), "black market: a good can be picked (%s)", row.c_str());
+        Check(!row.empty() && ClickMarket(row) && LogHasSince(before, ("ui: black market: shows " + shows + "picked").c_str()), "black market: a good can be picked (%s)", row.c_str());
         SaveView(L"2p-black-market-good.png");
         if (run.miniData) {
             Check(LogHasSince(before, "ui: black market: good says: Scanned for by Alpha Police and Alpha Navy."), "black market: with who looks for it");
-            Check(LogHasSince(before, "ui: black market: it pays from 'Planet Alpha' to 'Gamma Outpost'\r"), "black market: and where it pays, of what this pilot knows");
+            Check(LogHasSince(before, "ui: black market: it pays from 'Planet Alpha' to 'Delta Base'\r"), "black market: and where it pays, of what this pilot knows");
             // Its owners are hostile, which is no matter to a pilot who is docked there.
             Check(LogHasSince(before, "ui: black market: where it pays says: Planet Alpha turns you away: ") == !inside, "black market: with what stands in the way there, if anything does");
             before = LogEnd();
-            Check(ClickMarket("button 'Show the ways'") && LogHasSince(before, "ui: black market: shows run 'Planet Alpha > Gamma Outpost' with 'Gold', picked"),
+            Check(ClickMarket("button 'Show the ways'") && LogHasSince(before, "ui: black market: shows run 'Planet Alpha > Delta Base' with 'Gold', picked"),
                   "black market: from a good to its best run");
             SaveView(L"2p-black-market-gamma.png");
         }
+    } else {
+        Say("note  there is no good in this pilot's list to pick: %s", LogLastWord("ui: black market: list says: ", '\r').c_str());
     }
     Check(ClickMarket("row 'How smuggling works'") && LogLastWord("ui: black market: shows ", '\r').find("how smuggling works, picked") == 0,
           "black market: how smuggling works is told on a page of its own");

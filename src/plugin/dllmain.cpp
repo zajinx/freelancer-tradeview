@@ -74,10 +74,12 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID /*reserved*/)
             built.wHour, built.wMinute, built.wSecond);
     tv::Log("host: %s", Utf8(host).text);
     const tv::Config& cfg = tv::g_cfg;
-    tv::Log("settings: %s %s; show %s, hotkey %d, ui_scale %.2f, font %s, fade_ms %d, sounds %s, sound_volume %.2f, remember %s, "
-            "mouse_speed %.2f, mouse %s, log_level %d, diagnostics %d, diagnostics_tab %d, live %s",
+    tv::Log("settings: %s %s; show %s, hotkey %d, ui_scale %.2f, font %s, fade_ms %d, sounds %s, sound_volume %.2f, remember %s, economy %s, "
+            "economy_strength %.2f, modules %s, waypoints %s, mouse_speed %.2f, mouse %s, log_level %d, diagnostics %d, diagnostics_tab %d, live %s",
             Utf8(cfg.iniPath).text, cfg.iniFound ? "read" : "not found, using defaults", cfg.showAll ? "all" : "visited", cfg.hotkey, cfg.uiScale,
-            cfg.gameFont ? "game" : "system", cfg.fadeMs, cfg.sounds ? "game" : "off", cfg.soundVolume, cfg.remember ? "on" : "off", cfg.mouseSpeed,
+            cfg.gameFont ? "game" : "system", cfg.fadeMs, cfg.sounds ? "game" : "off", cfg.soundVolume, cfg.remember ? "on" : "off",
+            cfg.economy == tv::EconomyMode::Off ? "off" : cfg.economy == tv::EconomyMode::On ? "on" : "preview", cfg.economyStrength,
+            cfg.allModules ? "all" : "auto", cfg.waypoints ? "on" : "off", cfg.mouseSpeed,
             cfg.mouseMode == tv::MouseMode::Auto ? "auto" : cfg.mouseMode == tv::MouseMode::DirectInput ? "dinput" : "window",
             cfg.logLevel, cfg.diagnostics ? 1 : 0, cfg.diagnosticsTab ? 1 : 0, cfg.liveProbe ? "probe" : "off");
     if (cfg.notUnderstood[0] != '\0')

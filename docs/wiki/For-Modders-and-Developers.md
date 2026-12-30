@@ -20,12 +20,13 @@ Three documents in the project go further than this page:
 | `src/plugin/render` | The window, its look, the pictures, the Direct3D 8 drawing code for Dear ImGui |
 | `src/plugin/ui` | One file per tab, and helpers they share: names that lead to a page (`ui_common`), the line at the top (`head_line`), what is left out in a narrow window (`fit`). Reputation and Black Market each have a second file that puts everything into words and knows nothing of drawing |
 | `src/plugin/data` | The background thread that reads the game's data and the saves, and keeps the ship's memory |
-| `src/plugin/live` | An experiment that reads the running game (`live = probe`) |
+| `src/plugin/live` | What asks the running game and tells it something, through functions it exports: the writer of the living market's prices (`economy = on`), the Map's button for waypoints (`waypoints`), and an experiment that only reads (`live = probe`) |
 | `src/plugin/config.*`, `log.*`, `sound.*` | Settings, log file, sounds |
 | `src/fldata` | A library that reads the game's files and works everything out. No graphics, no running game needed |
 | `src/store` | A small wrapper around an SQLite database, for the ship's memory |
 | `src/tools/fldata_dump` | A command-line viewer for the data. Not built by default |
 | `tests` | Unit tests, and in `tests/host` a stand-in for the game |
+| `pack` | The [module pack](Modules.md): the script that makes it, what it makes, and its test |
 | `third_party` | Dear ImGui, the Direct3D 8 headers, SQLite |
 
 *Dear ImGui* is the library that draws the window's buttons, tables and text.
@@ -44,8 +45,11 @@ Three documents in the project go further than this page:
 | `ledger` | Where the credits came from and went, the best runs, the goods traded |
 | `factions`, `reprules`, `repplan` | Who the factions are, how an act moves a standing, and what a pilot can do to raise one |
 | `contraband`, `exposure`, `smuggle`, `risk` | What is outlawed, who patrols where, three ways for a run, and the Scan column |
+| `economy` | The living market: from the trades of a career and the time played to what each base pays that only buys a good. Where a good is for sale its price never moves; why, and every number of it with its reason, is at the top of `economy.h` |
+| `modules` | The six levels of the ship's computer, which of them the game knows, the highest one aboard, and which pages that leaves off |
 | `lore`, `basepage` | Rumours, news and descriptions |
 | `starmap` | Where everything on the Map goes |
+| `waypoints` | The way on the Map as the waypoints the game's navigation takes |
 | `utf`, `image`, `sound` | The game's pictures and sounds |
 
 In `src/plugin/data`:
@@ -56,6 +60,7 @@ In `src/plugin/data`:
 | `memory`, `remember.h` | Works out the history, and takes in each new save |
 | `remembered`, `snapshot_code` | The tables of `computer.db`, and how a save is packed into it |
 | `page_data` | The rules of standing, the patrols and the rumours for the two pages that need them |
+| `economy` | Works the living market out after each save, for the page and for the writer in `src/plugin/live`, and takes in what became of the prices |
 
 The [ship's memory](The-Ships-Memory.md) has a page of its own for players. How it is built is in `docs/design.md`.
 
@@ -131,7 +136,9 @@ the same. Pictures and the log go to `build\x86\test-results\`.
 | `-Large` | The tabs at 2560 x 1600, where the window is drawn larger |
 | `-Small` | The same as without it at 800 x 600: not everything has room there, but nothing may fail, and everything the run presses must be within reach |
 | `-Brief` | Nothing by itself: each tab is brought up once instead of going through all that is on it. For runs that are about something else, such as `-FirstRun`, `-SlowData` and `-PlainLook`. It takes seconds. Not together with `-Fault`, `-Live` or `-SaveFaults`, which do not go through the tabs |
+| `-Locked` | The made-up game has two of the six levels of the ship's computer, and the pilot the lower one: the page of the other says what is missing, and comes on with the save in which it was bought |
 | `-Live <which>` | The live probe, against stand-ins for the game's DLLs. `which` is `read`, `missing`, `fault`, `nogame`, `off` or `other`. `off` and `other` are also the only runs that go through the orders in which keys can be pressed and let go, with F11 and with a letter as the hotkey |
+| `-Live prices`, `-Live preview`, `-Live economy`, `-Live failing` | The prices of the living market, against the same stand-ins. `prices`: they are set, read back and put back, with `test_economy_factor`. `preview`: nothing is set. `economy`: the whole way with `economy = on` and the ship's memory, from a save to the trader and to the pages. `failing`: the game's function that sets a price fails on the way, and the pages go back to the prices in the files |
 
 The window opens behind the others and does not take the keyboard, so you can go on working while it runs. Do not close it, drag it or
 click into it: that can make a run fail.
@@ -145,27 +152,40 @@ click into it: that can make a run fail.
 It runs `install.ps1` on a made-up install under `build\` and checks, among other things, that taking TradeView out
 leaves `dacom.ini` exactly as it was: 107 checks. This one needs PowerShell 7 (`pwsh`).
 
+### The module pack
+
+```powershell
+python pack\make_pack.py --game '<your Freelancer folder>'   # makes pack\TradeView-modules anew; the install is only read
+python pack\make_pack.py --check                             # is it still what the script makes? writes nothing
+python pack\test_pack.py
+```
+
+Levels, prices, bases and texts are tables at the top of `make_pack.py`; `src\fldata\modules.cpp` has the same six nicknames in the same order, and a test compares them. The names and descriptions go into `TVModules.dll`, which has no code in it: the
+script builds it with `rc.exe` and `link.exe`, both part of what [building](#building) needs, and the same tools make the same bytes of the same texts. A copy is kept in
+`pack\prebuilt`, so that the pack can be made without them while no text changes. `--check` does not trust that copy: it builds the DLL once more and
+compares. `make-release.ps1` asks it before it packs anything.
+
 ### The release's test
 
 ```powershell
 .\scripts\run-release-test.ps1             # opens a window, for about two minutes
 .\scripts\run-release-test.ps1 -NoWindow   # without starting the DLL
-.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.5.0.zip   # the file you are going to upload
+.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.0.zip   # the file you are going to upload
 ```
 
 It needs PowerShell 7. It brings the build up to date, then goes through these:
 
-1. **What is in the archive:** the files, compared with a list; the texts, compared with the tree; the settings, which have to be exactly
-   those that ship; every version that is named; and the DLL, which has to be the one `build.ps1` makes of this tree, but for the time it
-   was built at.
+1. **What is in the two archives,** TradeView's and the [module pack](Modules.md)'s: the files, compared with a list; the texts, compared with the tree;
+   the settings, which have to be exactly those that ship; every version that is named; and the DLLs. `TradeView.dll` has to be the one `build.ps1` makes of
+   this tree, but for the time it was built at. `TVModules.dll` has to be the one that `pack\make_pack.py` makes, byte for byte.
 2. **Installing from it:** the unpacked files are marked as downloaded, and TradeView is installed, updated and removed with the very lines
    that `README.txt` gives, in Windows PowerShell with scripts switched off, as Windows ships it. Then the installer's test runs in that
-   folder.
+   folder. The module pack is put into a made-up game and taken out again with its own two `.bat` files.
 3. **Running it:** the overlay test, with the DLL and the `TradeView.ini` that had been installed.
 4. **`make-release.ps1`:** a copy of the files is spoiled in one way after another. No archive may be made of it, and no older one may
    stay.
 
-With `-Archive` it takes that file, only reads it, and leaves the last part out. Without it, it makes an archive first. As long as there
+With `-Archive` it takes that file and the module pack's beside it, only reads them, and leaves the last part out. Without it, it makes both first. As long as there
 are places marked "TO FILL IN", that is a trial and no release, and the last lines say so.
 
 ## The pictures in this wiki
@@ -185,9 +205,10 @@ to `docs\wiki\images`. It takes about a minute, and uses the DLL that was built 
 
 ## Settings for the tests
 
-These lines in `TradeView.ini` are there for the tests. They are not in the file that is shipped. None of them writes to the game or to a
-save. What they can do is make the plugin read other folders, wait, or fail and switch its window off until the next start. With
-`test_save_dir` the saves of that other folder go into `computer.db`, if `remember` is on.
+These lines in `TradeView.ini` are there for the tests. They are not in the file that is shipped. None of them writes to a file of the game
+or to a save. What they can do is make the plugin read other folders, wait, or fail and switch its window off until the next start.
+`test_economy_factor` changes the prices in the running game, but only with `economy = on`. With `test_save_dir` the saves of that other
+folder go into `computer.db`, if `remember` is on.
 
 **They work in every build, also in the one players have, and that is on purpose.** The DLL that is tested has to be the DLL that is
 shipped: the release's test, the flight in the game and the upload all take one and the same archive. A second kind of build without these
@@ -203,6 +224,7 @@ lines would be one that nobody has flown.
 | `test_fault_throw` | Make that a C++ exception |
 | `test_fault_stack` | Run out of stack instead: 1 while drawing (`test_fault_frame` says when), 2 at a message to the window, 3 and 4 as the game reads its mouse; with each of them in the sounds as well |
 | `test_sound_silent` | Play the sounds with no volume |
+| `test_economy_factor` | With `economy = on`: in place of the living market's prices, every trade good costs this many times its own price, up to 20. To see in the game whether prices can be set at all |
 | `test_map_route` | A route for the Map, as base, base, good. F9 on the Map picks it |
 
 ## Rules the project keeps
@@ -210,6 +232,8 @@ lines would be one that nobody has flown.
 They are in `CONTRIBUTING.md`, with the reasons. The short form:
 
 - The game's files and saves are only read. One line in `dacom.ini` is the only change to an install.
+- In the running game two things can be changed, both in single player: the prices of trade goods, only if the player has set `economy = on`, and the
+  waypoints of the game's navigation, only when the player presses the button for it.
 - The plugin writes to its own folder and nowhere else. No network.
 - Only the calls that the game itself makes are hooked. No code is patched, no fixed addresses in `Freelancer.exe`.
 - What fails is left out, with one line in the log. The game carries on.
@@ -223,15 +247,8 @@ They are in `CONTRIBUTING.md`, with the reasons. The short form:
    and hand it to the tabs as something that no longer changes.
 3. **Write `src/plugin/ui/<name>_tab.cpp`** with a function `void DrawName(const Frame& frame)`. Declare it in
    `ui.h`, and add a value to `enum Tab` there, before `kTabDiagnostics`.
-4. **Add it to the window** in `src/plugin/render/overlay.cpp`: its name in `kTabNames`, in the same order as in `enum Tab`,
-   and in `DrawWindow`:
-
-   ```cpp
-   if (BeginTab("Name", ui::kTabName)) {
-       drawTradeTab(ui::DrawName);
-       ImGui::EndTabItem();
-   }
-   ```
+4. **Add it to the window** with one line in the table in `src/plugin/ui/tabs.cpp`: its value, its name, the level of the computer it needs
+   (`fl::Module::None` if it needs none), and its function. The bar goes by that table, and a test fails if a value of `enum Tab` is not in it.
 
 5. **Draw its picture:** a case in `DrawTabIcon` in `src/plugin/ui/tab_icons.cpp`. The pictures are lines, drawn by the plugin
    itself. There are no picture files.
@@ -255,7 +272,8 @@ They are in `CONTRIBUTING.md`, with the reasons. The short form:
 .\scripts\make-release.ps1 -Trial   # although there are places to fill in; not for publishing
 ```
 
-This makes `build\release\TradeView-<version>.zip`, with the version from `src\plugin\version.h`.
+This makes `build\release\TradeView-<version>.zip` and, with the [module pack](Modules.md), `TradeView-modules-<version>.zip`, with the version from
+`src\plugin\version.h`. Both are made or neither. For the second it needs Python 3, to ask `pack\make_pack.py` whether the pack is what it makes.
 
 **It builds the DLL itself.** It copies the sources into a new folder, `build\release-source`, and builds them there from nothing. The DLL
 in `dist` and the one of the last build are not used, so the archive cannot hold a DLL from other sources.
@@ -266,9 +284,19 @@ same byte for byte, and a SHA-256 belongs to one file. The script needs PowerShe
 another way; another version of PowerShell 7 may do so too. Whoever wants to know whether a published archive comes from this source
 can build it and let `run-release-test.ps1 -Archive` compare the two.
 
+**Before a release, once:** the test that cuts save games short, as a file is that was not written to its end, and asks that none is taken for a
+whole one. In the usual runs it goes all the way through a few of your saves only, because each takes seconds. With this it does so with all of
+them:
+
+```powershell
+$env:FLHDE_EVERY_CUT = '1'
+.\scripts\run-unit-tests.ps1 -GameDir '<your Freelancer folder>' -SaveDir '<your save folder>' -Filter full_c3y_the_real_saves
+Remove-Item Env:FLHDE_EVERY_CUT
+```
+
 **Test, try in the game and upload one and the same file.**
 
-In the archive there is one folder, `TradeView-<version>`. In it, in the folders they have here, because `install.ps1` looks for the DLL
+In the first archive there is one folder, `TradeView-<version>`. In it, in the folders they have here, because `install.ps1` looks for the DLL
 in `dist` beside its own folder:
 
 - `README.txt`, a short guide for players. Here it is `docs\release\README.txt`;

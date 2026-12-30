@@ -5,6 +5,7 @@
 
 #include "fixture_install.h"
 #include "fixture_saves.h"
+#include "fldata/eventwords.h"
 #include "fldata/flhash.h"
 #include "fldata/ledger.h"
 #include "fldata/lineage.h"
@@ -175,6 +176,62 @@ TEST(ledger_of_saves_made_on_leaving_each_base)
     CHECK_EQ(Say(ledger.runs), std::string("10 Gold Planet Alpha > Beta Station: 1500 - 500 = 1000, 1 trip(s), 600 s, 6000 an hour"));
     CHECK_EQ(ledger.goodsSpent, -700.0);
     CHECK_EQ(ledger.otherCosts, -23.0);
+}
+
+// A sum with an amount in it that was only worked out from the listed prices is "about" that much, and so is what such an amount leaves
+// over. The page has nothing else to tell it by: a mod that changes a price changes these sums too, for flights long over.
+TEST(ledger_a_sum_with_a_guess_in_it_is_about)
+{
+    const auto say = [](const Ledger& ledger) {
+        std::string text;
+        for (const fl::Purpose& purpose : fl::PurposesOf(ledger))
+            text += (text.empty() ? "" : "; ") + std::string(purpose.name) + (purpose.about ? " about " : " ") + fl::ChangeText(purpose.credits);
+        return text;
+    };
+    // 10 gold for 500 at Planet Alpha, sold for 1,500 at Beta Station: the credits come out.
+    std::vector<fl::Snapshot> saves = {At("Aa01_01_Base", 0, 1000, {}), At("Aa01_01_Base", 10, 500, {{"commodity_gold", 10}}), At("Bb01_01_Base", 610, 2000, {})};
+    CHECK_EQ(say(Of(saves, {0, 1, 2})), std::string("Goods sold +1,500; Goods bought -500"));
+    // Credits that came in beside no trade are the plain difference between two saves.
+    saves.push_back(At("Bb01_01_Base", 700, 2300, {}));
+    CHECK_EQ(say(Of(saves, {0, 1, 2, 3})), std::string("Goods sold +1,500; Other income +300; Goods bought -500"));
+    // Sold with 23 credits short: about 1,500 for the gold, and about 23 for something else. What was paid for it stays as it is.
+    saves[2].pilot.money = 1977;
+    saves[3].pilot.money = 2277;
+    CHECK_EQ(say(Of(saves, {0, 1, 2, 3})), std::string("Goods sold about +1,500; Other income +300; Goods bought -500; Other costs about -23"));
+    // What was paid for goods, where it did not come out, and a ship, which is never more than worked out.
+    saves = {At("Aa01_01_Base", 0, 1000, {}), At("Aa01_01_Base", 10, 493, {{"commodity_gold", 10}})};
+    CHECK_EQ(say(Of(saves, {0, 1})), std::string("Goods bought about -500; Other costs about -7"));
+    saves = {At("Aa01_01_Base", 0, 30000, {}), At("Aa01_01_Base", 10, 20000, {})};
+    saves[0].pilot.ship = fl::CreateId("some_other_ship");
+    saves[1].pilot.ship = fl::CreateId("test_fighter");
+    CHECK_EQ(say(Of(saves, {0, 1})), std::string("Ships about -10,000"));
+    // Equipment and supplies in the same way.
+    saves = {At("Bb01_01_Base", 0, 9000, {}), At("Bb01_01_Base", 10, 7000, {{"test_gun_01", 1}}), At("Bb01_01_Base", 20, 4990, {{"test_gun_01", 2}})};
+    CHECK_EQ(say(Of(saves, {0, 1})), std::string("Equipment -2,000"));
+    CHECK_EQ(say(Of(saves, {0, 1, 2})), std::string("Equipment about -4,000; Other costs about -10"));
+    fl::Index index = MiniCatalog().index;  // and a missile for 10, sold where the laser is
+    fl::Good missile;
+    missile.nickname = missile.equipment = "missile";
+    missile.category = fl::GoodCategory::Equipment;
+    missile.price = 10.0;
+    fl::Equipment item;
+    item.nickname = "missile";
+    item.kind = "Munition";
+    fl::MarketGood line;
+    line.good = static_cast<int>(index.goods.goods.size());
+    line.sells = true;
+    index.goods.equipmentIndex["missile"] = static_cast<int>(index.goods.equipment.size());
+    index.goods.equipment.push_back(item);
+    index.goods.goodIndex["missile"] = line.good;
+    index.goods.goods.push_back(missile);
+    index.goodNames.push_back("Missile");
+    index.goodPrices.push_back(10.0);
+    index.goodVolumes.push_back(0.0);
+    index.markets.bases[static_cast<size_t>(index.universe.FindBase("Bb01_01_Base"))].goods.push_back(line);
+    const fl::Catalog catalog(index);
+    saves = {At("Bb01_01_Base", 0, 9000, {}), At("Bb01_01_Base", 10, 8800, {{"missile", 20}}), At("Bb01_01_Base", 20, 8690, {{"missile", 30}})};
+    CHECK_EQ(say(fl::MakeLedger(catalog, saves, fl::StretchesOf(catalog, saves, {0, 1}))), std::string("Ammunition and kits -200"));
+    CHECK_EQ(say(fl::MakeLedger(catalog, saves, fl::StretchesOf(catalog, saves, {0, 1, 2}))), std::string("Ammunition and kits about -300; Other costs about -10"));
 }
 
 TEST(ledger_the_same_run_again)

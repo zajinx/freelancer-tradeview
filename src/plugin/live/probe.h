@@ -3,7 +3,14 @@
 // be compared with the save game. It only reads. Without that line nothing here does anything.
 #pragma once
 
+#include <cstdint>
+#include <string>
+
 namespace tv::live {
+
+// The nickname the game made this number from: a system, base, good or ship. Empty while the plugin's data
+// is not there, and for anything else.
+std::string NameOfId(uint32_t id);
 
 // Once per frame, on the thread the game draws on, after the overlay has started.
 void OnFrame();

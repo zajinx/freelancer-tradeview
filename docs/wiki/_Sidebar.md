@@ -17,6 +17,11 @@
 - [Black Market](Black-Market.md)
 - [The Ship's Log](The-Ships-Log.md)
 - [The Ship's Memory](The-Ships-Memory.md)
+- [Market](Market.md)
+
+**The module pack**
+
+- [Modules](Modules.md)
 
 **Behind the scenes**
 

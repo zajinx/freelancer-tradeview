@@ -2,6 +2,51 @@
 
 All versions so far date from December 2026.
 
+## 0.6.0
+
+**Not released yet. Flown in the game on 29 December 2026, for half an hour and with the settings it ships with.** **Set waypoints** and the levels of the
+ship's computer came after that. They were tried on 30 December on a copy of the game, in part: of the levels, the Mk1 and the Mk2. With `economy = on`
+prices were set and put back there too, those of the living market among them; no trader has been seen asking them yet. Its log calls it
+`TradeView 0.6.0 (ship's computer)`.
+
+- **[Market](Market.md)** is new: what bases would pay in a living market, with shortages and gluts, and prices that fall where you sell.
+  New settings: `economy` and `economy_strength`. As it ships, the game goes on charging its own prices. With `economy = on` it charges these, and Trade
+  Routes, Stations, Items and Black Market go by what the traders ask. A price that has moved is marked, with the usual one beside it or at the pointer.
+- **[Modules](Modules.md):** with a separate pack, the ship's computer has to be bought in the game. Equipment dealers sell one computer in six levels, Mk1 to
+  Mk6. Each adds a page and has all that the lower ones have. Without the pack every page works, as before. The pack is an archive of its own, `TradeView-modules-0.6.0.zip`. New setting: `modules`; `modules = all` switches every page on.
+- **[Set waypoints](Map.md#waypoints-in-the-game):** a button on the Map puts the way of the picked route or smuggling run into the game's own navigation.
+  If you have yet to fetch the cargo from another system, they lead there first.
+  Taking that way off the map takes it out again: **Clear** there and in Trade Routes, **Remove from map** in Black Market. New setting: `waypoints`;
+  `waypoints = off` hides the button.
+
+## 0.5.1
+
+**Tested outside the game. Not run in the game by itself:** it was not released, and what it brought was flown with [0.6.0](#060). Its log calls it
+`TradeView 0.5.1 (ship's computer)`.
+
+It puts right what was found in 0.5.0 after that was published:
+
+- **Bases where no ship of yours can land** are no longer the end of a route or a round trip. The game's files have 31 of them: the 15
+  Asteroid Miners, which have only moorings for big ships, and 16 bases that nothing in space leads to. Smuggling runs, bribes and jobs go by
+  the same rule. Items and Stations say why you cannot land there, and with `show = all` the Map no longer lists Planet Manhattan five times
+  in New York. In the Log, such a base no longer counts among those you could visit. See [How it works](How-It-Works.md#where-you-can-land).
+  In Items these bases stand at the end of each list, whatever their price, and the line above the list says how many of them there are.
+  The base you are docked in is never taken to be closed to you. Where the game's files do not say, because a dock is not described or a
+  file cannot be read, a base counts as open.
+- **Round trips** keep both their prices on a Full HD screen. Where the names of the bases were long, the two columns **Price** were
+  missing. Now the systems behind the names go first. They are in the details of the route.
+- **[Credits in and out](The-Ships-Log.md#credits-in-and-out)** in the ledger says "about" before a sum with an amount in it that was worked
+  out from the listed prices. A save does not tell what a thing cost, so the log takes the prices the game's files have today. If a mod
+  changed them in the middle of a career, old trades came out differently, those of ships above all, and these sums moved without a word.
+  "exactly", in the lines of a flight, still stands only where the credits in the saves on both sides come out to the last one.
+- **What the parts of a ship bring when you trade it in.** The log counted its engine, power plant, scanner and tractor beam at 0.8 of their
+  price, like the hull. By the game's code it is 0.3, as for any used equipment. No save has shown that yet. After the update "Equipment" and
+  "Other income" in your ledger can differ from before, and so can a flight on which you changed ships. See
+  [The Ship's Log](The-Ships-Log.md#what-it-cannot-know).
+- **A change of ships in the Log.** A part built into the old ship is no longer taken for lost to make the credits come out, so the log
+  does not say "exactly" for such a trade any more. If your old and your new ship have the same shield generator, the log now recognises
+  the trade, and says "exactly" where the credits come out.
+
 ## 0.5.0
 
 **Flown in the game on 27 and 28 December 2026.** What was changed after that, the last two points below among it, is tested outside the
@@ -21,6 +66,7 @@ game only. Its log calls it `TradeView 0.5.0 (ship's computer)`.
   out until you have been there.
 - Stations that the story has closed are left out of routes and runs, and are marked on Stations, Items and the Map.
 - An empty list says why it is empty: no save game, nowhere landed yet, or the settings.
+- **Prices** are whole credits, reckoned as the game does: what is behind the point is left off. Before, one in six was shown a credit too high.
 - Every name that leads to another page has a faint line under it.
 - The tabs have pictures. What stood in two lines at the top is one line now. The window is now called NEURAL NET : SHIP'S COMPUTER, and
   its version stands beside that name.
@@ -33,6 +79,9 @@ game only. Its log calls it `TradeView 0.5.0 (ship's computer)`.
   [How it works](How-It-Works.md#why-it-is-safe-to-take-out).
 - **Prices** are whole credits, reckoned as the game does: what is behind the point is left off. Before, one in six was shown a credit too high.
 - **What a flight brought**, in the Log, no longer counts what was bought at its end for the way on. That is named beside the amount.
+
+**A fault of this version, cured in 0.5.1:** with `show = all` many routes begin or end at an Asteroid Miner, where no ship of yours can
+land. Some do at Benford Station and Ithaca Research Station, to which nothing in space leads.
 
 ## 0.4.0
 

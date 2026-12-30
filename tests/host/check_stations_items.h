@@ -196,7 +196,8 @@ void CheckItemsOnMiniData(const Run& run)
     Check(ClickLogged("ui: station filter box"), "stations: the filter box can be found and clicked");
     TypeFilter("BETA");
     const std::string list = LogLastWord("ui: stations: ", '\r');
-    Check(LogLastNumber("ui: stations: ") == 1 && list.find("filter 'beta')") != std::string::npos, "stations: typing \"beta\" leaves one base (%s)", list.c_str());
+    Check(LogLastNumber("ui: stations: ") == (run.everything ? 2 : 1) && list.find("filter 'beta')") != std::string::npos,  // its miner too, where nobody lands
+          "stations: typing \"beta\" leaves what is called that (%s)", list.c_str());
 
     Check(BringUp("Items"), "items: the tab comes up again");
     SearchItems("GOLD");
@@ -221,7 +222,7 @@ void CheckItemsOnMiniData(const Run& run)
     RenderFrames(4);
     Check(pressed && LogCount("ui: station tab: asked to show base 'Planet Alpha'\r") == basesAsked + 1, "item page: a press on a base asks the Stations tab for it");
     Check(LogCount("ui: showing tab 'Stations'") == shownBefore + 1, "item page: and the Stations tab comes up");
-    Check(LogLastNumber("ui: stations: ") == 4 && LogLastWord("ui: station '", '\'') == "Planet Alpha",
+    Check(LogLastNumber("ui: stations: ") == (run.everything ? 7 : 4) && LogLastWord("ui: station '", '\'') == "Planet Alpha",
           "stations: the filter that hid the base is cleared, and its page is shown");
     SaveView(L"7d-from-item-to-base.png");
 

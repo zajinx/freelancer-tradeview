@@ -55,6 +55,10 @@ struct Base {
     // The objects in space that lead into it, by nickname: the station or planet itself, its docking
     // ring, its moorings. A save game names the closed ones (Situation::closedBases).
     std::vector<std::string> doors;
+
+    // What a ship can dock with there, in all of its objects together: bits of Dock (landing.h, which has the answer
+    // to whether a ship can land). 0: no object in space leads into it, or none of them has a dock.
+    unsigned docks = 0;
 };
 
 // One direction of a connection: the object in `from` that takes a ship to `to`.
@@ -105,6 +109,9 @@ struct JumpFilter {
     // the wrong length: Jump::locked decides.
     const std::vector<char>* closed = nullptr;
 };
+
+// Whether a ship goes by that jump (Universe::jumps) under those rules.
+bool LetsThrough(const Universe& universe, const JumpFilter& filter, int jump);
 
 // The number of jumps between every pair of systems.
 class HopTable {

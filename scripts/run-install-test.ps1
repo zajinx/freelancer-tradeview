@@ -85,7 +85,7 @@ Check ([array]::IndexOf($iniLines, '[TradeView]') -ge 0 -and ($iniLines | Select
 # --- settings that are new since the ini was written -------------------------------------------------
 # The older ini above had three settings; the shipped one has more. They are added with the notes
 # the shipped file gives them, at the shipped values, and what the player had is not touched.
-Check ((IniValue 'sounds') -eq 'game' -and (IniValue 'sound_volume') -eq '1.0' -and (IniValue 'font') -eq 'game' -and (IniValue 'fade_ms') -eq '120' -and (IniValue 'diagnostics_tab') -eq '0' -and (IniValue 'remember') -eq 'on') 'install over an older ini: the settings that are new since are added at their shipped values'
+Check ((IniValue 'sounds') -eq 'game' -and (IniValue 'sound_volume') -eq '1.0' -and (IniValue 'font') -eq 'game' -and (IniValue 'fade_ms') -eq '120' -and (IniValue 'diagnostics_tab') -eq '0' -and (IniValue 'remember') -eq 'on' -and (IniValue 'economy') -eq 'preview' -and (IniValue 'economy_strength') -eq '1.0' -and (IniValue 'modules') -eq 'auto' -and (IniValue 'waypoints') -eq 'on') 'install over an older ini: the settings that are new since are added at their shipped values'
 Check ((IniValue 'hotkey') -eq '121' -and (IniValue 'diagnostics') -eq '0' -and $iniLines[0] -eq '; old file') "install over an older ini: the player's own lines are as they were"
 $soundsAt = [array]::IndexOf($iniLines, 'sounds = game')
 Check ($soundsAt -gt 4 -and ($iniLines[($soundsAt - 4)..($soundsAt - 1)] -join '|') -match "The window's sounds.*game -.*off  - silent") 'install over an older ini: each new setting comes with its note'
@@ -293,7 +293,13 @@ foreach ($had in $false, $true) {
 $about = (Get-Item -LiteralPath (Join-Path $dist 'TradeView.dll')).VersionInfo
 Check ($about.CompanyName -ceq 'ZaJinx' -and $about.LegalCopyright -match 'ZaJinx' -and $about.LegalCopyright -match 'MIT' -and $about.ProductName -ceq 'TradeView') "the DLL's properties name the author, the licence and the product ($($about.CompanyName); $($about.LegalCopyright); $($about.ProductName))"
 Check ($about.FileDescription -match "ship's computer for Freelancer: HD Edition" -and $about.FileDescription -notmatch 'trade route') "and say what it is ($($about.FileDescription))"
-Check ($about.FileVersion -eq '0.5.0' -and $about.ProductVersion -eq '0.5.0' -and $about.FileVersionRaw -eq [version]'0.5.0.0') "and which version ($($about.FileVersion))"
+# Which version that has to be is said in src\plugin\version.h. The release's test runs this script in the unpacked archive, which has no
+# sources; there it is in the first line of README.txt.
+$header = Join-Path $root 'src\plugin\version.h'
+$named = if (Test-Path -LiteralPath $header) { [regex]::Match((Get-Content -Raw -LiteralPath $header), 'TV_VERSION_STRING\s+"(\d+\.\d+\.\d+)"') }
+    else { [regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $root 'README.txt')), '^TradeView (\d+\.\d+\.\d+)') }
+$version = $named.Groups[1].Value
+Check ($named.Success -and $about.FileVersion -eq $version -and $about.ProductVersion -eq $version -and $about.FileVersionRaw -eq [version]"$version.0") "and which version ($($about.FileVersion); it has to be $version)"
 
 # --- its lines are those in their own section ---
 $elsewhere = $original.Replace("VMeshLibrary`r`n", "VMeshLibrary`r`nTradeView.dll`r`n")

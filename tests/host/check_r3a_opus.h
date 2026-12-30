@@ -25,7 +25,7 @@ void CheckSettings(const Run& run)
 {
     const std::string line = LogLastLine("TradeView.ini read; ");
     std::string missing;
-    for (const char* const name : {"show", "hotkey", "ui_scale", "font", "fade_ms", "sounds", "sound_volume", "remember", "mouse_speed", "mouse", "log_level", "diagnostics", "diagnostics_tab", "live"})
+    for (const char* const name : {"show", "hotkey", "ui_scale", "font", "fade_ms", "sounds", "sound_volume", "remember", "economy", "economy_strength", "modules", "mouse_speed", "mouse", "log_level", "diagnostics", "diagnostics_tab", "live"})
         if ((", " + line).find(std::string(", ") + name + " ") == std::string::npos)
             missing += std::string(" ") + name;
     Check(missing.empty(), "settings: the log's line has every one with the value in force%s%s", missing.empty() ? "" : "; not there:", missing.c_str());
@@ -39,7 +39,7 @@ void CheckSettings(const Run& run)
               "settings: 'live = on' is not taken for the probe, and the log says so");
     else
         Check(!LogHas("settings: not understood") && line.find(run.everything ? "show all," : "show visited,") == 0 &&
-                  line.find(run.live.empty() ? ", live off" : ", live probe") != std::string::npos,
+                  line.find(run.live.empty() || run.live == "prices" || run.live == "preview" || run.live == "economy" || run.live == "failing" || run.live.find("waypoints") == 0 ? ", live off" : ", live probe") != std::string::npos,
               "settings: the rest is understood, notes and all");
 }
 

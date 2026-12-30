@@ -354,12 +354,7 @@ private:
             const int good = catalog_.Good(fitted.item).index;
             if (good < 0)
                 continue;
-            const int equipment = index_.goods.FindEquipment(Good(good).equipment.empty() ? Good(good).nickname : Good(good).equipment);
-            const std::string kind = equipment >= 0 ? index_.goods.equipment[static_cast<size_t>(equipment)].kind : std::string();
-            bool builtIn = false;
-            for (const char* one : {"Engine", "Power", "Scanner", "Tractor", "CargoPod"})
-                builtIn = builtIn || kind == one;
-            Do(at_, false, true, fitted.item, 1, std::round(index_.PriceAt(at_, good) * (builtIn ? fl::kUsedShipRate : fl::kUsedEquipmentRate)));
+            Do(at_, false, true, fitted.item, 1, std::round(index_.PriceAt(at_, good) * fl::kUsedEquipmentRate));  // built in or not
         }
         now_.fitted.clear();
         now_.pilot.ship = CreateId(index_.goods.ships[static_cast<size_t>(ship)].nickname);

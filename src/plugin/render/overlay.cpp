@@ -3,6 +3,8 @@
 #include <d3d8.hpp>
 
 #include "config.h"
+#include "data/economy.h"
+#include "data/prices_in_force.h"
 #include "data/game_data.h"
 #include "data/memory.h"
 #include "data/page_data.h"
@@ -16,7 +18,9 @@
 #include "imgui_impl_dx8.h"
 #include "imgui_impl_win32.h"
 #include "icons.h"
+#include "live/economy_run.h"
 #include "live/probe.h"
+#include "live/waypoints_run.h"
 #include "log.h"
 #include "sound.h"
 #include "stack.h"
@@ -24,6 +28,7 @@
 #include "ui/fit.h"
 #include "ui/head_line.h"
 #include "ui/tab_icons.h"
+#include "ui/tabs.h"
 #include "ui/title_bar.h"
 #include "ui/ui.h"
 #include "ui/ui_common.h"
@@ -72,6 +77,9 @@ float g_laidOutFor[2] = {0.0f, 0.0f};  // the screen size the window was last pl
 std::shared_ptr<const data::Scope> g_scope;  // what the newest save says; held for as long as a frame uses it
 std::shared_ptr<const data::Career> g_career;  // likewise the pilot's log
 std::shared_ptr<const data::History> g_history;  // and what the career adds up to
+std::shared_ptr<const data::Economy> g_economy;  // the living market, and what came of setting its prices
+std::shared_ptr<const data::PricesSet> g_pricesSet;
+std::shared_ptr<const data::PricesInForce> g_pricesInForce;
 ui::TabFit g_tabFit;                         // how the tabs share their bar in this frame
 ui::TabMeasures g_tabMeasures;               // the sizes they are made of
 float g_tabWidths[ui::kTabDiagnostics + 1];  // and how wide each is
@@ -402,9 +410,17 @@ void DrawHeadLine(const fl::Index* index)
     }
 }
 
-// The tabs' names, by ui::Tab, which is the order they stand in.
-const char* const kTabNames[] = {"Trade Routes", "Stations", "Items", "Map", "Reputation", "Black Market", "Log", "Diagnostics"};
-static_assert(sizeof(kTabNames) / sizeof(kTabNames[0]) == ui::kTabDiagnostics + 1, "one name for each tab");
+// The tabs the bar has, in their order (ui/tabs.h has all there are).
+struct TabsInBar {
+    const ui::TabEntry* tab[ui::kTabEntries];
+    int count = 0;
+    TabsInBar()
+    {
+        for (const ui::TabEntry& entry : ui::kTabs)
+            if (entry.tab != ui::kTabDiagnostics || g_cfg.diagnosticsTab)
+                tab[count++] = &entry;
+    }
+};
 
 // What Dear ImGui is told of a tab: who it is, but nothing to write. Its icon and its name are drawn in BeginTab.
 struct TabLabel {
@@ -419,7 +435,8 @@ void FitTabs()
 {
     ImGuiTabBar* const bar = ImGui::GetCurrentTabBar();
     const ImGuiStyle& style = ImGui::GetStyle();
-    const int count = g_cfg.diagnosticsTab ? ui::kTabDiagnostics + 1 : ui::kTabDiagnostics;
+    const TabsInBar tabsInBar;
+    const int count = tabsInBar.count;
     const auto whole = [](float value) { return static_cast<float>(static_cast<int>(value + 0.5f)); };
 
     // The icons go with the letters: about as tall as a capital with what hangs below the line.
@@ -432,12 +449,12 @@ void FitTabs()
     // Dear ImGui lays the bar out when the first tab is opened, and brings up then what was pressed in the
     // frame before. So the widths are handed to it here, or they would lag a frame behind the change.
     const ImGuiID up = bar->NextSelectedTabId != 0 ? bar->NextSelectedTabId : bar->SelectedTabId;
-    float names[ui::kTabDiagnostics + 1];
-    ImGuiTabItem* tabs[ui::kTabDiagnostics + 1];
+    float names[ui::kTabEntries];
+    ImGuiTabItem* tabs[ui::kTabEntries];
     int page = up == 0 ? 0 : -1;  // no tab has been up yet: it will be the first
     for (int i = 0; i < count; ++i) {
-        const ImGuiID id = ImGui::GetID(TabLabel(kTabNames[i]).text);
-        names[i] = ImGui::CalcTextSize(kTabNames[i]).x;
+        const ImGuiID id = ImGui::GetID(TabLabel(tabsInBar.tab[i]->name).text);
+        names[i] = ImGui::CalcTextSize(tabsInBar.tab[i]->name).x;
         tabs[i] = ImGui::TabBarFindTabByID(bar, id);
         if (id == up)
             page = i;
@@ -445,15 +462,16 @@ void FitTabs()
     const float room = bar->BarRect.GetWidth();
     g_tabFit = ui::FitTabBar(names, count, room, g_tabMeasures);
     for (int i = 0; i < count; ++i) {
-        g_tabWidths[i] = g_tabFit.around * 2.0f + g_tabMeasures.icon + (g_tabFit.named ? g_tabMeasures.gap + names[i] : 0.0f);
+        float& width = g_tabWidths[tabsInBar.tab[i]->tab];
+        width = g_tabFit.around * 2.0f + g_tabMeasures.icon + (g_tabFit.named ? g_tabMeasures.gap + names[i] : 0.0f);
         if (tabs[i] != nullptr)
-            tabs[i]->RequestedWidth = g_tabWidths[i];
+            tabs[i]->RequestedWidth = width;
     }
 
     const bool beside = page >= 0 && !g_tabFit.named && names[page] <= g_tabFit.beside;
     const ImVec2 text(std::floor(bar->BarRect.Min.x + g_tabFit.taken + g_tabFit.apart), bar->BarRect.Min.y + style.FramePadding.y);
     if (beside)
-        ImGui::GetWindowDrawList()->AddText(text, ImGui::GetColorU32(style::Accent), kTabNames[page]);
+        ImGui::GetWindowDrawList()->AddText(text, ImGui::GetColorU32(style::Accent), tabsInBar.tab[page]->name);
 
     static float loggedWidth = 0.0f, loggedRoom = 0.0f;
     static int loggedPage = -2;
@@ -465,37 +483,46 @@ void FitTabs()
         loggedPage = shown;
         char where[96] = "";
         if (beside)
-            _snprintf_s(where, sizeof(where), _TRUNCATE, ", '%s' beside them at %.0f, %.0f, %.0f x %.0f", kTabNames[page], text.x, text.y, names[page], ImGui::GetTextLineHeight());
+            _snprintf_s(where, sizeof(where), _TRUNCATE, ", '%s' beside them at %.0f, %.0f, %.0f x %.0f", tabsInBar.tab[page]->name, text.x, text.y, names[page], ImGui::GetTextLineHeight());
         Log("ui: tab bar: %d tabs take %.0f of %.0f pixels, %.0f around each %s%s%s", count, loggedWidth, room, g_tabFit.around,
             g_tabFit.named ? "name; every name shown" : "icon; no name shown", where, g_tabFit.fits ? "" : "; they do not fit");
     }
 }
 
 // Draws what a tab holds, over what Dear ImGui has drawn of it: its icon, and its name beside it or, if
-// there is no room for that, beside the pointer once that rests on the tab. Call right after BeginTabItem.
-void DrawTabContents(const char* name, int id)
+// there is no room for that, beside the pointer once that rests on the tab. A tab whose page is locked has a padlock at its
+// icon and says at the pointer what it needs. Call right after BeginTabItem.
+void DrawTabContents(const ui::Frame& frame, const char* name, int id)
 {
+    const bool locked = ui::Locked(frame, id);
     const ImVec2 corner = ImGui::GetItemRectMin(), end = ImGui::GetItemRectMax();
     if (end.x <= corner.x)
         return;  // the bar's very first frame, in which nothing is laid out yet
     ImDrawList* const canvas = ImGui::GetWindowDrawList();
-    const ImU32 colour = ImGui::GetColorU32(ImGuiCol_Text);
+    const bool lit = locked && g_shownTab != id && ImGui::IsItemHovered();  // the tab under the pointer is lighter, and a faint name would be lost on it
+    const ImU32 colour = lit ? ImGui::GetColorU32(style::Text) : ImGui::GetColorU32(ImGuiCol_Text);
     const ImVec2 text(corner.x + g_tabFit.around + g_tabMeasures.icon + g_tabMeasures.gap, corner.y + ImGui::GetStyle().FramePadding.y);
     const ImVec2 icon(corner.x + g_tabFit.around, text.y + static_cast<float>(static_cast<int>((ImGui::GetFontSize() - g_tabMeasures.icon) * 0.5f + 0.5f)));
     if (!g_tabFit.fits)
         canvas->PushClipRect(corner, end, true);  // Dear ImGui has made the tabs narrower than their icons
-    ui::DrawTabIcon(canvas, id, icon, g_tabMeasures.icon, colour);
+    if (locked)
+        ui::DrawLockedTabIcon(canvas, id, icon, g_tabMeasures.icon, colour, g_shownTab == id ? colour : ImGui::GetColorU32(style::Text));
+    else
+        ui::DrawTabIcon(canvas, id, icon, g_tabMeasures.icon, colour);
     if (g_tabFit.named)
         canvas->AddText(text, colour, name);
     if (!g_tabFit.fits)
         canvas->PopClipRect();
 
     static int pointedAt = -1;  // the tab whose name is beside the pointer
-    const bool pointed = !g_tabFit.named && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip);
+    const bool pointed = (!g_tabFit.named || locked) && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip);
     if (pointed) {
-        ImGui::SetTooltip("%s", name);
+        if (locked)
+            ui::NeedsTooltip(frame, id);
+        else
+            ImGui::SetTooltip("%s", name);
         if (g_cfg.diagnostics && pointedAt != id)
-            Log("ui: tab '%s': its name is shown at the pointer", name);
+            Log("ui: tab '%s': its name is shown at the pointer%s", name, locked ? ", and what it needs" : "");
         pointedAt = id;
     } else if (pointedAt == id) {
         pointedAt = -1;
@@ -516,7 +543,7 @@ void DrawTabContents(const char* name, int id)
 
 // Opens one tab of the bar. True if it is the one on screen, in which case the caller draws it
 // and calls EndTabItem.
-bool BeginTab(const char* name, int id)
+bool BeginTab(const ui::Frame& frame, const char* name, int id)
 {
     // Another tab may have asked for this one (a route's base, shown on its own page).
     ImGuiTabItemFlags flags = ImGuiTabItemFlags_None;
@@ -525,17 +552,17 @@ bool BeginTab(const char* name, int id)
         g_tabAsked = true;
         flags = ImGuiTabItemFlags_SetSelected;
     }
-    const bool active = g_shownTab == id;
-    if (active)
-        ImGui::PushStyleColor(ImGuiCol_Text, style::Accent);
+    const bool active = g_shownTab == id, coloured = active || ui::Locked(frame, id);
+    if (coloured)
+        ImGui::PushStyleColor(ImGuiCol_Text, active ? style::Accent : style::Off);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(g_tabFit.between, ImGui::GetStyle().ItemInnerSpacing.y));  // see FitTabs
     ImGui::SetNextItemWidth(g_tabWidths[id]);
     const bool visible = ImGui::BeginTabItem(TabLabel(name).text, nullptr, flags);
     ImGui::PopStyleVar();
     if (ImGui::IsItemHovered())
         g_pointerOnTab = true;
-    DrawTabContents(name, id);
-    if (active)
+    DrawTabContents(frame, name, id);
+    if (coloured)
         ImGui::PopStyleColor();
     if (!visible)
         return false;
@@ -606,17 +633,26 @@ void DrawWindow()
         frame.knownVersion = g_scope != nullptr ? g_scope->version : 0;
         frame.pilot = g_scope != nullptr && g_scope->havePilot ? &g_scope->pilot : nullptr;
         frame.storyReached = g_scope != nullptr ? g_scope->storyReached : -1;
+        frame.storyPath = g_scope != nullptr && g_scope->storyPath;
         frame.lore = data::GetLore();
         g_career = data::GetCareer();
         frame.career = g_career.get();
         g_history = data::GetHistory();
         frame.history = g_history.get();
+        g_economy = data::GetEconomy();
+        frame.economy = g_economy.get();
+        g_pricesSet = data::GetPricesSet();
+        frame.pricesSet = g_pricesSet.get();
+        g_pricesInForce = data::GetPricesInForce();
+        frame.asked = g_pricesInForce != nullptr && !g_pricesInForce->asked.Empty() ? &g_pricesInForce->asked : nullptr;
+        frame.askedVersion = g_pricesInForce != nullptr ? g_pricesInForce->version : 0;
         frame.repRules = data::GetRepRules();
         frame.patrols = data::GetPatrols();
         frame.mentions = data::GetMentions();
         frame.shared = &g_shared;
         frame.scale = s;
         frame.diagnostics = g_cfg.diagnostics;
+        frame.modules = g_scope != nullptr ? &g_scope->modules : nullptr;
         frame.iconSize = icons::RowSize(static_cast<float>(static_cast<int>(16.0f * s + 0.5f)));  // the same whatever the font, and so is how many rows fit
         frame.largeIconSize = frame.iconSize > 0.0f ? static_cast<float>(static_cast<int>(64.0f * (s > 1.0f ? s : 1.0f))) : 0.0f;
         if (frame.index != nullptr)
@@ -627,6 +663,7 @@ void DrawWindow()
         g_pointerOnTab = false;
         g_tabAsked = false;
         if (frame.index != nullptr) {
+            ui::KeepWithinModules(frame);
             ui::KeepRunOnMapCurrent(frame);
             ui::KeepPickedRouteCurrent(frame);
         }
@@ -634,45 +671,27 @@ void DrawWindow()
             FitTabs();
             // A trade tab's frames are counted from when its contents first appear, which can be
             // later than the tab itself: until the data is read there is only a line of text.
-            const auto drawTradeTab = [&frame](void (*draw)(const ui::Frame&)) {
-                if (frame.index != nullptr) {
-                    frame.tabFrames = ++g_tabFrames;
-                    draw(frame);
-                } else {
+            static bool lockedBefore = false;  // whether what the tab on screen showed last was the page that says what is missing
+            const TabsInBar tabsInBar;
+            for (int i = 0; i < tabsInBar.count; ++i) {
+                const ui::TabEntry& tab = *tabsInBar.tab[i];
+                if (!BeginTab(frame, tab.name, tab.tab))
+                    continue;
+                const bool locked = ui::Locked(frame, tab.tab);
+                if (locked != lockedBefore)
+                    g_tabFrames = 0;  // another page, though in the same tab
+                lockedBefore = locked;
+                if (tab.tab != ui::kTabDiagnostics && frame.index == nullptr) {
                     DrawDataState();
+                } else {
+                    frame.tabFrames = ++g_tabFrames;
+                    if (locked)
+                        ui::DrawLockedPage(frame, tab.tab);
+                    else if (tab.draw != nullptr)
+                        tab.draw(frame);
+                    else
+                        DrawDiagnostics();
                 }
-            };
-            if (BeginTab("Trade Routes", ui::kTabRoutes)) {
-                drawTradeTab(ui::DrawTradeRoutes);
-                ImGui::EndTabItem();
-            }
-            if (BeginTab("Stations", ui::kTabStations)) {
-                drawTradeTab(ui::DrawStations);
-                ImGui::EndTabItem();
-            }
-            if (BeginTab("Items", ui::kTabItems)) {
-                drawTradeTab(ui::DrawItems);
-                ImGui::EndTabItem();
-            }
-            if (BeginTab("Map", ui::kTabMap)) {
-                drawTradeTab(ui::DrawMap);
-                ImGui::EndTabItem();
-            }
-            if (BeginTab("Reputation", ui::kTabReputation)) {
-                drawTradeTab(ui::DrawReputation);
-                ImGui::EndTabItem();
-            }
-            if (BeginTab("Black Market", ui::kTabBlackMarket)) {
-                drawTradeTab(ui::DrawBlackMarket);
-                ImGui::EndTabItem();
-            }
-            if (BeginTab("Log", ui::kTabLog)) {
-                drawTradeTab(ui::DrawLog);
-                ImGui::EndTabItem();
-            }
-            if (g_cfg.diagnosticsTab && BeginTab("Diagnostics", ui::kTabDiagnostics)) {
-                ++g_tabFrames;
-                DrawDiagnostics();
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();
@@ -826,6 +845,7 @@ void OnPresent(IDirect3DDevice8* device)
     if (g_framesSeen == 0)
         KeepRoomForTheEnd();
     ++g_framesSeen;
+    live::EconomyFrame(g_disabled);  // does nothing unless the ini says economy = on
     if (g_disabled) {
         // After a fault nothing is drawn again, so nothing of ours should stay on the device:
         // a buffer left behind would make the game's next Reset fail.
@@ -849,6 +869,7 @@ void OnPresent(IDirect3DDevice8* device)
         Log("threads: frames are presented on %lu, window messages arrive on %lu", GetCurrentThreadId(), input::GetStats().windowThread);
     }
     live::OnFrame();  // does nothing unless the ini says live = probe
+    live::WaypointsFrame(&g_shared.waypoints);  // does nothing until the Map shows its button with a way behind it; with the window closed it watches for a load
 
     if (!g_open)
         return;

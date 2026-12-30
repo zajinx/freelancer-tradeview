@@ -11,9 +11,9 @@ words. So the log knows a great deal, but not everything: see [What it cannot kn
 ## The totals
 
 The page has two views, **Flights** and **Ledger**. Beside their names stands what your career comes to, as of the newest save: time
-flown, kills, missions flown, and how many systems and bases you have visited, out of those a pilot can get to. Systems the game hides
-from its map and bases without a way in belong to the story. They count only once you have been there. In a narrow window the last of
-these figures are left out. Point at the line to read them all.
+flown, kills, missions flown, and how many systems and bases you have visited, out of those there are to visit. Systems the game hides
+from its map, with their bases, and [bases where no ship of yours can land](How-It-Works.md#where-you-can-land) count only once you have
+been there. In a narrow window the last of these figures are left out. Point at the line to read them all.
 
 Your level and your credits are in the line at the top of the window.
 
@@ -89,9 +89,9 @@ line to read them.
 
 | Word | Meaning |
 |---|---|
-| "exactly" before an amount | At the listed prices the credits come out to the last one |
-| "about" before an amount | Worked out from the listed prices, or, in a flight's own line, with an amount that is |
-| Neither | The amount was read from the save, or is the plain difference between two saves |
+| "exactly" before an amount | At the listed prices the credits come out to the last one. That is judged for everything between two saves at once: one thing that cannot be reckoned, a repair say, and all of it says "about" |
+| "about" before an amount | Worked out from the listed prices, or, in a flight's own line and in the lines of the ledger, with an amount that is. What the saves cannot break down is not worked out: it is what is left over, and says "about" if it is left over beside such an amount |
+| Neither | The amount was read from the save, or is the plain difference between two saves; in the ledger also a sum of amounts that are all exact |
 | "probably at ..." | Between the two saves you were at more than one base. This is the one where it fits best |
 | "probably here" | The same for the base that the heading names. A landing at a base you already knew leaves no trace in the save. So the place is certain only where the credits come out with this base and with no other |
 | "probably by way of ..." | The save tells how many jumps you made, not which. This is the way that fits |
@@ -112,6 +112,9 @@ on". They do not count in the ledger.
 ### Credits in and out
 
 It starts with the credits in the first save and ends with those in the newest. What stands in between adds up exactly.
+A line that says "about" has an amount in it that was worked out from the listed prices. "Other income" and "Other costs" are not worked out:
+they are what is left over, and say "about" where it is left over beside such an amount. The sum of all lines is certain, the share of a line
+that says "about" is not.
 
 | Line | What is in it |
 |---|---|
@@ -187,12 +190,24 @@ see why.
 The more often the game saves, the more exact the log is. It saves by itself when you take off from a base, when you arrive in another
 system, and when a game ends while you are docked: when you go back to the main menu, load another game or leave Freelancer. If you end
 it in space, it does not save. It does not save when you land either, unless the story asks for it. That was read in the game's code. In
-the flight with 0.5.0 it saved at take-off, on arriving in a system, at some points of the story and on leaving the game while docked. The
-rest nobody has watched yet. So if you want the log to be exact, save when you land.
+the flight with 0.5.0 it saved at take-off, on arriving in a system, at some points of the story and on leaving the game while docked, and with 0.6.0 on
+loading another game while docked. The rest nobody has watched yet. So if you want the log to be exact, save when you land.
 
 The prices are those in the game's files, in whole credits, cut as the game cuts them. A used piece of equipment is reckoned at 0.3 of its
-price and a used ship at 0.8, figures that come from studies of the game's code. In the one real case they could be compared with, they
-came out to the credit.
+price, and a ship you trade in at 0.8 of what its hull costs. Its engine, power plant, scanner and tractor beam go with it, unless you keep
+them, and count as used equipment, at 0.3; the new ship comes with its own, at the full price. It has its own shield generator too, which costs
+the full price if you take it. If that is the same as your old one and you have one of them afterwards, the saves do not show which, and the
+log speaks of it only if the credits then come out. Both figures were read in the game's code. The 0.8 has been seen in a save as well, and
+came out to the credit. The 0.3 has not been seen in one yet.
+
+They are the prices the files have today. A save does not say what a thing cost, so when you install, update or remove a mod that changes
+prices, flights long over are worked out again with the new ones. What came out "exactly" may then say "about", what a line names may
+come to more or less (by thousands of credits, where the mod prices engines or power plants in the thousands), what was told as sold may read as used, and the lines of the ledger shift with it. The credits in your saves, and the chart that is drawn from
+them, stay as they are.
+
+With [`economy = on`](Market.md#in-the-game-as-well) a trader may have asked something else. The log does not know that: your credits are right, but what a load cost
+or brought is given at the price in the files, "exactly" becomes "about", and the difference is under "Other income" or "Other costs". A trade made at
+a stop between two saves may be missing.
 
 ## When there is nothing to read
 

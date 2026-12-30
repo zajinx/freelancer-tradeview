@@ -229,17 +229,18 @@ bool Catalog::SellsShip(int base, int ship) const
     return std::any_of(sold.begin(), sold.end(), [ship](const ForSale& sale) { return sale.ship == ship; });
 }
 
-bool Catalog::ComesWithShip(int base, int ship, int good) const
+int Catalog::ComesWithShip(int base, int ship, int good) const
 {
     if (base < 0 || ship < 0 || good < 0)
-        return false;
+        return 0;
     const fl::Good& wanted = Nth(index.goods.goods, good);
+    int count = 0;
     for (const ForSale& sale : Nth(shipsSold_, base))
         if (sale.ship == ship)
             for (const fl::Good::Addon& addon : Nth(index.goods.goods, sale.package).addons)
                 if (EqualsNoCase(addon.good, wanted.nickname) || EqualsNoCase(addon.good, wanted.equipment))
-                    return true;
-    return false;
+                    count += addon.count;
+    return count;
 }
 
 bool Catalog::HasEquipmentDealer(int base) const { return base >= 0 && Nth(dealers_, base) != 0; }
@@ -760,7 +761,14 @@ public:
         GoodsDeals(true);
         const double wanted = after_.pilot.money - before_.pilot.money - known;
         // Where a mission paid nobody knows how much, credits that came out would be chance.
-        const bool addsUp = !deals_.empty() && pay.all && MakeItAddUp(&deals_, wanted, stops_);
+        bool addsUp = !deals_.empty() && pay.all && MakeItAddUp(&deals_, wanted, stops_);
+        if (!addsUp && !swapped_.empty() && pay.all) {
+            std::vector<Deal> withSwapped = deals_;
+            withSwapped.insert(withSwapped.end(), swapped_.begin(), swapped_.end());
+            addsUp = MakeItAddUp(&withSwapped, wanted, stops_);
+            if (addsUp)
+                deals_ = std::move(withSwapped);
+        }
         double left = wanted;
         for (const Deal& deal : deals_)
             left -= deal.Credits();
@@ -878,25 +886,26 @@ private:
             const bool gear = deal->ware == Ware::Equipment;
             const bool withShip = deal->withShip && stop.base == shipBase_ && stop.when == shipWhen_;
             if (deal->kind == Deal::Purchase && !(line != nullptr && line->sells) &&
-                !(withShip && catalog_.ComesWithShip(shipBase_, catalog_.Ship(after_.pilot.ship).index, good)))
+                !(withShip && catalog_.ComesWithShip(shipBase_, catalog_.Ship(after_.pilot.ship).index, good) > 0))
                 continue;
-            // What is built into a ship went with it and nowhere else. Equipment dealers take any other
-            // equipment; of commodities a base takes what it lists.
+            // Whoever sells the ship takes all that is left on the old one; what is built into it went nowhere else.
+            // Equipment dealers take any other equipment; of commodities a base takes what it lists.
             const bool dealer = deal->ware != Ware::Commodity && catalog_.HasEquipmentDealer(stop.base);
-            if (deal->kind == Deal::Sale && !(deal->withShip && BuiltIn(*deal) ? withShip : line != nullptr || dealer))
+            const bool shipOnly = deal->withShip && BuiltIn(*deal);
+            if (deal->kind == Deal::Sale && !withShip && (shipOnly || (line == nullptr && !dealer)))
                 continue;
             Option option;
             option.base = stop.base;
             option.when = stop.when;
             option.unitPrice = catalog_.index.PriceAt(stop.base, good);
             // Prices are whole. Used equipment goes piece by piece, and there the game rounds.
-            option.credits = deal->kind == Deal::Purchase ? -option.unitPrice : gear ? std::round(option.unitPrice * UsedRate(*deal) * condition) : option.unitPrice;
+            option.credits = deal->kind == Deal::Purchase ? -option.unitPrice : gear ? std::round(option.unitPrice * kUsedEquipmentRate * condition) : option.unitPrice;
             option.credits *= deal->count;
             deal->options.push_back(option);
         }
     }
 
-    // What is built into a ship goes with it, at the ship's own rate.
+    // What is built into a ship goes with it.
     bool BuiltIn(const Deal& deal) const
     {
         const int item = catalog_.index.goods.FindEquipment(deal.what.nickname);
@@ -906,7 +915,6 @@ private:
                     return true;
         return false;
     }
-    double UsedRate(const Deal& deal) const { return deal.withShip && BuiltIn(deal) ? kUsedShipRate : kUsedEquipmentRate; }
 
     // Where a thing was traded by the rule: with the ship, if it can have been.
     int ByRule(const Deal& deal) const
@@ -965,9 +973,27 @@ private:
         const bool usedUp = deal.ware == Ware::Supplies && flown_;
         const int best = usedUp ? -1 : ByRule(deal);
         deal.pick = best >= 0 ? best : static_cast<int>(deal.options.size());
-        AddOther(&deal, Option::Gone);
+        // What is built into a ship stays with whoever took it in, and they pay for it: it is not just gone.
+        if (best < 0 || !deal.withShip || !BuiltIn(deal))
+            AddOther(&deal, Option::Gone);
         deal.certain = deal.forMission;
         deals_.push_back(std::move(deal));
+    }
+
+    // The new ship has the same of it as the old one had, and it is none that stays with a ship: either the old one was
+    // sold and the new one paid, or the old one was taken across and there was nothing to pay. Only the credits tell.
+    void Swapped(Deal deal)
+    {
+        for (const Deal::Kind kind : {Deal::Purchase, Deal::Sale}) {
+            deal.kind = kind;
+            deal.options.clear();
+            AddTrades(&deal, 1.0);
+            const int best = ByRule(deal);
+            if (best < 0)
+                return;
+            deal.options = {deal.options[static_cast<size_t>(best)]};
+            swapped_.push_back(deal);
+        }
     }
 
     void GoodsDeals(bool forMission)
@@ -980,11 +1006,30 @@ private:
             items.insert(item);
         for (const uint32_t item : items) {
             const auto old = had.find(item), now = has.find(item);
-            const Stock a = old != had.end() ? old->second : Stock(), b = now != has.end() ? now->second : Stock();
+            const Stock a = old != had.end() ? old->second : Stock();
+            Stock b = now != has.end() ? now->second : Stock();
             Deal deal;
             deal.what = catalog_.Good(item);
             deal.ware = catalog_.WareOf(item);
             deal.forMission = forMission;
+            // A new ship comes with its own scanner, tractor beam and shield generator, paid in full if the pilot keeps
+            // them, also where the old one had the same.
+            const int own = shipChanged_ ? catalog_.ComesWithShip(shipBase_, catalog_.Ship(after_.pilot.ship).index, deal.what.index) : 0;
+            if (const int same = std::min({a.fitted, b.fitted, own}); same > 0) {
+                const int kept = std::clamp(b.loose - a.loose, 0, same);  // of the old ones, or the new
+                const bool builtIn = BuiltIn(deal);
+                Deal part = deal;
+                part.withShip = true;
+                part.count = part.fitted = builtIn ? same : kept;
+                if (part.count > 0)
+                    Came(part, false);
+                part.count = part.fitted = same - kept;
+                if (part.count > 0 && builtIn)
+                    Went(part, 1.0);
+                else if (part.count > 0)
+                    Swapped(part);
+                b.loose -= kept;
+            }
             const int fitted = b.fitted - a.fitted;
             int change = fitted + b.loose - a.loose;
             // Lights and engine trails change with the ship and are not for sale: no news.
@@ -1070,6 +1115,7 @@ private:
     int hold_ = 0;
     std::vector<Stop> stops_;
     std::vector<Deal> deals_;
+    std::vector<Deal> swapped_;  // what may have happened besides: see Swapped
     std::vector<Event> moved_;  // fitted from the hold, or taken off and kept
     bool shipChanged_ = false;
     bool anyBase_ = false;  // one of the saves is of no known kind (see IsAnyonesGuess)

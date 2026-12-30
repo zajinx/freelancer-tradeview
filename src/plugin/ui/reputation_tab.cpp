@@ -15,6 +15,7 @@
 
 #include "data/memory.h"
 #include "fldata/format.h"
+#include "fldata/landing.h"
 #include "fldata/reprules.h"
 #include "log.h"
 #include "render/style.h"
@@ -238,11 +239,11 @@ void RebuildStakes(const Frame& frame)
 {
     State& s = g_state;
     s.stakes.clear();
-    int owned = 0, lost = 0;  // of the bases known
+    int owned = 0, lost = 0;  // of the bases known that a ship can land at
     for (size_t base = 0; base < frame.index->baseOwner.size(); ++base) {
         fl::Attitude attitude = fl::Attitude::Neutral;
         double standing = 0.0;
-        if ((frame.known != nullptr && !frame.known->Base(static_cast<int>(base))) || !BaseAttitude(frame, static_cast<int>(base), &attitude, &standing))
+        if ((frame.known != nullptr && !frame.known->Base(static_cast<int>(base))) || !fl::CanLand(*frame.index, frame.pilot, static_cast<int>(base)) || !BaseAttitude(frame, static_cast<int>(base), &attitude, &standing))
             continue;
         ++owned;
         lost += attitude == fl::Attitude::Hostile;

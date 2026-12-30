@@ -1197,7 +1197,33 @@ void Chart(const Frame& frame, float height)
 
 // --- the ledger -------------------------------------------------------------------------------------------
 
-void PurposeRow(const char* name, const char* note, const char* figure, const ImVec4& ink, const ImVec4& figureInk)
+// In front of a figure that hangs on a guess: the saves do not show for certain where something was traded, or for how
+// much (Ledger::Run::addsUp, Purpose::about). Said once in a row of the runs, and what it means above their table.
+constexpr char kAbout[] = "about ";
+
+float FigureTextWidth(const std::string& figure)
+{
+    ImGui::PushFont(style::FigureFont());
+    const float width = ImGui::CalcTextSize(figure.c_str()).x;
+    ImGui::PopFont();
+    return width;
+}
+
+// A figure at the right-hand edge of its cell.
+void GuessedFigure(const std::string& figure, bool guess)
+{
+    ImGui::BeginGroup();  // the pointer finds both
+    if (guess) {
+        const float free = ImGui::GetContentRegionAvail().x - FigureTextWidth(figure) - ImGui::CalcTextSize(kAbout).x;
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, std::floor(free)));
+        ImGui::TextDisabled("%s", kAbout);
+        ImGui::SameLine(0.0f, 0.0f);
+    }
+    FigureRight(figure.c_str());
+    ImGui::EndGroup();
+}
+
+void PurposeRow(const char* name, const char* note, const char* figure, const ImVec4& ink, const ImVec4& figureInk, bool about = false)
 {
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
@@ -1208,7 +1234,7 @@ void PurposeRow(const char* name, const char* note, const char* figure, const Im
         ImGui::SetItemTooltip("%s", note);
     ImGui::TableNextColumn();
     ImGui::PushStyleColor(ImGuiCol_Text, figureInk);
-    FigureRight(figure);
+    GuessedFigure(figure, about);
     ImGui::PopStyleColor();
 }
 
@@ -1220,11 +1246,11 @@ void Purposes(const data::History& history)
     SectionText("Credits in and out");
     if (ImGui::BeginTable("purposes", 2, kTableFlags & ~ImGuiTableFlags_Resizable)) {
         ImGui::TableSetupColumn("What", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("Credits", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("+44,444,444").x);
+        ImGui::TableSetupColumn("Credits", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("about +44,444,444").x);
         const auto day = [](const SavePoint& save) { return save.written.substr(0, save.written.find(' ')); };
         PurposeRow(("First save, " + day(s.saves.front())).c_str(), nullptr, fl::FormatNumber(ledger.first).c_str(), style::Bright, style::Bright);
         for (const fl::Purpose& purpose : s.purposes)
-            PurposeRow(purpose.name, purpose.note, fl::ChangeText(purpose.credits).c_str(), style::Text, purpose.credits > 0.0 ? style::Good : style::Text);
+            PurposeRow(purpose.name, purpose.note, fl::ChangeText(purpose.credits).c_str(), style::Text, purpose.credits > 0.0 ? style::Good : style::Text, purpose.about);
         PurposeRow(("Newest save, " + day(s.saves.back())).c_str(), nullptr, fl::FormatNumber(ledger.last).c_str(), style::Bright, style::Bright);
         ImGui::EndTable();
     }
@@ -1233,7 +1259,7 @@ void Purposes(const data::History& history)
     Log("ui: log: ledger: %s at first, %s at last, %s an hour; %u runs, %u goods", fl::FormatNumber(ledger.first).c_str(), fl::FormatNumber(ledger.last).c_str(),
         fl::FormatNumber(ledger.PerHour()).c_str(), static_cast<unsigned>(ledger.runs.size()), static_cast<unsigned>(ledger.goods.size()));
     for (const fl::Purpose& purpose : s.purposes)
-        Log("ui: log: purpose: %s %s", purpose.name, fl::ChangeText(purpose.credits).c_str());
+        Log("ui: log: purpose: %s %s%s", purpose.name, purpose.about ? kAbout : "", fl::ChangeText(purpose.credits).c_str());
 }
 
 // What the figures above leave to be asked.
@@ -1255,10 +1281,6 @@ const char* OriginText(const fl::Ledger::Run& run)
     return run.origin == fl::Ledger::Run::Origin::PickedUp ? "picked up" : "aboard at the first save";
 }
 
-// In front of a profit that hangs on a guess: the saves do not show for certain where a good was traded, or for how
-// much (Ledger::Run::addsUp). Said once in a row, and what it means above the table.
-constexpr char kAbout[] = "about ";
-
 // "Paid about 3,000", or where it came from if it was not bought: that cost nothing, or nobody knows what.
 std::string PaidText(const fl::Ledger::Run& run, const char* about)
 {
@@ -1267,28 +1289,6 @@ std::string PaidText(const fl::Ledger::Run& run, const char* about)
     case fl::Ledger::Run::Origin::Unknown: return "Aboard at the first save";
     default: return std::string("Paid ") + about + fl::FormatNumber(run.spent);
     }
-}
-
-float FigureTextWidth(const std::string& figure)
-{
-    ImGui::PushFont(style::FigureFont());
-    const float width = ImGui::CalcTextSize(figure.c_str()).x;
-    ImGui::PopFont();
-    return width;
-}
-
-// A figure at the right-hand edge of its cell.
-void RunFigure(const std::string& figure, bool guess)
-{
-    ImGui::BeginGroup();  // the pointer finds both
-    if (guess) {
-        const float free = ImGui::GetContentRegionAvail().x - FigureTextWidth(figure) - ImGui::CalcTextSize(kAbout).x;
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, std::floor(free)));
-        ImGui::TextDisabled("%s", kAbout);
-        ImGui::SameLine(0.0f, 0.0f);
-    }
-    FigureRight(figure.c_str());
-    ImGui::EndGroup();
 }
 
 void Runs(const Frame& frame, const fl::Ledger& ledger)
@@ -1369,7 +1369,7 @@ void Runs(const Frame& frame, const fl::Ledger& ledger)
             NameCell(frame, row.to, Leads::Base, run.to.base);
             ImGui::TableNextColumn();
             ImGui::PushStyleColor(ImGuiCol_Text, run.Profit() > 0.0 ? style::Good : style::Text);
-            RunFigure(row.profit, row.guess);
+            GuessedFigure(row.profit, row.guess);
             ImGui::PopStyleColor();
             const char* const about = row.guess ? kAbout : "";
             if (ImGui::IsItemHovered())
@@ -1432,7 +1432,7 @@ void Goods(const Frame& frame, const fl::Ledger& ledger)
         }
         ImGui::TableNextColumn();
         ImGui::PushStyleColor(ImGuiCol_Text, good.Profit() > 0.0 ? style::Good : style::Text);
-        RunFigure(fl::ChangeText(good.Profit()), guess(good));
+        GuessedFigure(fl::ChangeText(good.Profit()), guess(good));
         ImGui::PopStyleColor();
         ImGui::PopID();
         if (s.write && i < 60)

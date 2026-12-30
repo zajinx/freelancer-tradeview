@@ -5,6 +5,7 @@
 
 #include "access.h"
 #include "ini_reader.h"
+#include "landing.h"
 
 namespace fl {
 namespace {
@@ -33,8 +34,11 @@ std::vector<Trade> Trades(const Index& index, const RouteQuery& query)
         shunned[static_cast<size_t>(base)] =
             StandingAt(index, *query.pilot, base, &standing) && AttitudeAt(standing) == Attitude::Hostile ? 1 : 0;
     }
-    // Where nobody can land: the story has closed it. Whoever is docked there can still buy.
-    const auto shut = [&](int base) { return query.pilot != nullptr && query.pilot->Closed(base); };
+    // Where the pilot cannot land: no ship of theirs can, or the story has closed it for now. Whoever is docked there
+    // can still buy, and leave with it.
+    std::vector<char> shut(static_cast<size_t>(bases), 0);
+    for (int base = 0; base < bases; ++base)
+        shut[static_cast<size_t>(base)] = !CanLand(index, query.pilot, base) || (query.pilot != nullptr && query.pilot->Closed(base)) ? 1 : 0;
     for (size_t g = 0; g < index.goods.goods.size(); ++g) {
         if (index.goods.goods[g].category != GoodCategory::Commodity)
             continue;
@@ -50,11 +54,11 @@ std::vector<Trade> Trades(const Index& index, const RouteQuery& query)
             // The level and the standing a line asks for are asked of whoever buys it there; the
             // base takes the same good from anyone.
             if (line != nullptr && line->sells && (query.pilot == nullptr || !CannotBuy(index, *query.pilot, base, *line).Any()) &&
-                (!shut(base) || query.pilot->base == base))
-                trade.sellers.push_back({base, index.PriceAt(base, trade.good)});
+                (!shut[static_cast<size_t>(base)] || (query.pilot != nullptr && query.pilot->base == base)))
+                trade.sellers.push_back({base, PriceNow(index, query.asked, base, trade.good)});
             // A base that lists a commodity takes it at its own price, whether or not it sells it too.
-            if ((line != nullptr || query.sellAnywhere) && !shut(base))
-                trade.buyers.push_back({base, index.PriceAt(base, trade.good)});
+            if ((line != nullptr || query.sellAnywhere) && !shut[static_cast<size_t>(base)])
+                trade.buyers.push_back({base, PriceNow(index, query.asked, base, trade.good)});
         }
         if (!trade.sellers.empty() && !trade.buyers.empty())
             trades.push_back(std::move(trade));
@@ -172,9 +176,9 @@ std::vector<Route> FindRoutes(const Index& index, const RouteQuery& query)
         }
     } else {
         // One route for each pair of bases: the best load one way and the best load back. A round trip comes
-        // home, with a load or without: none has an end at a base the story has closed, not even where the
-        // pilot is docked at it now and could buy there.
-        const auto comesHome = [&](int base) { return usable(base) && (query.pilot == nullptr || !query.pilot->Closed(base)); };
+        // home, with a load or without: none has an end at a base the story has closed or no ship can land at, not
+        // even where the pilot is docked at it now and could buy there.
+        const auto comesHome = [&](int base) { return usable(base) && (query.pilot == nullptr || !query.pilot->Closed(base)) && CanLand(index, query.pilot, base); };
         const int count = static_cast<int>(bases.size());
         for (int a = 0; a < count; ++a) {
             if (!comesHome(a))
@@ -231,13 +235,16 @@ std::vector<Route> FindRoutes(const Index& index, const RouteQuery& query)
     return routes;
 }
 
-bool StillTraded(const Index& index, const Route& route, const Known* known)
+bool StillTraded(const Index& index, const Route& route, const Known* known, const Situation* pilot)
 {
     const int bases = static_cast<int>(index.universe.bases.size()), goods = static_cast<int>(index.goods.goods.size());
     const auto stands = [&](const Leg& leg) {
         for (const int base : {leg.buyBase, leg.sellBase})
             if (base < 0 || base >= bases || (known != nullptr && !known->Base(base)))
                 return false;
+        // Where the route begins may be behind the pilot, load and all: they were docked there. Nothing else is.
+        if (!CanLand(index, pilot, leg.sellBase) || (&leg != &route.out && !CanLand(index, pilot, leg.buyBase)))
+            return false;
         if (leg.good < 0 || leg.good >= goods)
             return false;
         const MarketGood* const offer = index.Offer(leg.buyBase, leg.good);
@@ -252,6 +259,18 @@ void SetJumps(Route* route, int out, int back)
     if (route->hasBack)
         route->back.jumps = back;
     Finish(route, back);
+}
+
+void SetPrices(const Index& index, const AskedPrices* asked, Route* route)
+{
+    for (Leg* const leg : {&route->out, &route->back}) {
+        if (leg == &route->back && !route->hasBack)
+            continue;
+        leg->buyPrice = PriceNow(index, asked, leg->buyBase, leg->good);
+        leg->sellPrice = PriceNow(index, asked, leg->sellBase, leg->good);
+        leg->profit = leg->units * (leg->sellPrice - leg->buyPrice);
+    }
+    Finish(route, route->jumps - route->out.jumps);
 }
 
 void SortRoutes(const Index& index, std::vector<Route>* routes, RouteColumn column, bool descending)

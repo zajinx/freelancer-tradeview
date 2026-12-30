@@ -22,9 +22,11 @@ std::unique_ptr<Watch> g_watch;  // null until the first frame, and for good wit
 ULONGLONG g_nextReading = 0;
 std::unordered_map<uint32_t, std::string> g_names;  // made once the index is there
 
+}  // namespace
+
 // The game knows a system, a base, a good or a ship by a number made from its nickname, so the
 // index's nicknames give the way back.
-std::string NameOf(uint32_t id)
+std::string NameOfId(uint32_t id)
 {
     const fl::Index* const index = data::GetIndex();
     if (g_names.empty() && index != nullptr) {
@@ -37,8 +39,6 @@ std::string NameOf(uint32_t id)
     return found != g_names.end() ? found->second : std::string();
 }
 
-}  // namespace
-
 void OnFrame()
 {
     if (!g_cfg.liveProbe)
@@ -48,7 +48,7 @@ void OnFrame()
         GetLocalTime(&now);
         Log("live: the probe is on (live = probe in the ini): it reads the pilot once a second and changes nothing");
         Log("live: the date is %04u-%02u-%02u", now.wYear, now.wMonth, now.wDay);
-        g_watch = std::make_unique<Watch>(Outside{[](const char* text) { Log("%s", text); }, &NameOf, &DescribeAddress});
+        g_watch = std::make_unique<Watch>(Outside{[](const char* text) { Log("%s", text); }, &NameOfId, &DescribeAddress});
     }
     const ULONGLONG now = GetTickCount64();
     if (g_watch->IsOff() || now < g_nextReading)

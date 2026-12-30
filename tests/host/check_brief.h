@@ -12,6 +12,7 @@ struct PageOf { const char* tab; const char* says; bool counted; };
 const PageOf kPages[] = {
     {"Stations", "ui: stations: ", true},          {"Items", "ui: items: ", true},      {"Map", "ui: map: laid out ", true},
     {"Reputation", "ui: reputation: list: ", true}, {"Black Market", "ui: black market: shows ", false}, {"Log", "ui: log: flights: ", true},
+    {"Market", "ui: market: ", false},
     {"Trade Routes", "ui: trade routes: ", true},
 };
 

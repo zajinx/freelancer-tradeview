@@ -1,6 +1,6 @@
 // The tabs' icons and how the tabs share their bar (src/plugin/ui/tab_icons.h). The icons are drawn
 // through Dear ImGui as in the window and turned into pixels here, without a graphics device. That also
-// makes the sheets to judge them by, in build\x86\test-results\tab-icons: all eight at four sizes, each
+// makes the sheets to judge them by, in build\x86\test-results\tab-icons: all nine at four sizes, each
 // with its name beside it, in the system's font and (with -GameDir) in the game's.
 #include "testing.h"
 
@@ -34,7 +34,7 @@ namespace {
 namespace ui = tv::ui;
 namespace style = tv::style;
 
-const char* const kNames[] = {"Trade Routes", "Stations", "Items", "Map", "Reputation", "Black Market", "Log", "Diagnostics"};
+const char* const kNames[] = {"Trade Routes", "Stations", "Items", "Map", "Reputation", "Black Market", "Log", "Market", "Diagnostics"};
 constexpr int kTabs = ui::kTabDiagnostics + 1;
 static_assert(sizeof(kNames) / sizeof(kNames[0]) == kTabs, "one name for each tab");
 
@@ -193,9 +193,9 @@ void Expect(bool ok, int line, const std::string& what)
 
 // --- the bar ----------------------------------------------------------------------------------------
 
-// Eight names about as wide as the real ones in the system's font, and the measures that go with it.
-const float kWidths[kTabs] = {76, 48, 33, 25, 62, 77, 21, 63};
-constexpr float kLongest = 77, kAllWidths = 405;
+// Nine names about as wide as the real ones in the system's font, and the measures that go with it.
+const float kWidths[kTabs] = {76, 48, 33, 25, 62, 77, 21, 37, 63};
+constexpr float kLongest = 77, kAllWidths = 442;
 ui::TabMeasures Usual()
 {
     ui::TabMeasures usual;
@@ -384,12 +384,12 @@ TEST(TabBar_holds_for_every_width)
 }
 
 // Without the Diagnostics tab, as a player has it.
-TEST(TabBar_with_seven_tabs)
+TEST(TabBar_with_eight_tabs)
 {
     const float full = kFull - 63 - 18;
-    CHECK(ui::FitTabBar(kWidths, 7, full + 20 * 6, Usual()).named);
-    CHECK_EQ(ui::FitTabBar(kWidths, 7, full + 20 * 6, Usual()).around, 6.0f);
-    CHECK(!ui::FitTabBar(kWidths, 7, full + 20 * 3 - 1, Usual()).named);
+    CHECK(ui::FitTabBar(kWidths, 8, full + 23 * 6, Usual()).named);
+    CHECK_EQ(ui::FitTabBar(kWidths, 8, full + 23 * 6, Usual()).around, 6.0f);
+    CHECK(!ui::FitTabBar(kWidths, 8, full + 23 * 3 - 1, Usual()).named);
     CHECK(kLongest == *std::max_element(kWidths, kWidths + kTabs));
 }
 
@@ -421,7 +421,7 @@ bool SavePng(const Picture& picture, int zoom, const std::filesystem::path& path
     return saved;
 }
 
-// All eight at 12, 16, 24 and 32 pixels with their names beside them, each name in letters of the size
+// All nine at 12, 16, 24 and 32 pixels with their names beside them, each name in letters of the size
 // that goes with its icon. Left as a tab that is not up, right as the one that is.
 void MakeSheet(const char* name, const std::filesystem::path& font, float lettersPerIcon)
 {
@@ -469,4 +469,95 @@ TEST(TabIcons_sheet_in_the_games_look)
         return;
     }
     MakeSheet("game-look", std::filesystem::path(install) / "DATA" / "FONTS" / "AGENCYR.TTF", 1.25f);
+}
+
+// --- a page that is switched off --------------------------------------------------------------------
+
+namespace {
+
+// Red is the icon, green the padlock.
+Picture DrawLocked(Drawing& drawing, int tab, int side)
+{
+    const int all = side + 2 * kMargin;
+    return drawing.Make(all, all, ImVec4(0, 0, 0, 1), [&](ImDrawList* canvas) {
+        ui::DrawLockedTabIcon(canvas, tab, ImVec2(static_cast<float>(kMargin), static_cast<float>(kMargin)), static_cast<float>(side), IM_COL32(255, 0, 0, 255), IM_COL32(0, 255, 0, 255));
+    });
+}
+
+}  // namespace
+
+// The padlock is there in full pixels, in the lower right corner, clear of the icon, and what is left of the icon is the
+// icon as it always is, enough of it to be told from the others.
+TEST(TabIcons_a_locked_one_has_a_padlock_in_its_corner)
+{
+    Drawing drawing;
+    for (int side = kSmallest; side <= kLargest; ++side)
+        for (int tab = 0; tab < kTabs; ++tab) {
+            const Picture picture = DrawLocked(drawing, tab, side);
+            const Ink whole = Draw(drawing, tab, side);
+            float outside = 0.0f, lock = 0.0f, icon = 0.0f;
+            int mixed = 0, touching = 0, changed = 0, soft = 0, left = side, top = side, right = -1, bottom = -1;
+            const auto at = [&](int x, int y) { return picture.At(x + kMargin, y + kMargin); };
+            for (int y = -kMargin; y < side + kMargin; ++y)
+                for (int x = -kMargin; x < side + kMargin; ++x) {
+                    const ImVec4 pixel = at(x, y);
+                    if (x < 0 || y < 0 || x >= side || y >= side) {
+                        outside += pixel.x + pixel.y;
+                        continue;
+                    }
+                    lock += pixel.y;
+                    icon += pixel.x;
+                    mixed += pixel.x > 0.02f && pixel.y > 0.02f;
+                    changed += pixel.x > 0.02f && std::fabs(pixel.x - whole.At(x, y)) > 0.02f;
+                    if (pixel.y <= 0.02f)
+                        continue;
+                    soft += pixel.y < 0.98f;
+                    left = std::min(left, x);
+                    top = std::min(top, y);
+                    right = std::max(right, x);
+                    bottom = std::max(bottom, y);
+                    for (const auto& [dx, dy] : {std::pair{-1, 0}, std::pair{1, 0}, std::pair{0, -1}, std::pair{0, 1}})
+                        touching += at(x + dx, y + dy).x > 0.02f;
+                }
+            Expect(outside < 0.02f, __LINE__, Which(tab, side) + ": the padlock reaches outside the box");
+            Expect(right == side - 1 && bottom == side - 1 && left >= side / 4 && top >= side / 5, __LINE__,
+                   Which(tab, side) + ": the padlock is from " + std::to_string(left) + ", " + std::to_string(top) + " to " + std::to_string(right) + ", " + std::to_string(bottom));
+            Expect(soft == 0 && lock > 25.0f, __LINE__, Which(tab, side) + ": " + std::to_string(soft) + " pixels of the padlock are not drawn in full");
+            Expect(mixed == 0 && touching == 0, __LINE__, Which(tab, side) + ": the padlock touches the icon");
+            Expect(changed == 0 && icon > 0.3f * whole.Total(), __LINE__, Which(tab, side) + ": of the icon there is left " + std::to_string(icon / whole.Total()));
+        }
+}
+
+TEST(TabIcons_sheet_of_the_locked_ones)
+{
+    wchar_t windows[MAX_PATH] = L"";
+    GetWindowsDirectoryW(windows, MAX_PATH);
+    const std::vector<int> sides = {13, 16, 20, 24, 32};
+    std::vector<float> letters;
+    for (const int side : sides)
+        letters.push_back(std::floor(static_cast<float>(side) * 1.25f + 0.5f));
+    Drawing drawing(std::filesystem::path(windows) / "Fonts" / "segoeui.ttf", letters);
+    const int columns[] = {8, 128, 270, 440, 640, 890};
+    constexpr int kRow = 44;
+    // Left the page is on, in the middle it is off, right it is off and the one that is up.
+    const Picture sheet = drawing.Make(columns[5] * 3, kRow * kTabs, style::Rgb(12, 34, 54), [&](ImDrawList* canvas) {
+        canvas->AddRectFilled(ImVec2(static_cast<float>(columns[5] * 2), 0), ImVec2(static_cast<float>(columns[5] * 3), static_cast<float>(kRow * kTabs)), ImGui::GetColorU32(style::Rgb(24, 70, 104)));
+        for (int look = 0; look < 3; ++look)
+            for (int tab = 0; tab < kTabs; ++tab)
+                for (size_t i = 0; i < sides.size(); ++i) {
+                    const float side = static_cast<float>(sides[i]), x = static_cast<float>(columns[i] + look * columns[5]), middle = static_cast<float>(tab * kRow + kRow / 2);
+                    const ImU32 colour = ImGui::GetColorU32(look == 0 ? style::Text : look == 1 ? style::Off : style::Accent);
+                    const ImVec2 corner(x, middle - std::floor(side / 2));
+                    if (look == 0)
+                        ui::DrawTabIcon(canvas, tab, corner, side, colour);
+                    else
+                        ui::DrawLockedTabIcon(canvas, tab, corner, side, colour, look == 1 ? ImGui::GetColorU32(style::Text) : colour);
+                    canvas->AddText(drawing.fonts[i], letters[i], ImVec2(x + side + std::floor(side * 0.4f), middle - std::floor(letters[i] / 2)), colour, kNames[tab]);
+                }
+    });
+    const std::filesystem::path folder = std::filesystem::path(TV_TAB_ICON_SHEETS).make_preferred();
+    std::error_code ignored;
+    std::filesystem::create_directories(folder, ignored);
+    CHECK(SavePng(sheet, 1, folder / "sheet-locked.png"));
+    CHECK(SavePng(sheet, 2, folder / "sheet-locked-enlarged.png"));
 }

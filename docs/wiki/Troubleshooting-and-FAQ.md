@@ -14,7 +14,7 @@ says so. If Windows does not say where `%LOCALAPPDATA%` is, which hardly ever ha
 `TradeView` in the folder for temporary files, `%TEMP%`.
 
 The first line names the version of TradeView and when it was built, in UTC, which can be some hours off your own clock:
-`TradeView 0.5.0 (ship's computer), built 2026-12-27 22:42:57 UTC`. The times in front of the lines are your computer's.
+`TradeView 0.6.0 (ship's computer), built 2026-12-28 18:48:33 UTC`. The times in front of the lines are your computer's.
 
 **Before you give the log to anybody, look through it.** It names the folders of the game and of your saves,
 which usually contain your Windows user name, and your pilot's name and credits. Put something else in the place of what you do not
@@ -54,7 +54,7 @@ The game keeps a log of its own, `%LOCALAPPDATA%\Freelancer\FLSpew.txt`. Search 
 
 | In the game's log | Meaning |
 |---|---|
-| `AddLibrary: DLL '...\TradeView.dll' [0.5.0]` | The game has loaded it. The number is its version |
+| `AddLibrary: DLL '...\TradeView.dll' [0.6.0]` | The game has loaded it. The number is its version |
 | `unable to find dll 'TradeView.dll' in path` | The line is in `dacom.ini`, but the file is not in `EXE` |
 | `unable to load dll 'TradeView.dll', ignoring...` | The file is there, but Windows did not load it. See [My antivirus removed it](#my-antivirus-removed-it) |
 | Nothing | The line is not in `dacom.ini`, or is switched off |
@@ -158,27 +158,36 @@ window is silent. Also look at `sounds` and `sound_volume` in the [settings](Set
 
 ## Questions
 
-**Does it cheat?** It shows what is in the game's files, and changes nothing. With `show = visited`, the default,
+**Does it cheat?** It shows what is in the game's files, and changes nothing, unless you set `economy = on`. With `show = visited`, the default,
 it shows only places you have been to. With `show = all` it tells you about places the game has not shown you.
 
-**Can it break my saves?** It opens them for reading only and never writes to them.
+**Can it break my saves?** The plugin opens them for reading only and never writes to them. If you use the [module pack](Modules.md), a download of its
+own: its `Remove modules.bat` does write to them, when you run it. It takes the modules out of your saves, and copies each save it changes before.
+On a copy of the game that was tried once: the save it had changed could be loaded, with ship and credits as before.
 
 **What does it keep about me?** With `remember` on, what each of your saves said, in a file on your own computer. See
 [Privacy](The-Ships-Memory.md#privacy). And its [log file](#the-log-file), which is replaced each time the game starts.
 
 **What are the lines that begin with `test_`?** Switches for the tests of TradeView itself. They are not in your `TradeView.ini`, and you
-do not need them. They harm neither the game nor your saves. See [Settings](Settings.md#not-in-the-file).
+do not need them. They change no file of the game and no save. See [Settings](Settings.md#not-in-the-file).
 
 **Does it slow the game down?** With the window closed there is next to nothing for it to do. With the window
 open, one short run of version 0.2.0 had about 37 frames a second instead of about 43. That is a rough figure
 from one computer. In 50 minutes of flight with 0.5.0 the game ran at the pace its player is used to there; nobody has measured it
-without TradeView to compare. Reading and remembering a save happens in the background.
+without TradeView to compare, and 0.6.0 not at all. Reading and remembering a save happens in the background.
 
 **Why is the base I just landed on missing?** The game has not saved since. It saves by itself when you leave again; by its code it does
 not when you land. Save, and the base appears within a few seconds.
 
-**I loaded an older save and the window shows the other one.** It works from the newest save. Save your game once
-and it follows.
+**Why is an Asteroid Miner grey, and why does no route go there?** It has only moorings, for transports and other big ships. No ship you can
+buy docks there. So its lines are dimmed in Items, and its name is grey on the Map, and in Stations a grey line under its name says why. No
+route goes to the 16 bases that nothing in space leads to either; those are not on the Map at all until you have been there. See
+[How it works](How-It-Works.md#where-you-can-land). There is a plugin by another author, `moors.dll`, that is said to let players use
+moorings: TradeView does not know of it, and shows the miners as bases where you cannot land all the same.
+
+**I loaded an older save and the window shows the other one.** It works from the newest save file, whichever game you have loaded, and shows the pilot of that one until
+the game saves the next time. If you load another game while you are docked, the game first saves the one you leave, and that is then the newest. Save your game
+once, or take off, and the window follows.
 
 **The route I picked shows old figures.** They are kept as they were when you picked it. Click it in the list again. See
 [Details of a route](Trade-Routes.md#details-of-a-route).
@@ -191,11 +200,30 @@ and it follows.
 **Why is "Other income" so large?** Because there is often no save from between taking a mission and being paid for it. See
 [Credits in and out](The-Ships-Log.md#credits-in-and-out).
 
-**Why does the price not match the game?** It should; please report it, with the base, the good and both prices.
+**A tab has a padlock.** The game has the module pack, and your ship's computer is of a level that does not have that page, or there is none aboard. Open the page to
+see which level it needs and where that is sold, or set `modules = all`. See [Modules](Modules.md).
+
+**I bought a better ship's computer, and the old one is still aboard.** The dealer takes nothing in exchange. The new one lies in the hold and works there. The old one does
+nothing any more: sell it. See [Buying and keeping it](Modules.md#buying-and-keeping-it).
+
+**What are the "living prices" on Market?** What bases would pay in a market that moves. The game charges its own unless you set `economy = on`.
+See [Market](Market.md).
+
+**What does "Some prices have moved" mean?** You have set `economy = on`, and the page goes by what the traders ask now. A small arrow shows where that is not the
+usual price. See [Market](Market.md#the-other-pages-go-by-what-the-trader-asks).
+
+**Why does the log say something else about old flights than before?** Either a mod has changed prices, or you came from 0.5.0. A save does
+not tell what a thing cost, so the log works out old trades with the prices of today. And since 0.5.1 it counts less for the engine, power
+plant, scanner and tractor beam of a ship you traded in. The credits in your saves and the chart stay as they are. See
+[What it cannot know](The-Ships-Log.md#what-it-cannot-know).
+
+**Why does the price not match the game?** It should, also with `economy = on`, unless [Market](Market.md) says that some prices could not be put back. Please
+report it, with the base, the good, both prices and the line at the top of Market.
 Prices have not been compared with the trading screen yet.
 
 **Does it work in multiplayer?** It has not been tried, and it knows only single-player saves. On a server it would show the pilot of
-your newest single-player save, not the one you are flying. It sends nothing to the server and changes nothing in the game. But a server
+your newest single-player save, not the one you are flying. It sends nothing to the server and changes nothing in the game: `economy = on` counts in single
+player only. But a server
 may look at your files and refuse an added DLL, or have rules against helpers like this one. Ask whoever runs it, or take TradeView out
 before you play there. See [What is not tested](How-It-Works.md#what-is-not-tested).
 

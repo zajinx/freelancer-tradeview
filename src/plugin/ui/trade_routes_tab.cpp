@@ -13,12 +13,14 @@
 #include <vector>
 
 #include "fldata/format.h"
+#include "fldata/landing.h"
 #include "fldata/risk.h"
 #include "fldata/routes.h"
 #include "fldata/starmap.h"
 #include "imgui_internal.h"  // where the table's columns are, for the log
 #include "log.h"
 #include "render/style.h"
+#include "tabs.h"
 #include "ui_common.h"
 
 namespace tv::ui {
@@ -66,14 +68,16 @@ struct State {
 
     const fl::Index* builtFor = nullptr;
     int knownVersion = -1;  // which save game the routes were found for
+    int askedVersion = -1;  // and at which prices
     bool stale = true;
     bool logPicture = true;  // the first row's picture has not been reported to the log since the rows last changed
     bool noCredits = false;  // the list is empty because the pilot has nothing to buy cargo with
     size_t outOfReach = 0;   // of a short list: how many routes more there would be if money were no object
-    int shutIn = -1;         // of an empty one: the closed base the pilot is docked at, if that is what keeps it empty
+    int shutIn = -1;         // of an empty one: the base the pilot is docked at and could not come back to, if that is what keeps it empty
     bool littleKnown = false;  // of an empty one: between the bases that are known no setting would bring a route up...
     bool outOfBounds = false;  // ...though there is one but for what is closed to the pilot, or not sold to them
     int settle = 0;          // frames until everything is where it will stay, and the log can be told where that is
+    WaypointsNote note;      // what came of Clear, where it was to take waypoints out of the game too
     bool shownRoundTrip = false;  // what `routes` holds, and the travel rules it was found under
     fl::JumpFilter shownFilter;
     std::vector<fl::Route> routes;
@@ -140,6 +144,15 @@ bool NoCredits(const Frame& frame)
     return frame.pilot != nullptr && !g_state.creditsByHand && frame.pilot->money < 1.0;
 }
 
+// Why there is no round trip from where the pilot is docked, while there is something to carry out of it (`shutIn`).
+// Of two reasons the one that will not pass.
+std::string NoWayBack(const Frame& frame)
+{
+    const std::string& name = frame.index->baseNames[static_cast<size_t>(g_state.shutIn)];
+    const std::string why = fl::WhyNoLanding(*frame.index, frame.pilot, g_state.shutIn, name);
+    return why.empty() ? "The story has closed " + name + " for now: no round trip comes back to it." : why + " No round trip comes back to it.";
+}
+
 bool SkippingHostile(const Frame& frame)
 {
     return frame.pilot != nullptr && g_state.skipHostile;
@@ -181,6 +194,13 @@ const std::vector<int>& WayBetween(const Frame& frame, int fromBase, int toBase)
     if (way.empty())
         way = fl::FindMapWay(frame.index->universe, from, to, rules.known, rules.closed).systems;
     return s.ways[Key(from, to)] = std::move(way);
+}
+
+// Whether the list, or the picked route, is of another save game than the one read last, or of other prices than are asked now.
+bool OutOfDate(const Frame& frame)
+{
+    const State& s = g_state;
+    return s.builtFor != frame.index || s.knownVersion != frame.knownVersion || s.askedVersion != frame.askedVersion;
 }
 
 // "New York > Colorado > Kepler", or with commas.
@@ -370,19 +390,36 @@ std::string WhyNoMore(const fl::Index& index, const fl::Leg& leg, const Means& m
     return (back ? "What you have by then buys" : money) + " no more: the hold takes " + fl::FormatNumber(takes) + ".";
 }
 
+// "146 each", and " (usually 150)" where the price has moved.
+std::string Each(const Frame& frame, int base, int good, double price)
+{
+    const std::string usually = Usually(frame, base, good);
+    return fl::FormatNumber(price) + " each" + (usually.empty() ? "" : " (" + usually + ")");
+}
+
+// "Profit 1,200". A route that was picked can stop paying when prices move.
+std::string Gain(double profit, bool goesOn)
+{
+    if (profit > 0.0)
+        return (goesOn ? "profit " : "Profit ") + fl::FormatNumber(profit);
+    if (profit < 0.0)
+        return (goesOn ? "a loss of " : "It no longer pays: a loss of ") + fl::FormatNumber(-profit);
+    return goesOn ? "no profit" : "It no longer pays: no profit";
+}
+
 // One load: what to buy where, where to sell it, what that brings, the way, and who is after it.
 // `alone`: there is no other leg to it.
 void LegPhrases(const Frame& frame, const char* lead, const fl::Leg& leg, bool alone, const Means& means, bool isBack, std::vector<Phrase>* out)
 {
     const fl::Index& index = *frame.index;
     out->push_back({std::string(lead) + "Buy " + fl::FormatNumber(leg.units) + " x " + index.goodNames[static_cast<size_t>(leg.good)] + " at " +
-                        BaseAndSystem(index, leg.buyBase) + " for " + fl::FormatNumber(leg.buyPrice) + " each, " +
+                        BaseAndSystem(index, leg.buyBase) + " for " + Each(frame, leg.buyBase, leg.good, leg.buyPrice) + ", " +
                         fl::FormatNumber(leg.buyPrice * leg.units) + " in all.",
                     style::Text, false});
     if (const std::string why = WhyNoMore(index, leg, means, isBack); !why.empty())
         out->push_back({why, style::Dim, true});
     OwnerPhrase(frame, leg.buyBase, out);
-    out->push_back({"Sell at " + BaseAndSystem(index, leg.sellBase) + " for " + fl::FormatNumber(leg.sellPrice) + " each, " +
+    out->push_back({"Sell at " + BaseAndSystem(index, leg.sellBase) + " for " + Each(frame, leg.sellBase, leg.good, leg.sellPrice) + ", " +
                         fl::FormatNumber(leg.sellPrice * leg.units) + " in all.",
                     style::Text, false});
     OwnerPhrase(frame, leg.sellBase, out);
@@ -390,7 +427,7 @@ void LegPhrases(const Frame& frame, const char* lead, const fl::Leg& leg, bool a
         out->push_back({closed, style::Bad, false});
 
     const std::vector<int>& way = WayBetween(frame, leg.buyBase, leg.sellBase);
-    std::string profit = "Profit " + fl::FormatNumber(leg.profit);
+    std::string profit = Gain(leg.profit, false);
     if (way.empty())
         profit += frame.known != nullptr ? ". You know no way there." : ". There is no way there.";
     else if (leg.jumps > 0)
@@ -432,7 +469,7 @@ std::vector<Phrase> RoutePhrases(const Frame& frame, const fl::Route& route, boo
         phrases.push_back({"Back: nothing worth carrying.", style::Dim, false});
     }
     if (roundTrip)
-        phrases.push_back({"Together: profit " + fl::FormatNumber(route.profit) + " over " + std::to_string(route.jumps) + " jumps" + PerJump(route.profit, route.jumps) + ".", style::Bright, false});
+        phrases.push_back({"Together: " + Gain(route.profit, true) + " over " + std::to_string(route.jumps) + " jumps" + PerJump(route.profit, route.jumps) + ".", style::Bright, false});
     return phrases;
 }
 
@@ -572,13 +609,14 @@ void FollowTheList()
 // The list has been made again, for a newer save or other settings. The picked route may not be in
 // it: once its cargo is paid for the pilot can hardly pay for another, and they are on their way
 // from where it starts. It is still the one they are flying, so it stays as it was picked. Only its
-// way is looked for again, since connections may have closed or been found.
+// way is looked for again, since connections may have closed or been found, and its prices are those the traders ask now.
 void KeepPick(const Frame& frame)
 {
     State& s = g_state;
     const fl::Index& index = *frame.index;
     fl::Route route = s.pick;
     const auto jumps = [&](int from, int to) { return std::max(0, static_cast<int>(WayBetween(frame, from, to).size()) - 1); };
+    fl::SetPrices(index, frame.asked, &route);
     fl::SetJumps(&route, jumps(route.out.buyBase, route.out.sellBase), s.pickRoundTrip ? jumps(route.out.sellBase, route.out.buyBase) : 0);
     std::vector<Phrase> before;
     before.swap(s.pickText);
@@ -665,6 +703,7 @@ void Recompute(const Frame& frame)
     query.skipHostile = SkippingHostile(frame);
     query.roundTrip = s.roundTrip;
     query.fromSystem = s.fromSystem;
+    query.asked = frame.asked;
     query.limit = 200000;  // all of them: the table only draws the rows on screen
     const auto started = std::chrono::steady_clock::now();
     s.noCredits = NoCredits(frame);
@@ -682,16 +721,18 @@ void Recompute(const Frame& frame)
         fl::RouteQuery any;
         any.known = frame.known;
         any.pilot = frame.pilot;
+        any.asked = frame.asked;
         any.cargo = kMostCargo;
         any.limit = 1;
         s.littleKnown = fl::FindRoutes(*frame.index, any).empty();
         any.pilot = nullptr;
         s.outOfBounds = s.littleKnown && !fl::FindRoutes(*frame.index, any).empty();
     }
-    // Nor does anything come back to a station the story has closed, though the pilot is docked there with
-    // something to carry out of it.
+    // Nor does anything come back to a station the story has closed, or no ship can land at, though the pilot is
+    // docked there with something to carry out of it.
     s.shutIn = -1;
-    if (s.roundTrip && !s.noCredits && s.routes.empty() && s.outOfReach == 0 && frame.pilot != nullptr && frame.pilot->Closed(frame.pilot->base)) {
+    if (s.roundTrip && !s.noCredits && s.routes.empty() && s.outOfReach == 0 && frame.pilot != nullptr && frame.pilot->base >= 0 &&
+        (frame.pilot->Closed(frame.pilot->base) || !fl::CanLand(*frame.index, frame.pilot, frame.pilot->base))) {
         query.credits = 0.0;
         query.roundTrip = false;
         const std::vector<fl::Route> out = fl::FindRoutes(*frame.index, query);
@@ -705,6 +746,7 @@ void Recompute(const Frame& frame)
     s.shownFilter.avoidLocked = s.avoidLocked;
     s.builtFor = frame.index;
     s.knownVersion = frame.knownVersion;
+    s.askedVersion = frame.askedVersion;
     s.stale = false;
     s.ways.clear();
     s.interests.clear();
@@ -719,7 +761,7 @@ void Recompute(const Frame& frame)
         else if (s.noCredits)
             Log("ui: the pilot has no credits to buy cargo with, so no routes are listed");
         else if (s.shutIn >= 0)
-            Log("ui: no round trip comes back to %s, which the story has closed", frame.index->baseNames[static_cast<size_t>(s.shutIn)].c_str());
+            Log("ui: %s", NoWayBack(frame).c_str());
         else if (s.routes.empty() && s.fromSystem >= 0)
             Log("ui: nothing worth carrying starts in %s", frame.index->systemNames[static_cast<size_t>(s.fromSystem)].c_str());
         if (s.outOfReach > 0)
@@ -728,7 +770,7 @@ void Recompute(const Frame& frame)
     LogOrder(frame);
 
     if (s.picked) {
-        if (fl::StillTraded(*frame.index, s.pick, frame.known)) {
+        if (fl::StillTraded(*frame.index, s.pick, frame.known, frame.pilot)) {
             FollowTheList();
             KeepPick(frame);
         } else {
@@ -875,8 +917,6 @@ bool Controls(const Frame& frame)
     return changed;
 }
 
-constexpr char kNoWayBack[] = "The story has closed %s for now: no round trip comes back to it.";
-
 // Why there can be no route, whatever the settings: too few bases to go between.
 std::string WhatIsMissing(const Frame& frame)
 {
@@ -901,14 +941,26 @@ void CountLine(const Frame& frame, bool logPlaces)
         ImGui::Text("%s %s", fl::FormatNumber(static_cast<double>(s.routes.size())).c_str(),
                     s.shownRoundTrip ? (one ? "round trip" : "round trips") : one ? "route" : "routes");
         ImGui::SameLine();
-        if (s.outOfReach > 0) {
-            ImGui::TextColored(style::Warning, "%s more %s out of reach with %s.", fl::FormatNumber(static_cast<double>(s.outOfReach)).c_str(),
-                               s.outOfReach == 1 ? "is" : "are", money.c_str());
+        const std::string outOfReach = s.outOfReach > 0 ? fl::FormatNumber(static_cast<double>(s.outOfReach)) + " more " + (s.outOfReach == 1 ? "is" : "are") + " out of reach with " + money + "." : "";
+        if (!s.note.text.empty()) {
+            // In the place of what else stands there: on a line of its own it would move the rows from under the pointer when it goes.
+            NoteText(s.note);
+            if (outOfReach.empty())
+                return;
+            ImGui::SameLine();
+            if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(outOfReach.c_str()).x) {
+                ImGui::NewLine();
+                return;
+            }
+        }
+        if (!outOfReach.empty()) {
+            ImGui::TextColored(style::Warning, "%s", outOfReach.c_str());
             if (logPlaces)
                 LogCentre("ui: 'little money' line");
             return;
         }
-        ImGui::TextDisabled("(list prices; click a column to sort, a route to pick it; point at one for the details)");
+        ImGui::TextDisabled(frame.asked != nullptr ? "(click a column to sort, a route to pick it; point at one for the details)"
+                                                   : "(list prices; click a column to sort, a route to pick it; point at one for the details)");
         return;
     }
     if (s.littleKnown) {
@@ -934,7 +986,7 @@ void CountLine(const Frame& frame, bool logPlaces)
         if (s.outOfReach > 0)
             ImGui::TextColored(style::Warning, "%s will not buy anything worth carrying%s.", money.c_str(), skipping);
         else if (s.shutIn >= 0)
-            ImGui::TextColored(style::Warning, kNoWayBack, frame.index->baseNames[static_cast<size_t>(s.shutIn)].c_str());
+            ImGui::TextColored(style::Warning, "%s", NoWayBack(frame).c_str());
         else
             ImGui::TextColored(style::Warning, "Nothing worth carrying with these settings%s.", skipping);
         if (logPlaces && s.outOfReach > 0)
@@ -945,7 +997,7 @@ void CountLine(const Frame& frame, bool logPlaces)
     if (s.outOfReach > 0)
         ImGui::TextColored(style::Warning, "%s will not buy anything worth carrying from %s%s.", money.c_str(), start, skipping);
     else if (s.shutIn >= 0)
-        ImGui::TextColored(style::Warning, kNoWayBack, frame.index->baseNames[static_cast<size_t>(s.shutIn)].c_str());
+        ImGui::TextColored(style::Warning, "%s", NoWayBack(frame).c_str());
     else
         ImGui::TextColored(style::Warning, "Nothing worth carrying starts in %s%s.", start, skipping);
     ImGui::SameLine();
@@ -1166,9 +1218,9 @@ float LeastWidth(const Frame& frame, bool back)
 }
 
 // Between BeginTable and the rows: sets the columns up, and leaves out what there is no room for beside the
-// names. In a window wide enough all are there and as wide as ever. If it is too narrow, the prices, the units
-// and the jumps go; if that is not enough, they stay for as long as they can and the bases stand there without
-// their systems. They also do if every column has room beside them then, and more than the prices would have to go otherwise.
+// names. In a window wide enough all are there and as wide as ever. Where some have to go, the bases stand there without
+// their systems, if every column has room beside them then: no column goes that could be there. Else the prices, the units
+// and the jumps go, and if that is not enough either, they stay for as long as they can beside the bases without their systems.
 void SetUpColumns(const Frame& frame, bool back, bool log)
 {
     State& s = g_state;
@@ -1183,10 +1235,8 @@ void SetUpColumns(const Frame& frame, bool back, bool log)
     };
     std::vector<TableColumn> all = with(s.widest);
     ColumnFit fit = FitTable(all, kGoesWithShortNames - 1);
-    bool more = false;
-    for (size_t i = 0; i < all.size(); ++i)
-        more = more || (fit.shown[i] == 0 && all[i].goes > 1);
-    s.shortNames = !fit.fits || (more && FitTable(with(s.widestShort)).fits);
+    const bool goes = std::count(fit.shown.begin(), fit.shown.end(), 0) > 0;
+    s.shortNames = !fit.fits || (goes && FitTable(with(s.widestShort)).fits);
     if (s.shortNames) {
         all = with(s.widestShort);
         fit = FitTable(all, kGoesWithShortNames);
@@ -1215,7 +1265,7 @@ void Legend(bool back)
 struct StripButton {
     std::string label;
     const char* logAs;
-    const char* tip;
+    std::string tip;
     int tab;  // which it brings up; -1: the one that lets go of the route
 };
 
@@ -1223,12 +1273,14 @@ std::vector<StripButton> StripButtons(const Frame& frame)
 {
     const fl::Index& index = *frame.index;
     const fl::Leg& leg = g_state.pick.out;
-    return {{"Show on map###map", "ui: route button 'map'", "See the way on the map.", kTabMap},
+    return {{"Show on map###map", "ui: route button 'map'", LeadTip(frame, kTabMap, "See the way on the map."), kTabMap},
             {index.baseNames[static_cast<size_t>(leg.buyBase)] + "###buy", "ui: route button 'buy base'", "See everything this base sells and buys.", kTabStations},
             {index.baseNames[static_cast<size_t>(leg.sellBase)] + "###sell", "ui: route button 'sell base'", "See everything this base sells and buys.", kTabStations},
             {index.goodNames[static_cast<size_t>(leg.good)] + "###good", "ui: route button 'commodity'", "See every base that sells or buys this.", kTabItems},
             {"Clear###clear", "ui: route button 'clear'",
-             frame.shared->routeOwner == kTabRoutes ? "Let go of this route, and take it off the map." : "Let go of this route.", -1}};
+             std::string(frame.shared->routeOwner == kTabRoutes && !Locked(frame, kTabMap) ? "Let go of this route, and take it off the map." : "Let go of this route.") +
+                 WaypointsGoToo(*frame.shared, kTabRoutes),
+             -1}};
 }
 
 std::string StripTitle(const Frame& frame)
@@ -1294,30 +1346,37 @@ void DrawStrip(const Frame& frame, const std::string& title, const std::vector<S
                     clear = true;
                 else
                     shared.showTab = buttons[i].tab;
-                if (i == 0)
+                if (i == 0 && !Locked(frame, kTabMap))
                     PutOnMap(frame);
                 if (i == 1 || i == 2)
                     shared.showBase = i == 1 ? leg.buyBase : leg.sellBase;
                 else if (i == 3)
                     shared.showGood = leg.good;
             }
-            ImGui::SetItemTooltip("%s", buttons[i].tip);
+            ImGui::SetItemTooltip("%s", buttons[i].tip.c_str());
             if (logPlaces)
                 LogCentre(buttons[i].logAs);
         }
         Phrases(g_state.pickText, inside, true);
     }
     ImGui::EndChild();
-    if (clear)
+    if (clear) {
+        TakeWaypointsOut(frame.shared, kTabRoutes);
         DropPick(frame);
+    }
 }
 
 }  // namespace
 
-void ClearTheMap(const Frame& frame)
+void LetGoOfPickedRoute(const Frame& frame)
 {
     if (g_state.picked)
         DropPick(frame);
+}
+
+void ClearTheMap(const Frame& frame)
+{
+    LetGoOfPickedRoute(frame);
     TakeOffTheMap(frame.shared);
     if (frame.diagnostics)
         Log("ui: map: cleared");
@@ -1326,7 +1385,7 @@ void ClearTheMap(const Frame& frame)
 void KeepPickedRouteCurrent(const Frame& frame)
 {
     const State& s = g_state;
-    if (s.picked && (s.builtFor != frame.index || s.knownVersion != frame.knownVersion))
+    if (s.picked && OutOfDate(frame))
         Recompute(frame);  // the tab itself, if it is the one on screen, then finds nothing left to do
 }
 
@@ -1336,7 +1395,7 @@ void DrawTradeRoutes(const Frame& frame)
     const fl::Index& index = *frame.index;
 
     TakePatrols(frame);
-    if (s.builtFor != &index || s.knownVersion != frame.knownVersion)
+    if (OutOfDate(frame))
         Recompute(frame);  // before the settings are drawn: it puts the pilot's own into them
     // A page of its own: in a window dragged very small it is taller than its room, and scrolls.
     ImGui::BeginChild("page");
@@ -1344,12 +1403,18 @@ void DrawTradeRoutes(const Frame& frame)
     if (Controls(frame) || s.stale)
         Recompute(frame);
 
+    if (FollowWaypointsNote(frame, kTabRoutes, &s.note))
+        s.settle = 3;
     // Places are logged once nothing has moved for a moment: a strip that opens or a list that
     // grows takes a frame or two to settle.
     if (frame.tabFrames == 1)
         s.settle = 3;
     const bool logPlaces = s.settle > 0 && --s.settle == 0 && frame.diagnostics;
     CountLine(frame, logPlaces);
+    if (s.routes.empty() && !s.note.text.empty())
+        NoteText(s.note);
+    if (frame.asked != nullptr && !s.routes.empty())
+        PricesHaveMoved(frame, true, logPlaces);
 
     // The picked route is spelled out under the table, which gives up the room for it; never more
     // than about half, with the rest of the words a scroll away.
