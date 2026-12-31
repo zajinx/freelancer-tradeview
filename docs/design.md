@@ -1446,7 +1446,7 @@ the story; a load from space into space.
 ### Tests of 0.6.1
 
 The whole list on December 31, 2026, 09:07 to 09:56, on the tree as released, with every real save cut all the way through (`FLHDE_EVERY_CUT=1`): build 0 warnings;
-1,467 unit tests, 0 failed (410,568 checks on fixtures only, 698,845 with the install and real saves); 33 window runs, 0 failed, among them `-Stack native` with 563 checks,
+1,467 unit tests, 0 failed (410,568 checks on fixtures only, 698,845 with the install and real saves); 31 window runs, 0 failed, among them `-Stack native` with 563 checks,
 `-Stack game -GameDir <install> -Remember` with 617 and `-Fault -OutOfStack keys` with 53; install test 107 checks; release test 69; the archive itself 33. The install the runs read has the modules
 pack in it since that day, so runs with its data set `modules = all`. In the game, on a copy of it, only the typing was tried: see the version history.
 
