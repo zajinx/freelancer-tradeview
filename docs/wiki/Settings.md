@@ -47,7 +47,7 @@ Choose a key that the game does not use. In HD Edition F11 and F12 are free. F9 
 
 | Line | Default | Values |
 |---|---|---|
-| `mouse` | `auto` | Where the window gets the mouse from. `auto`: the game's own mouse, and if that fails, Windows' messages. `dinput`: only the game's own mouse. `window`: only Windows' messages; the game then keeps receiving the mouse while the window is open |
+| `mouse` | `auto` | Where the window gets the mouse from. `auto`: the game's own mouse, and if that fails, the cursor of Windows. `dinput`: only the game's own mouse. `window`: only the cursor of Windows; the game then keeps receiving the mouse while the window is open, and the wheel may do nothing in the window. Up to 0.6.2 nothing could be clicked with `window` |
 | `log_level` | `1` | Meant for how much goes into the [log file](Troubleshooting-and-FAQ.md#the-log-file): 1 is normal, 2 is for more. In this version 0, 1 and 2 write the same |
 | `diagnostics` | `1` | `1`: extra measurements in the log. `0`: none |
 | `diagnostics_tab` | `0` | `1`: a tab named Diagnostics with those measurements and a few test controls |

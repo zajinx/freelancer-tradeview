@@ -1125,6 +1125,7 @@ struct Run {
     bool tight = false;      // a back buffer of 800x600...
     bool large = false;      // ...or the short test on one of 2560x1600; without either it is 1920x1080
     bool brief = false;      // the short walk through the tabs: each comes up once
+    std::string mouse;       // where the window's mouse comes from, if not the usual way (see check_mouse.h)
     std::string live;        // which of the live probe's tests to run (see check_live.h); empty for none
     bool saveFaults = false; // the short test in which looking at the save games fails (test_save_faults)
     bool locked = false;     // the short test of a page that needs a module
@@ -1713,6 +1714,7 @@ int RunLargeTest(const Run& run)
 #include "check_save_faults.h"
 #include "check_locked.h"
 #include "check_second_start.h"
+#include "check_mouse.h"
 #include "pictures.h"
 
 // ReShade writes a banner across the top of the screen for the first seconds of a run. The test
@@ -1738,7 +1740,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
 
     if (!CheckLogFolder(folder))
         return g_failures;  // it would write into the player's own folder
-    if (!faultTest && !run.large && !run.saveFaults && !run.secondStart && run.pictures.empty() && (run.live.empty() || run.live == "off"))
+    if (!faultTest && !run.large && !run.saveFaults && !run.secondStart && run.pictures.empty() && run.mouse.empty() && (run.live.empty() || run.live == "off"))
         CheckLogLimit();
     const HMODULE plugin = LoadLibraryW((folder + L"\\TradeView.dll").c_str());
     if (!Check(plugin != nullptr, "TradeView.dll loads (error %lu)", plugin ? 0 : GetLastError()))
@@ -1748,6 +1750,8 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     CheckSettings(run);
     if (!run.live.empty())
         PrepareLive(run, plugin, folder);
+    if (run.mouse == "window")
+        PrepareMouse(plugin);
 
     const SIZE screen = run.Screen();
     if (!Check(CreateHostWindow(screen.cx, screen.cy), "window created"))
@@ -1784,7 +1788,8 @@ int RunTest(const char* label, bool faultTest, const Run& run)
         Check(ChannelDiff(triangle, kBackground & 0xFFFFFF) > 40, "scene: the triangle is drawn (centre pixel 0x%06lX)", triangle);
     }
     Check(LogHas("overlay: Dear ImGui"), "log: Dear ImGui started on the first frame");
-    Check(LogHas("hook: DirectInput GetDeviceState and GetDeviceData now go through TradeView first"), "log: DirectInput read methods hooked");
+    if (run.mouse != "window")
+        Check(LogHas("hook: DirectInput GetDeviceState and GetDeviceData now go through TradeView first"), "log: DirectInput read methods hooked");
     Check(g_lastState.lX == 3 && g_lastState.lY == 2, "closed: the game receives its mouse movement untouched (%ld, %ld)", g_lastState.lX, g_lastState.lY);
     CheckTheGamesOwnDrag();
     CheckStateSoFar("closed");
@@ -1813,6 +1818,8 @@ int RunTest(const char* label, bool faultTest, const Run& run)
         return RunLockedTest(run);
     if (run.secondStart)
         return RunSecondStart(run);
+    if (!run.mouse.empty())
+        return RunMouseTest(run);
     CheckFont(run);
 
     // --- 2. open with the hotkey ---------------------------------------------------------------
@@ -2169,6 +2176,8 @@ int main(int argc, char** argv)
             run.brief = strcmp(argv[i + 1], "0") != 0;
         } else if (strcmp(argv[i], "--large") == 0) {
             run.large = strcmp(argv[i + 1], "0") != 0;
+        } else if (strcmp(argv[i], "--mouse") == 0) {
+            run.mouse = argv[i + 1];
         } else if (strcmp(argv[i], "--live") == 0) {
             run.live = argv[i + 1];
             if (run.live == "other")

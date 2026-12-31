@@ -73,7 +73,7 @@ says where the map is sold. So does "see Market", which other pages show when pr
 ## Installing the pack
 
 You need Freelancer: HD Edition and [TradeView](Installing-and-Removing.md) 0.6.0 or later. The pack is an archive of its own,
-`TradeView-modules-0.6.2.zip`, beside the one with TradeView. **Make a copy of your save folder first:** the pack has been in the running game
+`TradeView-modules-0.6.3.zip`, beside the one with TradeView. **Make a copy of your save folder first:** the pack has been in the running game
 once, on a copy, and only its two lowest levels were bought.
 
 1. Close the game.

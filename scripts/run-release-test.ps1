@@ -39,7 +39,7 @@
 
 .EXAMPLE
     .\scripts\run-release-test.ps1
-    .\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.2.zip
+    .\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.3.zip
 #>
 [CmdletBinding()]
 param([string]$Archive, [switch]$NoWindow)

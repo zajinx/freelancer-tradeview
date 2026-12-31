@@ -194,14 +194,15 @@ void LogObjectLayout(const char* what, const void* object, unsigned slots)
     Log("%s", line);
 }
 
-bool AddressInModule(const void* address, HMODULE module)
+bool AddressInDllNamed(const void* address, const char* name)
 {
-    if (address == nullptr || module == nullptr)
-        return false;
     MEMORY_BASIC_INFORMATION info = {};
-    if (VirtualQuery(address, &info, sizeof(info)) == 0)
+    char path[MAX_PATH] = "";
+    if (address == nullptr || VirtualQuery(address, &info, sizeof(info)) == 0 || info.Type != MEM_IMAGE ||
+        GetModuleFileNameA(static_cast<HMODULE>(info.AllocationBase), path, MAX_PATH) == 0)
         return false;
-    return info.Type == MEM_IMAGE && info.AllocationBase == static_cast<void*>(module);
+    const char* const file = strrchr(path, '\\');
+    return _stricmp(file != nullptr ? file + 1 : path, name) == 0;
 }
 
 }  // namespace tv

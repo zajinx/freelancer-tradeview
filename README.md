@@ -16,7 +16,7 @@ have been from the game's save games, which it only reads. As it ships, it chang
 
 *Test runs with the real game's data and a made-up pilot, the first two with everything shown.*
 
-**Version 0.6.2.** It has the window of 0.6.1 and is installed with a double click. What 0.6.1 added was tried on 31 December 2026 on a copy of the game: what is in your hold, a pick that is kept, and boxes that take every key; only its words about multiplayer were not. The author flew version 0.6.0 for half an hour on 29 December 2026, with the settings it ships with. Every page was
+**Version 0.6.3.** The window can now also be clicked where another mod has put a `dinput8.dll` of its own beside the game, and with `mouse = window`; both were tried on a copy of the game. Since 0.6.2 it is installed with a double click. What 0.6.1 added was tried on 31 December 2026 on a copy of the game: what is in your hold, a pick that is kept, and boxes that take every key; only its words about multiplayer were not. The author flew version 0.6.0 for half an hour on 29 December 2026, with the settings it ships with. Every page was
 opened, and nothing went wrong. Version 0.5.0 was flown before that, on 27 and 28 December, both at 2560 x 1600 with DxWrapper and ReShade. The
 button **Set waypoints**, the levels of the ship's computer and the living market's prices were tried on 30 and 31 December, on a copy of the game, in part.
 Some things nobody has tried yet: see [Not tested, and known limits](#not-tested-and-known-limits).

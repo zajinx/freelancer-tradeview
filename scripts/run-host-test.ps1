@@ -153,6 +153,10 @@ param(
     # Only the live probe, against stand-ins for the game's own DLLs.
     [ValidateSet('read', 'missing', 'fault', 'nogame', 'off', 'other', 'prices', 'preview', 'economy', 'failing', 'waypoints')]
     [string]$Live,
+    # The window's mouse where it does not come the usual way: from the cursor of Windows (window), or with
+    # another program's dinput8.dll beside the game (loader).
+    [ValidateSet('window', 'loader')]
+    [string]$Mouse,
     # Looking at the save games fails at first. Goes with the made-up saves and show = visited.
     [switch]$SaveFaults,
     # Only a page that needs one of the computer's modules, which is then bought and sold again.
@@ -202,6 +206,8 @@ if ($Small) { $outDir = "$outDir-small" }
 if ($Large) { $outDir = "$outDir-large" }
 if ($Live -and ($Fault -or $Large)) { throw "-Live is a test of its own; it does not go with -Fault or -Large." }
 if ($Live) { $outDir = "$outDir-live-$Live" }
+if ($Mouse -and ($DataDir -or $Fault -or $Large -or $Small -or $Brief -or $Live -or $SaveFaults -or $Locked -or $Remember)) { throw "-Mouse is a test of its own." }
+if ($Mouse) { $outDir = "$outDir-mouse-$Mouse" }
 if ($SaveFaults -and $everything) { throw "-SaveFaults goes with the made-up saves and what they list as visited." }
 if ($SaveFaults) { $outDir = "$outDir-savefaults" }
 if ($Locked -and ($everything -or $Fault -or $Large -or $Brief -or $Live -or $SaveFaults -or $Remember)) { throw "-Locked is a test of its own, with the made-up saves and what they list as visited." }
@@ -226,6 +232,7 @@ if ($PlainLook) { $suffix += '-plainlook' }
 if ($Small) { $suffix += '-small' }
 if ($Large) { $suffix += '-large' }
 if ($Live) { $suffix += "-live-$Live" }
+if ($Mouse) { $suffix += "-mouse-$Mouse" }
 if ($SaveFaults) { $suffix += '-savefaults' }
 if ($Locked) { $suffix += '-locked' }
 if ($Remember) { $suffix += '-remember' }
@@ -295,6 +302,12 @@ if ($Live) {
         Set-IniKey 'mouse' 'windows'
     }
     $liveArgs = @('--live', $Live)
+}
+
+if ($Mouse) {
+    if ($Mouse -eq 'window') { Set-IniKey 'mouse' "window ; the cursor of Windows" }
+    else { Copy-Item (Join-Path $root "build\x86\fake-dinput8\$Config\dinput8.dll") $runDir }
+    $liveArgs = @('--mouse', $Mouse)
 }
 
 # A route for the Map tab to draw, as if it had been picked in Trade Routes: where the good is

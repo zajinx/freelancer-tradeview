@@ -1,4 +1,4 @@
-TradeView 0.6.2
+TradeView 0.6.3
 ===============
 
 A ship's computer for Freelancer: HD Edition. In the game, F11 opens a
@@ -32,10 +32,12 @@ with the settings it ships with, and nothing went wrong. What came after
 that flight was tried on 30 and 31 December on a copy of the game, in
 part: "Set waypoints", four levels of the ship's computer, what is in
 your hold, the pick that is kept, and typing into the boxes. New in this
-version are the two .bat files, which were tried on a made-up game
-folder; its window is that of the version before. The words about
-multiplayer have not been seen on a server yet. All of it is tested
-outside the game too, in a stand-in for it.
+version: the window can also be clicked where another mod has put a
+dinput8.dll beside the game, and with  mouse = window  in the
+settings. Both were tried on that copy. The two .bat files were tried on
+a made-up game folder. The words about multiplayer have not been seen on
+a server yet. All of it is tested outside the game too, in a stand-in
+for it.
 
 You need Freelancer: HD Edition, installed and working. The original
 game without it, and other mods, have not been tried.
@@ -53,7 +55,7 @@ INSTALLING
 
 1. Close the game.
 
-2. Unpack the whole archive. It holds one folder, TradeView-0.6.2. That
+2. Unpack the whole archive. It holds one folder, TradeView-0.6.3. That
    folder can be anywhere, but not in the game.
 
 3. Double-click  Install TradeView.bat  in that folder, the one this
@@ -158,7 +160,7 @@ Nothing is left in your saves.
 THE MODULE PACK
 ---------------
 
-TradeView-modules-0.6.2 is a second archive, and an extra that nobody
+TradeView-modules-0.6.3 is a second archive, and an extra that nobody
 needs. With it the ship's computer has to be bought in the game, as
 equipment: six levels, and each adds a page. Without it every page works
 from the start.

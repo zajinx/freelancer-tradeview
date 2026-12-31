@@ -37,7 +37,8 @@ void OnOverlayOpenChanged(bool open);
 // The overlay has come to its end, or draws nothing for now: the hook on the message loop is not to outlast it.
 void RemoveKeyHook();
 
-// Feeds this frame's pointer position, buttons and wheel to Dear ImGui (DirectInput source only).
+// Feeds this frame's pointer position, buttons and wheel to Dear ImGui: from what the game read of its mouse, or, where that
+// cannot be listened to, from the cursor of Windows (watched_buttons.h). The game keeps receiving the mouse then.
 void FeedMouse(ImGuiIO& io, float width, float height);
 
 // Once a frame, with the window's lock held; without a box of ours that has the keyboard it does nothing. Sees to it that
@@ -47,7 +48,7 @@ void FeedKeys(ImGuiIO& io);
 
 const char* MouseSourceName();
 
-// Where our own pointer is, in back buffer pixels. False while the pointer follows window messages.
+// Where our own pointer is, in back buffer pixels. False while the pointer follows the cursor of Windows.
 bool PointerPosition(float* x, float* y);
 
 struct Stats {

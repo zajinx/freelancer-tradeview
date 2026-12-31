@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(TradeView VERSION 0.6.2 LANGUAGES CXX RC)
+project(TradeView VERSION 0.6.3 LANGUAGES CXX RC)
 
 # Freelancer is a 32-bit game, so the plugin can only ever be a 32-bit DLL.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
@@ -55,6 +55,7 @@ add_library(TradeView SHARED
     src/plugin/hooks/d3d8_hook.cpp
     src/plugin/hooks/input_hook.cpp
     src/plugin/hooks/text_keys.cpp
+    src/plugin/hooks/watched_buttons.h
     src/plugin/render/imgui_impl_dx8.cpp
     src/plugin/render/overlay.cpp
     src/plugin/render/icons.cpp
@@ -283,6 +284,8 @@ if(TRADEVIEW_BUILD_TESTS)
     target_sources(fldata_tests PRIVATE tests/test_fit.cpp src/plugin/ui/fit.cpp src/plugin/ui/head_line.cpp)
     # Which presses of a key a text box is told of although no window message was.
     target_sources(fldata_tests PRIVATE tests/test_text_keys.cpp src/plugin/hooks/text_keys.cpp)
+    # Which presses of the mouse's buttons are clicks in the window, where Windows is asked for them.
+    target_sources(fldata_tests PRIVATE tests/test_watched_buttons.cpp)
     # The time in the first line of the log, against the DLL as it was linked: the test loads it.
     target_sources(fldata_tests PRIVATE tests/test_built.cpp)
     add_dependencies(fldata_tests TradeView)
@@ -398,6 +401,14 @@ if(TRADEVIEW_BUILD_TESTS)
         RUNTIME_OUTPUT_DIRECTORY "${TV_HOST}"
     )
     add_dependencies(tv_host TradeView)
+
+    # Another program's dinput8.dll, which only the run -Mouse loader puts beside the test host.
+    add_library(fake_dinput8 SHARED tests/host/fake_dinput8.cpp tests/host/fake_dinput8.def)
+    set_target_properties(fake_dinput8 PROPERTIES
+        PREFIX "" OUTPUT_NAME "dinput8"
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fake-dinput8/$<CONFIG>"
+        ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/fake-dinput8/$<CONFIG>/lib"
+    )
     add_custom_command(TARGET tv_host POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:TradeView> ${TV_HOST}/
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/dist/TradeView.ini ${TV_HOST}/

@@ -32,7 +32,7 @@ rectangles work via viewport on each wrapper.
 | `IDirect3D8 …: method table at` / `IDirect3DDevice8 …: method table at` | Which module the game's Direct3D 8 objects really come from, and whether anything else has hooked them |
 | `input: DirectInput device method table at` | What entries 9 and 10 pointed at before us (ReShade, security software, or `dinput8.dll`) |
 | `input: the game polls …` / `input: the game reads …` | Which DirectInput read Freelancer uses for the mouse, and the axis mode |
-| `input: pointer driven by` | Whether the DirectInput path or window messages ended up moving the pointer |
+| `input: pointer driven by` | Whether the DirectInput path or the cursor of Windows ended up moving the pointer (up to 0.6.2 the second was called `window messages`) |
 | `threads:` | Whether frames and window messages share a thread |
 | `overlay: first frame drawn; our BeginScene returned` | Whether the game had closed its scene before `Present` |
 | `measure (…)` | Scenes per game frame, resets, devices, DirectInput read counts, window-message counts (including `character`, i.e. `WM_CHAR`), clip rectangles refused, device references held |

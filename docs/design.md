@@ -1,6 +1,6 @@
 # TradeView for Freelancer: HD Edition — design
 
-Last brought up to date: 2026-12-31, for version 0.6.2.
+Last brought up to date: 2026-12-31, for version 0.6.3.
 
 | Version | What it brought | State |
 |---|---|---|
@@ -13,6 +13,7 @@ Last brought up to date: 2026-12-31, for version 0.6.2.
 | 0.6.0 | A living market, on a page and, if the player wants it, in the game; the computer as a thing to buy, in six levels that each add a page | Run in the game as it ships: [0.6.0 in the game](#060-in-the-game-2026-12-29). What came after that flight was tried [on a copy of the game](#on-a-copy-of-the-game-2026-12-30), in part |
 | 0.6.1 | [What is in the hold, a pick that is kept, typing](#what-is-aboard-and-what-stays-picked-061-2026-12-30) | Tried [on a copy of the game](#on-a-copy-of-the-game-2026-12-31) |
 | 0.6.2 | Two files that install and remove with a double click; the window is that of 0.6.1 | Tested outside the game |
+| 0.6.3 | [The window's mouse](#a-window-that-could-not-be-clicked-063-2026-12-31) where another `dinput8.dll` is beside the game, and with `mouse = window` | Tried on a copy of the game |
 
 No file of the game or of HD Edition is changed except for the one line in `dacom.ini`.
 
@@ -89,7 +90,7 @@ time it imported only `KERNEL32.dll` and `USER32.dll`) next to `dist\TradeView.i
 |---|---|---|
 | MinHook on `d3d8.dll!Direct3DCreate8` | Redirect `RP8.dll`'s **import slot** for it (the plan's "zero bytes changed" alternative) | No code is patched anywhere, so there is no hooking library at all |
 | MinHook on `IDirect3D8::CreateDevice` and the device's `Reset`/`Present`; fallback: private copy of the method table | The game is handed TradeView's own **pass-through objects** for `IDirect3D8` and `IDirect3DDevice8`. All 16 + 97 methods forward to the real object; `CreateDevice`, `Reset`, `Present`, `Release`, `GetDirect3D`, `BeginScene`/`EndScene` do a little extra | Under DxWrapper those methods are code inside `dxwrapper.dll`, which must not be patched. A private table copy breaks anything that hooked the table in place and looks itself up by its address (Windows' compatibility layer does; ReShade works the same way). A pass-through object changes nothing that belongs to anyone else |
-| MinHook on DirectInput `GetDeviceState`/`GetDeviceData` | Replace entries 9 and 10 of `dinput8.dll`'s `IDirectInputDevice8A` method table **in place**, chaining to what was there. Only if the table lies inside `dinput8.dll`; otherwise the pointer follows window messages | See the table above |
+| MinHook on DirectInput `GetDeviceState`/`GetDeviceData` | Replace entries 9 and 10 of `dinput8.dll`'s `IDirectInputDevice8A` method table **in place**, chaining to what was there. Only if the table lies inside a `dinput8.dll`; otherwise the pointer follows the cursor of Windows | See the table above |
 | mingw-w64 Direct3D 8 headers | d3d8to9's headers | BSD-2-Clause instead of mixed licences; MSVC-clean |
 | `DisableThreadLibraryCalls` in `DllMain` | Not called | Microsoft advises against it for a DLL with a static CRT |
 | Log next to the DLL | `%LOCALAPPDATA%\TradeView\TradeView.log`, replaced on each start. It stops at 16 MB, so that a line that comes again and again cannot fill the disk | The game folder may not be writable, and nothing of ours should accumulate there |
@@ -1676,6 +1677,22 @@ byte by byte itself: started from PowerShell 7 by way of `cmd`, Windows PowerShe
 Tested on December 31, 2026: build 0 warnings; 1,467 unit tests on fixtures, 0 failed (410,598 checks); install test 125 checks; release test 74, with 617 checks in the window among them. The rest of the
 list was not run again, as nothing in the DLL changed but its version.
 
+### A window that could not be clicked: 0.6.3 (2026-12-31)
+
+Issue 1 on GitHub: at 7680 x 1440 the window opens with F11 and nothing in it can be clicked. In the stand-in at that size every tab and every page could be clicked, so the resolution
+alone does not explain it. What the reporter's log says is not known yet. Two faults were found that look exactly like the report:
+
+| Fault | How it was seen | Now |
+|---|---|---|
+| The fallback was deaf. It took the pointer from window messages, and Freelancer's window gets next to none: 0 to 4 `WM_MOUSEMOVE` in a whole session, windowed or fullscreen. Why is not settled. No test had ever used it | On a copy of the game with `mouse = window`: two clicks on tabs, nothing happened. With `auto` the same two clicks brought the tabs up | Once a frame `GetCursorPos` and `GetAsyncKeyState` are asked, only while the game's window is in front. The place is scaled from the window to the picture. `src/plugin/hooks/watched_buttons.h` decides which presses are clicks: not one that was down as the window opened or as the game came to the front, but also one shorter than a frame |
+| The fallback was used where it need not be. The device table had to lie in the module that `GetModuleHandle("dinput8.dll")` gives. With another `dinput8.dll` in the game's folder that is the other one, while the devices, and so the table, are those of Windows' own | On the copy, with a small DLL that only hands on `DirectInput8Create`: 0.6.1 left the table alone and a click did nothing | The table may lie in any loaded module of that file name. A device wrapped by another program is still left alone, and then the fallback is used |
+
+In the fallback the game keeps receiving the mouse. The wheel can only come by message, so in the real game it probably does nothing in the window. Not tried in the game: the fallback in exclusive
+fullscreen, with more than one screen, or with a real mod's `dinput8.dll`.
+
+Tested on December 31, 2026: build 0 warnings; 1,471 unit tests, 0 failed (410,713 checks on fixtures, 698,693 with the install and saves); 24 window runs, 0 failed, among them the two new ones,
+`-Mouse window` (48 checks) and `-Mouse loader` (33), which failed 10 and 4 checks before the repair; install test 125 checks.
+
 ## Intent
 
 *From here on this is the plan of the first day, kept because it gives the reasons. What was built since is above.*
@@ -1869,7 +1886,8 @@ shared, so there is no ordering problem. DxWrapper's forced MSAA applies to the 
   While open: let the real call run, turn its movement/buttons/wheel into our own cursor position
   (clamped to the back buffer) for ImGui, then hand Freelancer zeroed data. Nothing reaches ship
   controls. Fallback when the table cannot be hooked, or `mouse = window` in the ini: the pointer
-  follows window messages. A further fallback, polling Freelancer's cursor globals above, would
+  follows the cursor of Windows, asked for once a frame (up to 0.6.2 it followed window messages, which
+  [do not come](#a-window-that-could-not-be-clicked-063-2026-12-31)). A further fallback, polling Freelancer's cursor globals above, would
   need the v1.1 exe and is not built.
 - **Cursor:** ImGui's software cursor (`io.MouseDrawCursor = true`) at our tracked position. Never
   call `ShowCursor`, `ClipCursor` or `SetCursorPos` — FLSharp (`cursor_fix`, `mouse_warp_fix`) and
@@ -2009,7 +2027,7 @@ and so has 0.6.0, with all that 0.5.1 brought. What was added to 0.6.0 after tha
    Legacy or dgVoodoo options.
 2. **Mouse capture** — relies on generic DirectInput hooks. ReShade replaces the same two table
    entries and we sit in front of it [M]; which read Freelancer uses and its cooperative level are
-   still unknown, and the code handles both reads. Fallback is window messages.
+   still unknown, and the code handles both reads. Fallback is the cursor of Windows.
 3. **`Reset` handling** — a single leaked default-pool object breaks alt-tab. Covered by the
    off-game test for a windowed `Reset` [M]. In the game, 0.3.0 went through five and 0.5.0 through one, from fullscreen to
    windowed and back among them.

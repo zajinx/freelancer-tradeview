@@ -134,6 +134,14 @@ takes it to be safe. TradeView is not signed, so it may be blocked. This has not
 the app Windows Security, under "App & browser control". Microsoft says that no exception can be made for a single program. Do not
 switch it off for a mod: it guards the whole computer. Leave TradeView out then.
 
+## The window opens, but nothing in it can be clicked
+
+Version 0.6.3 puts two causes of this right. Up to 0.6.2 it was so if there was a `dinput8.dll` in the game's `EXE` folder, which some mods use to have themselves loaded, and
+if `TradeView.ini` said `mouse = window`.
+
+If it still happens, look in the log for the lines with `input:` and `hook:` and send them with your report. `pointer driven by` says where the window gets its mouse from. Say as well whether
+a second pointer moves in the window, whether the game runs in a window or fullscreen, and at which resolution.
+
 ## The pointer does not move, or moves oddly
 
 - Too fast or too slow: change `mouse_speed` in the [settings](Settings.md).

@@ -139,6 +139,7 @@ the same. Pictures and the log go to `build\x86\test-results\`.
 | `-Small` | The same as without it at 800 x 600: not everything has room there, but nothing may fail, and everything the run presses must be within reach |
 | `-Brief` | Nothing by itself: each tab is brought up once instead of going through all that is on it. For runs that are about something else, such as `-FirstRun`, `-SlowData` and `-PlainLook`. It takes seconds. Not together with `-Fault`, `-Live` or `-SaveFaults`, which do not go through the tabs |
 | `-Locked` | The made-up game has two of the six levels of the ship's computer, and the pilot the lower one: the page of the other says what is missing, and comes on with the save in which it was bought |
+| `-Mouse window`, `-Mouse loader` | The window can be clicked where its mouse does not come the usual way. `window`: `mouse = window`, with no mouse message at all, as in the real game. `loader`: with another program's `dinput8.dll` beside the game. The real cursor is not moved |
 | `-Live <which>` | The live probe, against stand-ins for the game's DLLs. `which` is `read`, `missing`, `fault`, `nogame`, `off` or `other`. `off` and `other` are also the only runs that go through the orders in which keys can be pressed and let go, with F11 and with a letter as the hotkey |
 | `-Live prices`, `-Live preview`, `-Live economy`, `-Live failing` | The prices of the living market, against the same stand-ins. `prices`: they are set, read back and put back, with `test_economy_factor`. `preview`: nothing is set. `economy`: the whole way with `economy = on` and the ship's memory, from a save to the trader and to the pages. `failing`: the game's function that sets a price fails on the way, and the pages go back to the prices in the files |
 
@@ -172,7 +173,7 @@ compares. `make-release.ps1` asks it before it packs anything.
 ```powershell
 .\scripts\run-release-test.ps1             # opens a window, for about two minutes
 .\scripts\run-release-test.ps1 -NoWindow   # without starting the DLL
-.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.2.zip   # the file you are going to upload
+.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.3.zip   # the file you are going to upload
 ```
 
 It needs PowerShell 7. It brings the build up to date, then goes through these:

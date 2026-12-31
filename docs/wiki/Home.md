@@ -18,7 +18,7 @@ setting, [`economy = on`](Market.md#in-the-game-as-well), lets it change prices 
 
 ## Status
 
-This wiki describes version **0.6.2**, which has the window of 0.6.1 and is installed with a double click. The author flew version 0.6.0 for half an hour on 29 December 2026, with the settings it
+This wiki describes version **0.6.3**. Its window is that of 0.6.1, except that it can now be clicked in two cases where it could not. The author flew version 0.6.0 for half an hour on 29 December 2026, with the settings it
 ships with, and opened every page, and nothing went wrong. What came after that flight, the button **Set waypoints**, the levels of the ship's
 computer and what 0.6.1 added, was tried on 30 and 31 December on a copy of the game, in part, and is tested outside the game, in a stand-in for it. What nobody has tried yet is listed under
 [What is not tested](How-It-Works.md#what-is-not-tested).

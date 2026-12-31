@@ -21,8 +21,8 @@ const wchar_t* LogPath();
 // Describes where an address lives: "dinput8.dll+0x1234", "private memory 0x00E20140" or "0x00000000".
 const char* DescribeAddress(const void* address, char* buffer, size_t size);
 
-// True if the address lies inside the given loaded module's image.
-bool AddressInModule(const void* address, HMODULE module);
+// True if the address lies inside a loaded DLL of this file name (there can be two: one in the game's folder that hands on to Windows' own).
+bool AddressInDllNamed(const void* address, const char* name);
 
 // Logs where a COM object's method table lives and which module each of its first `slots` methods
 // is in, e.g. "IDirect3D8 0x...: table at d3d8.dll+0x1234; methods 0-14 d3d8.dll, 15 apphelp.dll".

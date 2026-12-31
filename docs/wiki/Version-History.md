@@ -2,6 +2,17 @@
 
 All versions so far date from December 2026.
 
+## 0.6.3
+
+**The window could be opened, but nothing in it could be clicked.** A player reported this, at 7680 x 1440. Two causes were found that look just like it, and both are put right. Whether
+either of them is that player's is not known yet. The resolution alone is not the cause, as far as the tests outside the game can show: every tab could be clicked at that size.
+
+- **A `dinput8.dll` beside the game,** as some mods bring one to have themselves loaded. TradeView then took the game's mouse for somebody else's and left it alone, and fell back on Windows.
+- **That way back did not work.** It waited for Windows to tell of the mouse, and Freelancer's window is told next to nothing: four movements in fifty minutes of play. Now TradeView asks Windows
+  once a frame where the cursor is and which buttons are down. The same holds for `mouse = window` in the [settings](Settings.md).
+
+Both were tried on 31 December 2026 on a copy of the game, by the AI that writes TradeView: with 0.6.1, whose window is that of 0.6.2, a click on a tab did nothing, and with this version it brought the tab up.
+
 ## 0.6.2
 
 **The window is that of 0.6.1.** New is how it gets into the game; that was tried on a made-up game folder, by an automated test. Its log calls it `TradeView 0.6.2 (ship's computer)`.

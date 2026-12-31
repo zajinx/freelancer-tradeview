@@ -13,6 +13,7 @@
 #include "render/overlay.h"
 #include "stack.h"
 #include "text_keys.h"
+#include "watched_buttons.h"
 
 // Declared here as the backend's header asks: it keeps <windows.h> out of that header.
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -80,9 +81,10 @@ DWORD g_lastMouseRead = 0;     // tick of the game's last mouse read
 bool g_mouseReadSeen = false;  // ...which only means something once there has been one
 bool g_loggedStateRead = false, g_loggedDataRead = false, g_loggedKeyboard = false;
 
-bool g_useDirectInput = false;  // the overlay's pointer comes from DirectInput (else window messages)
+bool g_useDirectInput = false;  // the overlay's pointer comes from DirectInput (else from the cursor of Windows)
 unsigned g_sourceChangesLogged = 0;
 float g_pointerX = 0.0f, g_pointerY = 0.0f;
+WatchedButtons g_watchedButtons;  // of the mouse, while the pointer is the cursor of Windows
 bool g_pointerPlaced = false;
 
 DeviceInfo* Classify(IDirectInputDevice8A* device)  // g_lock held
@@ -381,13 +383,13 @@ void InstallDirectInputHooks()
 {
     HMODULE dinput8 = GetModuleHandleA("dinput8.dll");
     if (dinput8 == nullptr) {
-        Log("input: dinput8.dll is not loaded, so the game does not use DirectInput; the pointer follows window messages");
+        Log("input: dinput8.dll is not loaded, so the game does not use DirectInput; the pointer follows the cursor of Windows");
         return;
     }
     const DirectInput8Create_t create =
         reinterpret_cast<DirectInput8Create_t>(GetProcAddress(dinput8, "DirectInput8Create"));
     if (create == nullptr) {
-        Log("input: dinput8.dll has no DirectInput8Create; the pointer follows window messages");
+        Log("input: dinput8.dll has no DirectInput8Create; the pointer follows the cursor of Windows");
         return;
     }
 
@@ -397,13 +399,13 @@ void InstallDirectInputHooks()
     HRESULT hr = create(GetModuleHandleA(nullptr), DIRECTINPUT_VERSION, IID_IDirectInput8A,
                         reinterpret_cast<void**>(&factory), nullptr);
     if (FAILED(hr) || factory == nullptr) {
-        Log("input: DirectInput8Create failed (0x%08lX); the pointer follows window messages", static_cast<unsigned long>(hr));
+        Log("input: DirectInput8Create failed (0x%08lX); the pointer follows the cursor of Windows", static_cast<unsigned long>(hr));
         return;
     }
     IDirectInputDevice8A* device = nullptr;
     hr = factory->CreateDevice(GUID_SysMouse, &device, nullptr);
     if (FAILED(hr) || device == nullptr) {
-        Log("input: could not create a DirectInput mouse device (0x%08lX); the pointer follows window messages", static_cast<unsigned long>(hr));
+        Log("input: could not create a DirectInput mouse device (0x%08lX); the pointer follows the cursor of Windows", static_cast<unsigned long>(hr));
         factory->Release();
         return;
     }
@@ -416,9 +418,10 @@ void InstallDirectInputHooks()
         DescribeAddress(table[kSlotGetDeviceData], dataWhere, sizeof(dataWhere)));
 
     // Only dinput8.dll's own table is written to. If something handed us a wrapper object instead,
-    // its table belongs to that other component and is left alone.
-    if (!AddressInModule(table + kSlotGetDeviceState, dinput8) || !AddressInModule(table + kSlotGetDeviceData, dinput8)) {
-        Log("input: that table is not inside dinput8.dll, so it is left alone; the pointer follows window messages");
+    // its table belongs to that other component and is left alone. A dinput8.dll in the game's folder, as mods
+    // have themselves loaded, mostly hands on what Windows' own makes: then the table is that one's, and as good.
+    if (!AddressInDllNamed(table + kSlotGetDeviceState, "dinput8.dll") || !AddressInDllNamed(table + kSlotGetDeviceData, "dinput8.dll")) {
+        Log("input: that table is not inside dinput8.dll, so it is left alone; the pointer follows the cursor of Windows");
     } else {
         void* previousState = nullptr;
         void* previousData = nullptr;
@@ -438,9 +441,9 @@ void InstallDirectInputHooks()
             // Put the first entry back rather than run half-hooked.
             void* ours = nullptr;
             WritePointer(table + kSlotGetDeviceState, previousState, &ours);
-            Log("hook: could not redirect DirectInput GetDeviceData (error %lu); the pointer follows window messages", GetLastError());
+            Log("hook: could not redirect DirectInput GetDeviceData (error %lu); the pointer follows the cursor of Windows", GetLastError());
         } else {
-            Log("hook: could not redirect DirectInput GetDeviceState (error %lu); the pointer follows window messages", GetLastError());
+            Log("hook: could not redirect DirectInput GetDeviceState (error %lu); the pointer follows the cursor of Windows", GetLastError());
         }
         (void)previousData;
     }
@@ -554,21 +557,6 @@ void Forward(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 bool IsButtonUp(UINT message)
 {
     return message == WM_LBUTTONUP || message == WM_RBUTTONUP || message == WM_MBUTTONUP || message == WM_XBUTTONUP;
-}
-
-bool IsButtonDown(UINT message)
-{
-    return message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN || message == WM_XBUTTONDOWN ||
-           message == WM_LBUTTONDBLCLK || message == WM_RBUTTONDBLCLK || message == WM_MBUTTONDBLCLK || message == WM_XBUTTONDBLCLK;
-}
-
-bool g_buttonHandedOver = false;  // the backend was told of a button going down, and has not heard of the last one going up
-
-void ForwardButtonUp(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    Forward(window, message, wParam, lParam);
-    if ((wParam & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2)) == 0)
-        g_buttonHandedOver = false;
 }
 
 // This is about what gets as far as the window. The game's own message loop sees every key before that, and one it makes
@@ -823,13 +811,8 @@ bool HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, bool
             return true;  // the hotkey is set to a key that types something: not for our own text boxes either
         kept = open || typed != Typed::ForGame;
     }
-    if (!open) {
-        // Let the backend finish a mouse capture it began while the overlay was open. Only its own: it would
-        // end one of the game's as well.
-        if (!g_useDirectInput && g_buttonHandedOver && IsButtonUp(message))
-            ForwardButtonUp(window, message, wParam, lParam);
+    if (!open)
         return kept;
-    }
 
     switch (message) {
     case WM_KEYDOWN:
@@ -855,23 +838,15 @@ bool HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, bool
         // Raw input must still be cleaned up by the system, but the game does not get to read it.
         *result = unicode ? DefWindowProcW(window, message, wParam, lParam) : DefWindowProcA(window, message, wParam, lParam);
         return true;
-    case WM_MOUSELEAVE:
-        if (!g_useDirectInput)
-            Forward(window, message, wParam, lParam);
-        return false;
     default:
         break;
     }
 
     if (message >= WM_MOUSEFIRST && message <= WM_MOUSELAST) {
-        if (!g_useDirectInput) {
-            if (IsButtonUp(message)) {
-                ForwardButtonUp(window, message, wParam, lParam);
-            } else {
-                g_buttonHandedOver = g_buttonHandedOver || IsButtonDown(message);
-                Forward(window, message, wParam, lParam);
-            }
-        }
+        // Where the cursor is and which buttons are down Windows is asked once a frame, as next to none of these messages
+        // come (watched_buttons.h). The wheel is the one thing it cannot be asked about.
+        if (!g_useDirectInput && (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL))
+            Forward(window, message, wParam, lParam);
         return !IsButtonUp(message);  // releases reach the game, so that a button held while the overlay opened cannot stay stuck
     }
     return false;
@@ -1122,6 +1097,7 @@ void OnOverlayOpenChanged(bool open)
     if (!g_lockReady)
         return;
     g_textKeys.Forget();
+    g_watchedButtons.Leave([](unsigned, bool) {});  // Dear ImGui forgets what is held by itself
     {
         Locked lock;
         g_pendingX = g_pendingY = g_pendingWheel = 0;
@@ -1142,13 +1118,56 @@ bool PointerPosition(float* x, float* y)
     return true;
 }
 
+// The pointer where the cursor of Windows is, and the buttons as Windows says they are.
+void FollowTheCursor(ImGuiIO& io, float width, float height)
+{
+    const auto tell = [&io](unsigned button, bool down) { io.AddMouseButtonEvent(static_cast<int>(button), down); };
+    if (g_window == nullptr || GetForegroundWindow() != g_window) {
+        g_watchedButtons.Leave(tell);  // the mouse is another program's
+        return;
+    }
+
+    // The window may be larger or smaller than the picture drawn into it.
+    POINT at;
+    RECT client;
+    if (GetCursorPos(&at) && ScreenToClient(g_window, &at) && GetClientRect(g_window, &client) && client.right > 0 && client.bottom > 0) {
+        io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
+        io.AddMousePosEvent(static_cast<float>(at.x) * width / static_cast<float>(client.right), static_cast<float>(at.y) * height / static_cast<float>(client.bottom));
+    }
+
+    // Windows answers for the buttons as they are on the mouse, whichever of them the player has made the first.
+    const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+    const int keys[WatchedButtons::kButtons] = {swapped ? VK_RBUTTON : VK_LBUTTON, swapped ? VK_LBUTTON : VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
+    unsigned down = 0, pressed = 0;
+    for (unsigned button = 0; button < WatchedButtons::kButtons; ++button) {
+        const SHORT state = GetAsyncKeyState(keys[button]);
+        if ((state & 0x8000) != 0)
+            down |= 1u << button;
+        if ((state & 1) != 0)
+            pressed |= 1u << button;
+    }
+    g_watchedButtons.Look(down, pressed, tell);
+}
+
 void FeedMouse(ImGuiIO& io, float width, float height)
 {
     if (!g_lockReady)
         return;
+    const bool before = g_useDirectInput;
     UpdateSource("while open");
-    if (!g_useDirectInput)
+    if (g_useDirectInput != before) {
+        // What was held by one account of the mouse is let go: the other may not know of it.
+        for (int button = 0; button < static_cast<int>(WatchedButtons::kButtons); ++button)
+            io.AddMouseButtonEvent(button, false);
+        g_watchedButtons.Leave([](unsigned, bool) {});
+        Locked lock;
+        g_eventCount = 0;
+        g_uiButtons = 0;
+    }
+    if (!g_useDirectInput) {
+        FollowTheCursor(io, width, height);
         return;
+    }
 
     long dx, dy, wheel;
     ButtonEvent events[sizeof(g_events) / sizeof(g_events[0])];
@@ -1223,7 +1242,7 @@ void FeedKeys(ImGuiIO& io)
 
 const char* MouseSourceName()
 {
-    return g_useDirectInput ? "DirectInput" : "window messages";
+    return g_useDirectInput ? "DirectInput" : "the cursor of Windows";
 }
 
 const Stats& GetStats()
