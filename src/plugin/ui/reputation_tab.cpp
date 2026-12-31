@@ -595,8 +595,7 @@ void FactionRow(const Frame& frame, const rep::Row& row, const ListWidths& width
 void DrawList(const Frame& frame, const ListWidths& widths)
 {
     State& s = g_state;
-    ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::InputTextWithHint("##filter", "Filter by name", s.filter, sizeof(s.filter))) {
+    if (FilterBox(frame, "filter", s.filter, sizeof(s.filter))) {
         s.listStale = s.scrollToSelected = true;
         s.pickedByPlayer = true;
     }
@@ -1120,7 +1119,9 @@ void DrawReputation(const Frame& frame)
     State& s = g_state;
     if (frame.pilot == nullptr) {
         frame.shared->showFaction = -1;  // or the page would turn to it by itself once a save is read, however much later
-        Wrapped(style::Dim, "No save game was found, so how the factions regard you is not known. This page fills once the game has saved.");
+        Wrapped(style::Dim, frame.multiplayer ? "Multiplayer game: the server keeps your pilot, so how the factions regard you is not known, and this page stays empty."
+                                              : "No save game was found, so how the factions regard you is not known. This page fills once the game has saved. "
+                                                "In multiplayer it stays empty: the server keeps your pilot.");
         if (frame.diagnostics && frame.tabFrames == 1)
             Log("ui: reputation: there is no pilot to show standings of");
         return;

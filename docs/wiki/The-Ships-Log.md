@@ -214,7 +214,8 @@ a stop between two saves may be missing.
 | What it says | Meaning |
 |---|---|
 | "Reading the pilot's log..." | Wait a second |
-| "No save game was found, so nothing counts as visited yet. The log starts when the game first saves." | Save the game once |
+| "No save game was found, so nothing counts as visited yet. The log starts when the game first saves." | Save the game once. On a server it stays empty |
+| "Multiplayer game: the server keeps your pilot, and the log is made from the saves on this computer. So it stays empty." | See [Multiplayer](Multiplayer.md) |
 | "No save game could be read. The log starts when the game next saves." | There are saves, but none could be read. Below it stands why |
 | "There is one save so far. The log tells of a flight once the game has saved again." | Fly, land and save |
 | "Nothing but what is switched off above." | Tick more boxes behind **Show** |

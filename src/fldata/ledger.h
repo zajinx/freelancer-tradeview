@@ -44,6 +44,7 @@ struct Ledger {
         double spent = 0.0;      // on all that was bought
         double earned = 0.0;
         double heldCost = 0.0;   // what is still aboard cost this
+        int heldFree = 0;        // of what is still aboard, what counts as nothing there: picked up, or of unknown origin
         double Profit() const { return earned - spent + heldCost; }  // what was lost is a loss
     };
     std::vector<GoodRecord> goods;  // the most money moved first

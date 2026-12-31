@@ -298,6 +298,8 @@ void CheckWhoseRouteItIs(const Run& run)
     BringUp("Black Market");
     CheckTheButtonToTheMap((std::string(beta) + "quietest way: Alpha > Beta").c_str());
     SaveView(L"2q-map-with-a-run.png");
+    std::string kept = KeptInTheFile("run");
+    Check(kept == "run", "whose route: that is what is picked again at the next start of the game (%s)", kept.c_str());
 
     // The game saves, in another system, with the Map up: both tabs look again at what is theirs.
     size_t before = LogEnd();
@@ -324,6 +326,8 @@ void CheckWhoseRouteItIs(const Run& run)
     Check(cleared && LogHasSince(before, "ui: route dropped") && LogHasSince(before, "ui: map: no route picked") && RouteOnTheMap().empty(), "whose route: the Map's own button empties it (%s)",
           RouteOnTheMap().c_str());
     SaveView(L"2q-map-cleared.png");
+    kept = KeptInTheFile("");
+    Check(kept.empty(), "whose route: and nothing is picked at the next start of the game (%s)", kept.c_str());
     const bool picked = ClickRoutes("ui: tab 'Trade Routes'") && ClickRoutes("ui: route row 1") && ClickRoutes("ui: route button 'map'");
     trade = RouteOnTheMap();
     Check(picked && !trade.empty(), "whose route: and a route picked after that is there again (%s)", trade.c_str());

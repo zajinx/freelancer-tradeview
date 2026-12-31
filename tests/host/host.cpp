@@ -356,15 +356,23 @@ void SendWhileKeyIsHandled(const MSG& msg)
 
 UINT g_quitDuringKey = 0;  // the key whose next press finds that the program has just been asked to end
 
+#include "check_text_keys.h"
+
 void PumpMessages()
 {
     MSG msg;
-    while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
+    while (PeekMessageA(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
+        NoteInTheTable(msg);
+        if (!PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE))  // the game asks GetMessage, which would wait here if somebody else took it meanwhile
+            break;
+        BringBackHidden(&msg);
         if (msg.message == WM_QUIT) {
             ++g_quitMessages;
             g_quitCode = static_cast<int>(msg.wParam);
             continue;  // the test goes on; the game would leave its loop here
         }
+        if (TakenByTheGame(msg))
+            continue;
         TranslateMessage(&msg);
         SendWhileKeyIsHandled(msg);
         if (msg.message == WM_KEYDOWN && g_quitDuringKey != 0 && msg.wParam == g_quitDuringKey) {
@@ -1350,6 +1358,7 @@ void CheckNameLook(const char* where, const std::string& what, float left = 0.0f
 #include "check_history.h"
 #include "check_database.h"
 #include "check_market.h"
+#include "check_text_keys_walk.h"
 
 void CheckTabsBeforeTheData();
 
@@ -1518,6 +1527,8 @@ void WalkTheTabs(const Run& run)
     CheckDatabase(run);
     CheckMarket(run);
     CheckWhereNobodyLands(run);
+    CheckKeysTheGameTakes();
+    CheckKeysStayInTheBox();
 
     // Back to the tab the rest of the test works on.
     Check(ClickLogged("ui: tab 'Diagnostics'") && WaitForLog("ui: showing tab 'Diagnostics'", 10), "tabs: a click brings up Diagnostics");
@@ -1890,6 +1901,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     Check(LogCount("] overlay closed\r") == 1, "Esc closes the overlay");
     Check(g_keyDowns[VK_ESCAPE] == 0, "that Esc does not reach the game (down %d)", g_keyDowns[VK_ESCAPE]);
     Check(g_chars[VK_ESCAPE] == 0, "nor does the character message Windows makes for it (%d)", g_chars[VK_ESCAPE]);
+    CheckHowTheKeysCame();
     g_script.dx = 3;
     g_script.dy = 2;
     RenderFrames(3);
@@ -1901,6 +1913,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     Check(g_lastState.lX == 3 && g_lastState.lY == 2, "closed again: the game has its mouse back (%ld, %ld)", g_lastState.lX, g_lastState.lY);
     CheckStateSoFar("closed again");
     CheckDatabaseClosed(run);
+    const int more = CheckKeysAsTheWindowCloses(1, buttonX, buttonY);  // the openings are counted, so the numbers below follow
 
     // --- 5. the buffered mouse path ------------------------------------------------------------
     g_script.dx = g_script.dy = 0;
@@ -1910,7 +1923,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     g_script.buffered.push_back(event);  // the game is told the right button went down...
     RenderFrames(2);
     Check(g_eventsDelivered == 1, "buffered, closed: the game receives its mouse events (%d delivered)", g_eventsDelivered);
-    Check(OpenOverlay(2), "F11 opens the overlay a second time");  // ...and the overlay opens while it is held
+    Check(OpenOverlay(2 + more), "F11 opens the overlay a second time");  // ...and the overlay opens while it is held
     Check(g_rightButtonReleases == 1 && g_eventsDelivered == 2,
           "buffered: a button the game thinks is held is released for it when the overlay opens (%d release, %d events in all)",
           g_rightButtonReleases, g_eventsDelivered);
@@ -1935,7 +1948,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     g_script.buffered.push_back(event);
     RenderFrames(3);
     g_sendDuringKey = VK_ESCAPE;
-    Check(CloseOverlayWithEscape(2), "Esc closes the overlay again");
+    Check(CloseOverlayWithEscape(2 + more), "Esc closes the overlay again");
     Check(g_sentDuringKey == 1 && g_sentArrived == 1 && g_keyDowns[VK_ESCAPE] == 0 && g_chars[VK_ESCAPE] == 0,
           "that Esc and its character stay away from the game also while a message from elsewhere is waiting (%d sent, %d arrived; down %d, character %d)", g_sentDuringKey, g_sentArrived,
           g_keyDowns[VK_ESCAPE], g_chars[VK_ESCAPE]);
@@ -1947,13 +1960,13 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     CheckStateSoFar("buffered");
 
     // --- 5b. keys held longer than a tap, and the end of the program at the wrong moment -----------------
-    HoldEscapeWhileItCloses(2);
-    HoldKeysAcrossTheWindow(3);
-    QuitWhileAKeyIsHandled(4);
+    HoldEscapeWhileItCloses(2 + more);
+    HoldKeysAcrossTheWindow(3 + more);
+    QuitWhileAKeyIsHandled(4 + more);
     CheckStateSoFar("held keys");
 
     // --- 6. Reset while the overlay is open -------------------------------------------------------
-    Check(OpenOverlay(6), "F11 opens the overlay once more");
+    Check(OpenOverlay(6 + more), "F11 opens the overlay once more");
     const SIZE other = run.OtherScreen();
     g_pp.BackBufferWidth = static_cast<UINT>(other.cx);
     g_pp.BackBufferHeight = static_cast<UINT>(other.cy);
@@ -1980,7 +1993,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
         const std::string size = std::to_string(other.cx) + "x" + std::to_string(other.cy);
         Check(LogHas(("drawing surface is " + size).c_str()), "log: the overlay picked up the new %s back buffer", size.c_str());
         CheckTabsFit(("at " + size + " too").c_str());
-        Check(CloseOverlayWithEscape(6), "Esc closes the overlay after the reset");
+        Check(CloseOverlayWithEscape(6 + more), "Esc closes the overlay after the reset");
         RenderFrames(3);
         Image resetClosed;
         Capture(&resetClosed);
@@ -1991,7 +2004,7 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     }
 
     // --- 7. destroy the device, create another ----------------------------------------------------
-    OpenOverlay(7);  // the hardest case: the game drops the device while the overlay holds objects on it
+    OpenOverlay(7 + more);  // the hardest case: the game drops the device while the overlay holds objects on it
     ReleaseSceneResources();
     ULONG left = g_device->Release();
     g_device = nullptr;
@@ -2029,7 +2042,11 @@ int RunTest(const char* label, bool faultTest, const Run& run)
     Check(g_presentFailures == 0, "Present never failed (%d failures)", g_presentFailures);
     Check(!LogHas("fault 0x"), "log: no fault inside the overlay");
     Check(!LogHas("imgui assertion failed"), "log: no Dear ImGui assertion");
-    Check(!LogHas("data: modules (") && !LogHas("ui: locked: ") && !LogHas("what it needs"), "log: where the game's data knows no modules, not a word is said of them");
+    // An install given with -DataDir may have the modules pack in it; such a run has `modules = all`.
+    if (LogHas("data: modules (all): this install has: "))
+        Check(LogHas("pages off for want of: none") && !LogHas("ui: locked: "), "log: where the game's data has the modules and the ini says all, no page is off for want of one");
+    else
+        Check(!LogHas("data: modules (") && !LogHas("ui: locked: ") && !LogHas("what it needs"), "log: where the game's data knows no modules, not a word is said of them");
     Check(!LogHas("stays off"), "log: nothing was switched off");
     Check(!LogHas("refused a clip rectangle"), "log: the device accepted every clip rectangle");
     Check(LogCount("input: pointer driven by") == 1, "log: the pointer's source was chosen once and did not change (%d lines)",

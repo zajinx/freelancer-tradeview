@@ -20,6 +20,7 @@
 #include "render/style.h"
 #include "ui/black_market_model.h"
 #include "ui/reputation_view.h"
+#include "kept_route.h"
 #include "tabs.h"
 #include "ui_common.h"
 
@@ -89,6 +90,7 @@ struct State {
     const fl::PatrolMap* patrols = nullptr;
     const fl::Situation* pilot = nullptr;
     const fl::Known* known = nullptr;
+    bool multiplayer = false;
 
     // --- the list
     sm::Asker asker;
@@ -288,6 +290,8 @@ void MakeList(const Frame& frame)
     s.asker = sm::MakeAsker(index, frame.patrols, frame.known, frame.pilot, frame.asked);
     s.offers = sm::FindOffers(s.asker);
     s.why = sm::WhyNoRuns(s.asker, s.offers);
+    if (s.multiplayer = frame.multiplayer; s.offers.goods.empty() && frame.known != nullptr && frame.visited == nullptr)
+        s.why.text = NothingYet(frame, "");  // as on every other page
     s.listFrames = 0;
     s.pageStale = true;
 
@@ -384,6 +388,7 @@ void PutOnMap(const Frame& frame, const fl::SmugglingRun& run, fl::WayChoice cho
     shared.routeOwner = kTabBlackMarket;
     shared.routeGood = run.good;
     shared.routeFrom = run.buyBase;
+    shared.routeFromHere = -1;
     shared.routeTo = run.sellBase;
     shared.routeWay = way.Systems();
     shared.routeByGates = false;
@@ -760,7 +765,7 @@ void DrawSquare(const Frame& frame)
     const State& s = g_state;
     Say(sm::kBribesDoNotStopScans, style::Bright);
     if (frame.pilot == nullptr) {
-        Say("How anyone regards you is not known: no save game was found.", style::Dim);
+        Say(frame.multiplayer ? "How anyone regards you is not known: the server keeps your pilot." : "How anyone regards you is not known: no save game was found.", style::Dim);
         return;
     }
     const bool allRead = s.run.run.By(s.way).watch.notKnown == 0;
@@ -1356,10 +1361,38 @@ void KeepRunOnMapCurrent(const Frame& frame)
         Log("ui: black market: the run on the map is let go of");
 }
 
+bool RunOnTheMap(const Frame& frame, PickNow* now)
+{
+    const OnMap& there = g_state.onMap;
+    if (frame.shared->routeOwner != kTabBlackMarket || there.good < 0)
+        return false;
+    now->kind = data::KeptPick::Kind::Run;
+    now->good = there.good;
+    now->from = there.buyBase;
+    now->to = there.sellBase;
+    now->way = there.way;
+    return true;
+}
+
+std::string PickRunAgain(const Frame& frame, const PickNow& was)
+{
+    if (Locked(frame, kTabBlackMarket) || Locked(frame, kTabMap))
+        return "its page is off";
+    fl::RunOffer run;
+    if (!sm::FindRun(sm::MakeAsker(*frame.index, frame.patrols, frame.known, frame.pilot, frame.asked), was.good, was.from, was.to, &run))
+        return "it is no run to fly for this pilot";
+    PutOnMap(frame, run.run, was.way);
+    // The page opens on it, as it was left.
+    MakeList(frame);
+    Choose(PickOf(run), true);
+    return std::string();
+}
+
 void DrawBlackMarket(const Frame& frame)
 {
     State& s = g_state;
-    if (s.index != frame.index || s.knownVersion != frame.knownVersion || s.askedVersion != frame.askedVersion || s.patrols != frame.patrols || s.pilot != frame.pilot || s.known != frame.known)
+    if (s.index != frame.index || s.knownVersion != frame.knownVersion || s.askedVersion != frame.askedVersion || s.patrols != frame.patrols || s.pilot != frame.pilot || s.known != frame.known ||
+        s.multiplayer != frame.multiplayer)
         MakeList(frame);
     if (frame.tabFrames == 1)
         s.listFrames = s.pageFrames = 0;  // everything may be somewhere else since the page was last up

@@ -23,8 +23,8 @@ Please do not attach `computer.db` or your saves unless you are asked to. They h
 1. **The game's files are never changed.** The only change to an install is one line added to `EXE\dacom.ini`, with the player's
    consent, after a backup has been made.
 2. **The game's files and the saves are only read.** Open a save so that the game can still write, rename or delete it.
-3. **TradeView writes only in its own folder,** `%LOCALAPPDATA%\TradeView`: the log, and the database `computer.db` with the files that
-   belong to it. Never in the game's folder, never beside a save.
+3. **TradeView writes only in its own folder,** `%LOCALAPPDATA%\TradeView`: the log, the small file `picked-route.txt` while something is picked, and the
+   database `computer.db` with the files that belong to it. Never in the game's folder, never beside a save.
 4. **Nothing in the running game is changed:** no credits, no cargo, no standing. Besides the calls and messages that go through TradeView
    (see below) there are three exceptions. One touches none of the game's data: the reserve of the stack, under
    [How it behaves](#how-it-behaves). The second is **prices, and only if the player has set `economy = on`**: in single player, after the game has saved, never at the base the pilot
@@ -41,7 +41,8 @@ Please do not attach `computer.db` or your saves unless you are asked to. They h
 
 1. **Only calls that the game itself makes are hooked:** `Direct3DCreate8` in `d3d8.dll`, then `IDirect3D8::CreateDevice`, then
    the device's `Reset` and `Present`; and DirectInput's `GetDeviceState` and `GetDeviceData`. The window's messages are read by
-   chaining to its window procedure.
+   chaining to its window procedure. One thing more, only for what is typed into a text box of the window: a `WH_GETMESSAGE` hook on the thread of the game's window, never on another thread or
+   program. It keeps key messages from the game while such a box has the keyboard, and passes everything on untouched otherwise (`MessageTaken` in `src/plugin/hooks/input_hook.cpp`). Do not use it for anything else.
 2. **Nothing below that is touched.** Not `d3d9.dll`, not `dxgi.dll`, not DxWrapper, not ReShade. `d3d8.dll` and `d3d9.dll` are
    never replaced.
 3. **The way it is done is settled:**
@@ -142,7 +143,7 @@ Every run ends with how many checks there were and how many failed. The number t
 | `src/fldata` or `src/store` | The unit tests, also with a real install if you have one |
 | A tab | The unit tests; the window test native, `-ShowAll`, `-Large` and `-Small` |
 | `src/plugin/data` | The unit tests; the window test native, `-SlowData -Brief`, `-SaveFaults` and `-Remember` |
-| `src/plugin/hooks` or `src/plugin/render` | The five runs named above, `-Live off` (the orders of key presses), and `-Fault -OutOfStack` with `drawing`, `messages`, `mouse` and `mousedata` |
+| `src/plugin/hooks` or `src/plugin/render` | The five runs named above, `-Live off` (the orders of key presses), and `-Fault -OutOfStack` with `drawing`, `messages`, `mouse`, `mousedata` and `keys` |
 | `scripts\install.ps1` or `dist\TradeView.ini` | The installer's test |
 | `scripts\make-release.ps1`, or which files a player needs | `.\scripts\run-release-test.ps1` |
 | `src/plugin/live`, or what a page says of prices | The unit tests; `-Live prices`, `-Live preview`, `-Live economy` and `-Live failing` |

@@ -413,7 +413,7 @@ only followed in the code.
 | The trader copies the base's table when the pilot docks, and asks the prices of that copy until the pilot leaves | Followed |
 | The market files are read once, when the game starts. So a price that was set stays until the game is closed, whatever is loaded | Followed |
 | No save holds a price or a market | `Server.dll`, which writes the saves, has no word for one in it |
-| `SinglePlayer()` in `common.dll` starts as yes, also in the main menu. That it is cleared before a game with others begins comes from the Decomp's documents | Not checked. The writer also asks whether the server in this process knows the pilot |
+| `SinglePlayer()` in `common.dll` gives one byte, which starts as yes. `SetMultiPlayer` stores the opposite of what it is given. `Freelancer.exe` calls that in four places: with no where the main menu is made (`005739E0`) and where the menu comes back from its multiplayer part (`00574427`), with yes where Multiplayer is chosen (`00574984`), and in a command that turns it over (`005A811F`). So it is no from the choice in the main menu until the main menu is back | Followed in the code. On a copy of the game it was no in the list of servers. On a server nobody has asked it. The writer also asks whether the server in this process knows the pilot. The line at the top of the window goes by this function too (`live/multiplayer`) |
 | No part of the game or of this install calls `set_market_good` | The import tables |
 
 ### Waypoints in the running game (the Map's button)
@@ -432,6 +432,23 @@ in this table has been watched: not how they are struck off on the way, and not 
 | Loading, the main menu and the objectives of a mission take them away. Docking, take-off and jumps do not | Followed |
 | While a mission is active the game's own buttons for waypoints are grey. `GetMsnID` tells the number of that mission, 0 for none | Followed |
 | A way the story is about to show stands in a save as `nnpath` in `[MissionState]`. The client drops it if the player has waypoints | Followed; such a line stands in some saves |
+
+### Keys and the game's message loop
+
+Read on 2026-12-30 in `Freelancer.exe` 1.1 as a file, and in `DATA\INTERFACE\keymap.ini`. The public Freelancer-Decomp was read for the same facts, and nothing of it was copied. **Not watched in the game**, but for what the
+plugin's log had: with a pilot docked, "engine" typed into a box came out as "egie". The plugin uses none of these addresses.
+
+| Fact | How sure |
+|---|---|
+| Eleven places, the message loops among them, call the key handler `00577850` with a message just taken from the queue (`005B0BCE` to `005B204B`). If it answers yes, `TranslateMessage` and `DispatchMessage` are skipped: no `WM_KEYDOWN`, no `WM_CHAR` | Followed, in two of them instruction by instruction (`005B0BCE`, `005B1F0F`) |
+| Backspace is `USER_MINIMIZE_HUD`, N is `USER_DISPLAY_LAST_OBJECTIVE` | `keymap.ini` (`key = 8`, `key = "N"`), as it ships. A player can change it |
+| The game's own text boxes and the dealers' panels are asked before the key map. The trader's panel, while it asks for a quantity, takes Backspace and the digits, press and release | Followed; the Decomp has the same (`CNNTrade::KeyEvent`) |
+| The loops peek at the queue without taking anything (`PeekMessageA`, `PM_NOREMOVE`), then take the message with `GetMessageA`, ask `ImeUI.dll` (`IgnoreHotKey`), and then call `00577850` | Followed in one of them (`005B1EAD` to `005B1F45`); the imports by name |
+| Commands start with a message. Whether a key is held is asked of Windows (`GetKeyState`, in `005784A0`) in five places: for the four strafing commands when one of their keys is let go (`004D812D`), and for the fire command while it is being fired (`0051D11A`). Shift, Ctrl and Alt are asked for with every key message, and Shift by the camera | Followed. `GetAsyncKeyState` is not among the imports of `Freelancer.exe` |
+| A strafing key let go while another is down: the game strafes the other way until it is told that this one is let go too. If none is down, it stops | Followed (`004D80A4` to `004D81BA`) |
+| Repeats of a held key are taken only for commands that repeat. The release of a key from the key map usually gets to the window | Followed |
+| The table of `GetKeyboardState` belongs to the thread and changes as a message is taken from its queue | Microsoft's documentation of `GetKeyboardState` and `GetKeyState` |
+| A `WH_GETMESSAGE` hook is called for peeking and for taking (`wParam` says which), may change the message, and with a thread's number hears that thread only | Microsoft's documentation of `GetMsgProc` and `SetWindowsHookEx`. That the changed message is what the loop gets, and that a hook of the A kind has a character as an ANSI window knows it: tried in the test program |
 
 ### The modules
 

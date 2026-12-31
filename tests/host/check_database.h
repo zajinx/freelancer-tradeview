@@ -25,7 +25,7 @@ std::string LogFirstLine(const char* marker)
 
 std::wstring PluginFolder() { return LogPath().substr(0, LogPath().find_last_of(L'\\')); }
 
-// The files in the folder the plugin writes to, beside its log.
+// The files in the folder the plugin writes to, beside its log and the file with what is picked, which comes and goes (KeptInTheFile).
 std::string FilesBesideTheLog()
 {
     std::string names;
@@ -34,7 +34,8 @@ std::string FilesBesideTheLog()
     if (search == INVALID_HANDLE_VALUE)
         return "(the folder cannot be read)";
     do {
-        if (wcscmp(found.cFileName, L".") == 0 || wcscmp(found.cFileName, L"..") == 0 || _wcsicmp(found.cFileName, L"TradeView.log") == 0)
+        if (wcscmp(found.cFileName, L".") == 0 || wcscmp(found.cFileName, L"..") == 0 || _wcsicmp(found.cFileName, L"TradeView.log") == 0 ||
+            _wcsnicmp(found.cFileName, L"picked-route.txt", 16) == 0)
             continue;
         char name[MAX_PATH * 3] = "";
         WideCharToMultiByte(CP_UTF8, 0, found.cFileName, -1, name, sizeof(name), nullptr, nullptr);

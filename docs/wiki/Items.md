@@ -11,7 +11,7 @@ a commodity, a piece of equipment or a ship.
 ## Searching
 
 The search box is ready as soon as you open the tab. Type a part of a name. Capital letters make no
-difference. Goods that no base trades are greyed.
+difference. Goods that no base trades are greyed. The cross at the end of the box empties it.
 
 With `show = visited` you find only goods that are traded at bases you have landed on. If there is none, the list says why, for example
 "Nothing that the bases you have been to trade has that in its name." or "You have not landed anywhere yet."
@@ -25,7 +25,7 @@ Under that, as far as it applies:
 
 | Line | Meaning |
 |---|---|
-| "In your hold: 12" | How many you carried when the game last saved |
+| "In your hold: 12" | How many you carried when the game last saved. **Where to sell it**, beside that, lists every base that takes this commodity, in [Trade Routes](Trade-Routes.md#what-is-in-your-hold) |
 | "You are flying this ship." | It is your ship |
 | "Contraband to the ..." | Lawful factions that scan for this commodity. See [Black Market](Black-Market.md) |
 | "Robbers want it for themselves: ..." | Unlawful factions that scan for it |

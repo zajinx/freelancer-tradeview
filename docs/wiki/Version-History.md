@@ -2,9 +2,30 @@
 
 All versions so far date from December 2026.
 
+## 0.6.1
+
+**Tested outside the game. In the game, only the typing was tried:** on 31 December 2026, on a copy of the game, by the AI that writes TradeView,
+which steered the game itself. In space, "engine" arrived whole in the box and Backspace took letters away without folding the HUD; keys of the ship typed into the box did nothing to the ship; a key
+held down while the window was opened was let go of properly; at a trader, digits typed into the box left the trader's quantity alone. What is in your hold, the kept pick and the words about multiplayer
+have not been seen in the game yet.
+
+- **[What is in your hold](Trade-Routes.md#what-is-in-your-hold)** is new in Trade Routes. For every commodity you carry it says which base gives the most for it,
+  what all of it brings, and how many jumps away that is from where you are. **All** lists every base that takes it. A click picks the load like a route: the Map draws the way from
+  where you are, and **Set waypoints** works for it. Until now the page had nothing to say about goods that were already aboard. In Items,
+  **Where to sell it** beside "In your hold" leads there.
+- **What you have picked is still picked when you start the game again:** a route, a round trip, a load from the hold, or the smuggling run on the map. It
+  comes back for the same pilot, if it is still possible for them. **Clear** and **Remove from map** remove it for good. TradeView keeps it in a file of its own, `picked-route.txt`:
+  see [How it works](How-It-Works.md#what-it-writes).
+- **[Multiplayer](Multiplayer.md):** the line at the top now says when the game is a multiplayer game, and that the pilot in the window is then that of your newest single-player save, or not
+  known. Until now the window showed that pilot on a server as if it were yours. Pages that are empty without a save say why that can be, and what to do on a server: `show = all`. A new page
+  of this wiki lists what works there and what does not. Nobody has seen the new words on a real server yet.
+- **Typing into the boxes of the window works for every key.** Backspace, the arrows and some letters did nothing, because the game takes the keys it has a use for before
+  TradeView can hear of them: "engine" came out as "egie". Now they get into the box, and what you type there no longer acts in the game as well: see
+  [First steps](First-Steps.md#opening-and-closing). For that TradeView sets a message hook, for the game alone ([How it works](How-It-Works.md#why-it-is-safe-to-take-out)). The boxes to filter by a name have a cross at the end that empties them.
+
 ## 0.6.0
 
-**Not released yet. Flown in the game on 29 December 2026, for half an hour and with the settings it ships with.** **Set waypoints** and the levels of the
+**Flown in the game on 29 December 2026, for half an hour and with the settings it ships with.** **Set waypoints** and the levels of the
 ship's computer came after that. They were tried on 30 December on a copy of the game, in part: of the levels, the Mk1 and the Mk2. With `economy = on`
 prices were set and put back there too, those of the living market among them; no trader has been seen asking them yet. Its log calls it
 `TradeView 0.6.0 (ship's computer)`.

@@ -18,7 +18,7 @@ setting, [`economy = on`](Market.md#in-the-game-as-well), lets it change prices 
 
 ## Status
 
-This wiki describes version **0.6.0**, which is not released yet. Its author flew it for half an hour on 29 December 2026, with the settings it
+This wiki describes version **0.6.1**, which is tested outside the game; in the game, only typing into its boxes was tried, on 31 December 2026 on a copy of the game. Version 0.6.0, which it adds a little to, is released: its author flew it for half an hour on 29 December 2026, with the settings it
 ships with, and opened every page, and nothing went wrong. What came after that flight, the button **Set waypoints** and the levels of the ship's
 computer, was tried on 30 December on a copy of the game, in part, and is tested outside the game, in a stand-in for it. What nobody has tried yet is listed under
 [What is not tested](How-It-Works.md#what-is-not-tested).
@@ -40,6 +40,7 @@ computer, was tried on 30 December on a copy of the game, in part, and is tested
 | [Market](Market.md) | A living market: shortages, gluts, and prices that fall where you sell |
 | [Modules](Modules.md) | A separate pack that puts the ship's computer up for sale in the game, in six levels |
 | [Settings](Settings.md) | Every line of `TradeView.ini` |
+| [Multiplayer](Multiplayer.md) | What the window shows on a server, page by page, and what it cannot know there |
 | [Troubleshooting and FAQ](Troubleshooting-and-FAQ.md) | When something does not work, and common questions |
 
 ## Behind the scenes

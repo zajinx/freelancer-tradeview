@@ -16,11 +16,11 @@ Three documents in the project go further than this page:
 
 | Folder | What is in it |
 |---|---|
-| `src/plugin/hooks` | How the DLL attaches itself to the game: Direct3D 8, DirectInput, the window's messages |
+| `src/plugin/hooks` | How the DLL attaches itself to the game: Direct3D 8, DirectInput, the window's messages, and the message loop while something is typed |
 | `src/plugin/render` | The window, its look, the pictures, the Direct3D 8 drawing code for Dear ImGui |
 | `src/plugin/ui` | One file per tab, and helpers they share: names that lead to a page (`ui_common`), the line at the top (`head_line`), what is left out in a narrow window (`fit`). Reputation and Black Market each have a second file that puts everything into words and knows nothing of drawing |
 | `src/plugin/data` | The background thread that reads the game's data and the saves, and keeps the ship's memory |
-| `src/plugin/live` | What asks the running game and tells it something, through functions it exports: the writer of the living market's prices (`economy = on`), the Map's button for waypoints (`waypoints`), and an experiment that only reads (`live = probe`) |
+| `src/plugin/live` | What asks the running game and tells it something, through functions it exports: the writer of the living market's prices (`economy = on`), the Map's button for waypoints (`waypoints`), whether it is a multiplayer game (`multiplayer`), and an experiment that only reads (`live = probe`) |
 | `src/plugin/config.*`, `log.*`, `sound.*` | Settings, log file, sounds |
 | `src/fldata` | A library that reads the game's files and works everything out. No graphics, no running game needed |
 | `src/store` | A small wrapper around an SQLite database, for the ship's memory |
@@ -39,6 +39,7 @@ Three documents in the project go further than this page:
 |---|---|
 | `index`, `universe`, `market`, `goods`, `resources` | Everything in the data files, joined and named |
 | `routes`, `search`, `access` | What to carry; who trades what; what this pilot may buy |
+| `holdsales` | Where what is aboard can be sold, from where the pilot is |
 | `savegame`, `pilot`, `snapshot` | What a save says: where the player has been, the pilot, and everything that can change |
 | `lineage` | Which save follows which, which careers there are, and what was gone back on |
 | `events`, `eventwords` | What happened between two saves, put together into flights, and that in words |
@@ -60,6 +61,7 @@ In `src/plugin/data`:
 | `memory`, `remember.h` | Works out the history, and takes in each new save |
 | `remembered`, `snapshot_code` | The tables of `computer.db`, and how a save is packed into it |
 | `page_data` | The rules of standing, the patrols and the rumours for the two pages that need them |
+| `kept_pick` | `picked-route.txt`: what is picked, so that it is picked again at the next start |
 | `economy` | Works the living market out after each save, for the page and for the writer in `src/plugin/live`, and takes in what became of the prices |
 
 The [ship's memory](The-Ships-Memory.md) has a page of its own for players. How it is built is in `docs/design.md`.
@@ -124,7 +126,7 @@ the same. Pictures and the log go to `build\x86\test-results\`.
 | `-Stack game -GameDir <install>` | The same with copies of the install's own DxWrapper and ReShade |
 | `-FirstRun` | It works from a folder Windows has never run it from, when Windows' compatibility layer steps in |
 | `-Fault`, `-Fault -Throw` | A fault in TradeView's drawing does not harm the game |
-| `-Fault -OutOfStack <where>` | The same when the stack runs out inside TradeView, on the game's own thread and in the sounds. `where` is `drawing`, `messages`, `mouse` or `mousedata` |
+| `-Fault -OutOfStack <where>` | The same when the stack runs out inside TradeView, on the game's own thread and in the sounds. `where` is `drawing`, `messages`, `mouse`, `mousedata` or `keys` (a key typed into a text box) |
 | `-SlowData` | The window can be opened before the data has been read. With `-Brief` every tab is brought up before that, too |
 | `-ShowAll` | `show = all` |
 | `-SaveFaults` | The tabs are there even if every look at the saves fails |
@@ -170,7 +172,7 @@ compares. `make-release.ps1` asks it before it packs anything.
 ```powershell
 .\scripts\run-release-test.ps1             # opens a window, for about two minutes
 .\scripts\run-release-test.ps1 -NoWindow   # without starting the DLL
-.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.0.zip   # the file you are going to upload
+.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.1.zip   # the file you are going to upload
 ```
 
 It needs PowerShell 7. It brings the build up to date, then goes through these:
@@ -235,7 +237,7 @@ They are in `CONTRIBUTING.md`, with the reasons. The short form:
 - In the running game two things can be changed, both in single player: the prices of trade goods, only if the player has set `economy = on`, and the
   waypoints of the game's navigation, only when the player presses the button for it.
 - The plugin writes to its own folder and nowhere else. No network.
-- Only the calls that the game itself makes are hooked. No code is patched, no fixed addresses in `Freelancer.exe`.
+- Only the calls that the game itself makes are hooked, and the message loop of its window, for what is typed into a text box. No code is patched, no fixed addresses in `Freelancer.exe`.
 - What fails is left out, with one line in the log. The game carries on.
 - No file is read on the drawing thread.
 - Tests come first, and what is not known is said to be not known.

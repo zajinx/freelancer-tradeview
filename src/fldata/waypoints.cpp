@@ -52,9 +52,10 @@ WaypointList Only(WaypointList::State state)
 WaypointList FindWaypoints(const Universe& universe, const PatrolMap& places, const WayToFly& way)
 {
     using State = WaypointList::State;
-    if (!Within(way.from, universe.bases.size()) || !Within(way.to, universe.bases.size()))
+    const bool atBase = Within(way.from, universe.bases.size());
+    if ((!atBase && (way.beginAtFrom || !Within(way.fromSystem, universe.systems.size()))) || !Within(way.to, universe.bases.size()))
         return Only(State::NoWay);
-    const int begin = universe.bases[static_cast<size_t>(way.from)].system;
+    const int begin = atBase ? universe.bases[static_cast<size_t>(way.from)].system : way.fromSystem;
     const auto pilotIsIn = [&](int system) { return Within(system, universe.systems.size()) && CreateId(universe.systems[static_cast<size_t>(system)].nickname) == way.in; };
     int at = begin;
     int first = way.in == 0 || pilotIsIn(at) ? 0 : -1;  // of the jumps; a way that comes through the pilot's system twice is not cut short

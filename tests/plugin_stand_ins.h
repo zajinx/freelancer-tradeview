@@ -8,12 +8,17 @@
 
 #include "fldata/index.h"
 #include "fldata/lore.h"
+#include "plugin/data/kept_pick.h"
 
 namespace stand_ins {
 
 std::vector<std::string>& Logged();  // every line since it was last cleared
 // What the readers find as the game's data. Either may be null: not read yet.
 void SetData(const fl::Index* index, const fl::Lore* lore);
+
+// In place of the file with what is picked: what the pages find there (null: not looked for yet), and all they have had written.
+std::shared_ptr<const tv::data::KeptPick>& KeptPick();
+std::vector<tv::data::KeptPick>& PicksStored();
 
 // Whether a logged line begins that way.
 bool LoggedLine(const char* beginning);

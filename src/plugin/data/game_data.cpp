@@ -23,6 +23,7 @@
 #include "fldata/savegame.h"
 #include "fldata/sound.h"
 #include "fldata/waypoints.h"
+#include "kept_pick.h"
 #include "log.h"
 #include "memory.h"
 #include "remember.h"
@@ -811,6 +812,38 @@ void ReadSounds()
     g_sounds.store(set.release());  // kept for the rest of the session
 }
 
+// --- what is picked (kept_pick.h) ----------------------------------------------------------------------
+std::shared_ptr<const KeptPick> g_keptPick;    // what was, when the game was left; under g_scopeLock, as is the next one
+std::shared_ptr<const KeptPick> g_pickToKeep;  // handed over by the window, and not written yet
+
+fs::path KeptPickFile()
+{
+    return fs::path(LogPath()).parent_path() / "picked-route.txt";
+}
+
+void ReadKeptPick()
+{
+    auto pick = std::make_shared<KeptPick>();
+    std::string problem;
+    if (LogPath()[0] != L'\0' && !LoadKeptPick(KeptPickFile(), pick.get(), &problem))
+        Log("data: picked-route.txt is of no use: %s; nothing is picked", problem.c_str());
+    std::shared_ptr<const KeptPick> read = std::move(pick);
+    const std::lock_guard<std::mutex> lock(g_scopeLock);
+    g_keptPick.swap(read);
+}
+
+void WriteKeptPick()
+{
+    std::shared_ptr<const KeptPick> pick;
+    {
+        const std::lock_guard<std::mutex> lock(g_scopeLock);
+        pick.swap(g_pickToKeep);
+    }
+    std::string problem;
+    if (pick != nullptr && LogPath()[0] != L'\0' && !SaveKeptPick(KeptPickFile(), *pick, &problem))
+        Log("data: picked-route.txt: %s; what is picked now is not picked again when the game is next started", problem.c_str());
+}
+
 void BuildCatching()
 {
     try {
@@ -854,6 +887,7 @@ DWORD EndForGood()
 DWORD WINAPI Worker(void*)
 {
     KeepStackForFaults();
+    Guarded(ReadKeptPick, "what was picked");  // before the index is there, and the window with it
     __try {
         BuildCatching();
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -886,6 +920,7 @@ DWORD WINAPI Worker(void*)
             Sleep(kWatchEvery);  // it cannot wait for that: no reason to run round and round
         const bool asked = woken == WAIT_OBJECT_0;
         bool look = asked;
+        Guarded(WriteKeptPick, "what is picked");
         if ((g_cfg.remember || setsPrices) && UntilNextLook(watched, GetTickCount64(), kWatchEvery) == 0) {
             if (g_cfg.remember) {
                 Guarded(WatchTheSaves, "memory");
@@ -958,6 +993,23 @@ std::shared_ptr<const Scope> GetScope()
 {
     const std::lock_guard<std::mutex> lock(g_scopeLock);
     return g_scope;
+}
+
+std::shared_ptr<const KeptPick> GetKeptPick()
+{
+    const std::lock_guard<std::mutex> lock(g_scopeLock);
+    return g_keptPick;
+}
+
+void StoreKeptPick(const KeptPick& pick)
+{
+    std::shared_ptr<const KeptPick> next = std::make_shared<KeptPick>(pick);
+    {
+        const std::lock_guard<std::mutex> lock(g_scopeLock);
+        g_pickToKeep.swap(next);
+    }
+    if (g_wake != nullptr)
+        SetEvent(g_wake);
 }
 
 void LookForNewerSave()

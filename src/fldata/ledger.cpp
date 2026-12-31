@@ -101,6 +101,7 @@ public:
             for (const Lot& lot : lots_[item]) {
                 record.held += lot.units;
                 record.heldCost += lot.unitCost * lot.units;
+                record.heldFree += lot.origin == Ledger::Run::Origin::Bought ? 0 : lot.units;
             }
             ledger_->goods.push_back(record);
         }

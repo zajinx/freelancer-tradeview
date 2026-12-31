@@ -130,6 +130,6 @@ Two things stay behind, and you can delete both:
   before you use it.
 - The folder `%LOCALAPPDATA%\TradeView`. It holds the log file and `computer.db`, the
   [ship's memory](The-Ships-Memory.md), from which the log of your career is made. Keep it if you may install TradeView
-  again. The script says at the end where the folder is. You can also type that name into the address bar of Windows Explorer.
+  again. If a route is picked, a third small file, `picked-route.txt`, holds it. The script says at the end where the folder is. You can also type that name into the address bar of Windows Explorer.
 
 Taking TradeView out is safe at any time. It leaves nothing in your save games.

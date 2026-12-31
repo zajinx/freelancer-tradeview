@@ -18,7 +18,7 @@ half, `1,5` makes no sense.
 
 | Line | Default | Values |
 |---|---|---|
-| `show` | `visited` | `visited`: only the bases you have landed on. `all`: every base in the game. See [First steps](First-Steps.md#only-where-you-have-been) |
+| `show` | `visited` | `visited`: only the bases you have landed on. `all`: every base in the game. On a server set `all`: the server keeps your pilot, so without a single-player save nothing counts as visited. See [First steps](First-Steps.md#only-where-you-have-been) and [Multiplayer](Multiplayer.md) |
 | `hotkey` | `122` | The key that opens and closes the window, as a Windows key number up to 255. 122 is F11, 123 is F12. The buttons of the mouse (1 to 6) and Esc (27) cannot be used. Esc always closes the window |
 | `ui_scale` | `0` | Size of text and controls. 0 takes it from the height of the screen. Otherwise a number from 1 to 3, where 1 is the size for a screen 1080 pixels high |
 | `font` | `game` | `game`: Agency FB, the font of the game's own screens. `system`: Segoe UI from Windows |

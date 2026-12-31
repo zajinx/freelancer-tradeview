@@ -94,6 +94,8 @@ void WalkBriefly(const Run& run)
     CheckPilotAndSounds(run);
     if (run.remember)
         CheckDatabase(run);
+    CheckKeysTheGameTakes();
+    CheckKeysStayInTheBox();
 
     Check(ClickLogged("ui: tab 'Diagnostics'") && WaitForLog("ui: showing tab 'Diagnostics'", 10), "tabs: a click brings up Diagnostics");
     RenderFrames(4);

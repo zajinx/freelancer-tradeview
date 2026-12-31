@@ -121,6 +121,7 @@ The page keeps a list of its own, folded, under **What these numbers rest on**. 
 
 | What it says | What to do |
 |---|---|
-| "No save game was found, so how the factions regard you is not known. This page fills once the game has saved." | Save the game once |
+| "No save game was found, so how the factions regard you is not known. This page fills once the game has saved." | Save the game once. On a server it stays empty |
+| "Multiplayer game: the server keeps your pilot, so how the factions regard you is not known, and this page stays empty." | Nothing: see [Multiplayer](Multiplayer.md) |
 | "Reading the game's rules of reputation..." | Wait a second |
 | "Your save game lists no factions." | See [Troubleshooting](Troubleshooting-and-FAQ.md) |

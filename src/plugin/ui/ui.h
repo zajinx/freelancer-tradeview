@@ -21,7 +21,7 @@ enum Tab { kTabRoutes, kTabStations, kTabItems, kTabMap, kTabReputation, kTabBla
 
 // What the map draws, for telling whether it is still the same.
 struct Drawn {
-    int good = -1, from = -1, to = -1;
+    int good = -1, from = -1, to = -1;  // `from` is -1 for a load that is aboard
     std::vector<int> way, jumps;
 
     bool operator==(const Drawn& other) const
@@ -43,6 +43,9 @@ struct Shared {
     int routeGood = -1;
     int routeFrom = -1;
     int routeTo = -1;
+    // Where the load is aboard already there is no base it is bought at: routeFrom is -1, and this is the system the way begins
+    // in (Universe::systems), the one the pilot is in as of the newest save. Else -1.
+    int routeFromHere = -1;
     // A request to show something on its own page. The tab that owns the page takes the request
     // and sets it back to -1; showTab asks the window to bring a tab up (a Tab value).
     // The systems that route's way out leads through, both ends included, found under the Trade
@@ -63,6 +66,7 @@ struct Shared {
     int showBase = -1;  // Stations: this base's page
     int showSystem = -1;  // Stations: the bases of this system
     int showGood = -1;  // Items: this good's page
+    int showHold = -1;  // Trade Routes: who takes this good, of which the pilot has some aboard
     int showFaction = -1;  // Reputation: this faction (Factions::factions)
     int markSystem = -1;  // Map: this system, until the pointer is on another or the map is left
     int showTab = -1;
@@ -111,6 +115,7 @@ struct Frame {
     ImTextureID mapPicture;      // the picture behind the game's own universe map (square); 0 if there is none
     int tabFrames;               // frames this tab's contents have been drawn since it was last brought up (1 on the first)
     bool diagnostics;            // log what happened and where the controls are, for tests and for reading the log
+    bool multiplayer;            // the running game is one with others, so the pilot of the save is not the one being flown; false also where that is not known
     const fl::Modules* modules;  // which levels of the ship's computer are aboard, and so which pages are off (tabs.h); null: none is
 };
 

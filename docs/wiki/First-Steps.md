@@ -13,8 +13,10 @@ F11 can be changed in the [settings](Settings.md).
 **The game does not stop while the window is open.** Your ship keeps flying and others keep shooting.
 Open it when docked, or somewhere quiet.
 
-While the window is open, the keyboard and the mouse belong to it. The window brings its own pointer.
-When you close it, the game has both back.
+While the window is open, the mouse belongs to it. The window brings its own pointer. When you close it, the game has the mouse back.
+
+**The keyboard belongs to it while you type into a box.** The game then hears nothing of the keys you press, except those with Alt, and F11. When no box has the keyboard, the game's keys do what they always
+do, also with the window open: Backspace folds the panels, and letters drop a mine or use a nanobot. Click into a box before you type. Enter leaves it, and so does a click beside it.
 
 You can move the window by its title bar and make it larger or smaller at its edges. It has a smallest size, at which the pictures of
 all tabs still fit. It goes back to the middle when the screen size changes, and when the game is started again.
@@ -77,7 +79,8 @@ So a new base turns up after you have landed on it *and* the game has saved. The
 again, or when you end the game while you are docked there. By its code it does not save when you land.
 
 If the line says "No save game was found, so nothing counts as visited yet.", the lists are empty. Save the
-game once and look again.
+game once and look again. On a server that does not help, as the server keeps your pilot: [show everything](#showing-everything) there. See
+[Multiplayer](Multiplayer.md).
 
 ### Showing everything
 

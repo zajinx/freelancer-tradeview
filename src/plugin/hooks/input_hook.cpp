@@ -12,6 +12,7 @@
 #include "log.h"
 #include "render/overlay.h"
 #include "stack.h"
+#include "text_keys.h"
 
 // Declared here as the backend's header asks: it keeps <windows.h> out of that header.
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -570,6 +571,10 @@ void ForwardButtonUp(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
         g_buttonHandedOver = false;
 }
 
+// This is about what gets as far as the window. The game's own message loop sees every key before that, and one it makes
+// use of there never comes here: it has acted on it, with our window open or not (see text_keys.h). Only while a text box
+// of ours has the keyboard is a key kept from that loop as well, by the hook further down.
+//
 // A press is kept from the game whole or not at all: what comes of one it never saw (its repeats while the key is held,
 // its release, and its characters, which the game's message loop has already put into the queue when the press gets
 // here) is kept from it as it arrives, whether the window is still open or not. The queue itself is left alone: a
@@ -582,12 +587,21 @@ void ForwardButtonUp(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 // player may send none, or the same one for all of them. The two Shift keys count as one: Windows says nothing when the
 // first of them is let go while the other is down. A release that ends no press known here goes to the game: one too
 // many does nothing there, one too few leaves the ship flying on.
-enum class Press : unsigned char { None, Games, Kept };
+enum class Press : unsigned char {
+    None,
+    Games,
+    Kept,       // from the game's window; its message loop has seen it
+    Unseen,     // kept from the loop as well: it was typed into a text box of ours
+    UnseenYet,  // the same, but the game may have asked Windows about the key meanwhile, and is to be told of its end
+};
 Press g_down[1 << 17];  // the presses whose release is still to come
+bool g_anyUnseen = false;  // there may be Unseen ones among them
 
 enum class Typed : unsigned char { ForGame, ForWindow, ForNobody };
 Typed g_typed[512];               // where the characters of the last press go, by scan code and extended bit
 unsigned char g_bareTyped[256];   // without a scan code: how many characters of kept presses are still to come, by virtual key
+bool g_typedUnseen[512];          // and of those, the ones whose press the message loop has not seen, so it may not see them either
+unsigned char g_bareUnseen[256];
 
 Press& PressOf(WPARAM wParam, LPARAM lParam)
 {
@@ -605,27 +619,44 @@ bool HasScanCode(LPARAM lParam)
     return (lParam & 0x00FF0000) != 0;
 }
 
+size_t ScanCode(LPARAM lParam)  // with the bit for the extended keys
+{
+    return (static_cast<ULONG_PTR>(lParam) >> 16) & 0x1FF;
+}
+
+bool LoopHasNotSeen(Press press)
+{
+    return press == Press::Unseen || press == Press::UnseenYet;
+}
+
 // Whether a message about a key stops here. A fresh press does if the window is open (`mine`), and so does the hotkey's.
 bool KeepsKey(UINT message, WPARAM wParam, LPARAM lParam, bool mine)
 {
     Press& press = PressOf(wParam, lParam);
     if (message == WM_KEYUP || message == WM_SYSKEYUP) {
-        const bool kept = press == Press::Kept;
+        const bool kept = press == Press::Kept || press == Press::Unseen;
         press = Press::None;
         return kept;
     }
     // Alt combinations (Alt+Tab, Alt+F4, Alt+Enter) keep working: WM_SYSKEYDOWN is always the game's.
-    const bool kept = message == WM_KEYDOWN && (mine || (IsRepeat(lParam) && press == Press::Kept));
+    const bool kept = message == WM_KEYDOWN && (mine || (IsRepeat(lParam) && (press == Press::Kept || LoopHasNotSeen(press))));
     if (!kept)
         press = Press::Games;
     else if (!IsRepeat(lParam) && press != Press::Games)
         press = Press::Kept;
 
-    if (HasScanCode(lParam))
-        g_typed[(static_cast<ULONG_PTR>(lParam) >> 16) & 0x1FF] = !kept ? Typed::ForGame : wParam == static_cast<WPARAM>(g_cfg.hotkey) ? Typed::ForNobody : Typed::ForWindow;
-    else if (kept && g_bareTyped[wParam & 0xFF] < 255)
+    if (HasScanCode(lParam)) {
+        g_typed[ScanCode(lParam)] = !kept ? Typed::ForGame : wParam == static_cast<WPARAM>(g_cfg.hotkey) ? Typed::ForNobody : Typed::ForWindow;
+        g_typedUnseen[ScanCode(lParam)] = false;  // the hook says so if it is
+    } else if (kept && g_bareTyped[wParam & 0xFF] < 255) {
         ++g_bareTyped[wParam & 0xFF];
+    }
     return kept;
+}
+
+unsigned KeyThatTypes(WPARAM character, bool unicode)
+{
+    return static_cast<unsigned>(unicode ? VkKeyScanW(static_cast<WCHAR>(character)) : VkKeyScanA(static_cast<CHAR>(character))) & 0xFF;
 }
 
 // Where a character goes that the press of a key made. It carries that key's scan code; if there is none, it is the
@@ -633,12 +664,90 @@ bool KeepsKey(UINT message, WPARAM wParam, LPARAM lParam, bool mine)
 Typed GoesTo(WPARAM character, LPARAM lParam, bool unicode)
 {
     if (HasScanCode(lParam))
-        return g_typed[(static_cast<ULONG_PTR>(lParam) >> 16) & 0x1FF];
-    const unsigned key = static_cast<unsigned>(unicode ? VkKeyScanW(static_cast<WCHAR>(character)) : VkKeyScanA(static_cast<CHAR>(character))) & 0xFF;
+        return g_typed[ScanCode(lParam)];
+    const unsigned key = KeyThatTypes(character, unicode);
     if (g_bareTyped[key] == 0)
         return Typed::ForGame;
     --g_bareTyped[key];
     return key == static_cast<unsigned>(g_cfg.hotkey) ? Typed::ForNobody : Typed::ForWindow;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Keys for a text box that no message told of
+// ---------------------------------------------------------------------------------------------
+TextKeys g_textKeys;  // touched with the window's lock held: messages may arrive on another thread than frames
+
+enum class Use : unsigned char { None, Edits, Types };
+
+// What a text box does with a key. Esc and the hotkey are not among them: they are the window's.
+Use UseOf(unsigned key)
+{
+    if (key == static_cast<unsigned>(g_cfg.hotkey))
+        return Use::None;
+    switch (key) {
+    case VK_BACK: case VK_DELETE: case VK_LEFT: case VK_RIGHT: case VK_HOME: case VK_END: case VK_RETURN: case VK_TAB:
+        return Use::Edits;
+    default:
+        return (key >= '0' && key <= '9') || (key >= 'A' && key <= 'Z') || key == VK_SPACE || (key >= VK_NUMPAD0 && key <= VK_DIVIDE && key != VK_SEPARATOR) ||
+                       (key >= VK_OEM_1 && key <= VK_OEM_3) || (key >= VK_OEM_4 && key <= VK_OEM_8) || key == VK_OEM_102
+                   ? Use::Types
+                   : Use::None;
+    }
+}
+
+void CountPress(unsigned key, bool byMessage)
+{
+    if (key == VK_BACK)
+        ++(byMessage ? g_stats.backspaces : g_stats.backspacesMissed);
+    else if (UseOf(key) == Use::Edits)
+        ++(byMessage ? g_stats.edits : g_stats.editsMissed);
+    else if (UseOf(key) == Use::Types)
+        ++(byMessage ? g_stats.letters : g_stats.lettersMissed);
+}
+
+// Takes note of a key message or a Backspace character on its way to Dear ImGui. False if that press has been handed over
+// already, and the message must not count again.
+bool NoteForTextBox(UINT message, WPARAM wParam, LPARAM lParam)
+{
+    const unsigned key = static_cast<unsigned>(wParam);
+    const unsigned scan = (static_cast<unsigned>(lParam) >> 16) & 0xFF;
+    bool counts = true;
+    overlay::LockUi();
+    const bool wanted = ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantTextInput;
+    if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN) {
+        counts = g_textKeys.WentDown(key, IsRepeat(lParam));
+        if (!counts)
+            ++g_stats.lateMessages;
+        else if (wanted && message == WM_KEYDOWN && !IsRepeat(lParam))
+            CountPress(key, true);
+    } else if (message == WM_KEYUP || message == WM_SYSKEYUP) {
+        g_textKeys.LetGo(key);
+    } else if (message == WM_CHAR && wParam == VK_BACK && !IsRepeat(lParam) && (scan == 0 || scan == MapVirtualKeyA(VK_BACK, MAPVK_VK_TO_VSC))) {
+        // (Ctrl+H makes the same character, with the scan code of its H.)
+        if (g_textKeys.Typed(VK_BACK) && wanted)
+            ++g_stats.bareBackspaces;
+    }
+    overlay::UnlockUi();
+    return counts;
+}
+
+// The rest of such a message, for the ones that did not come.
+LPARAM KeyDownBits(unsigned key) { return static_cast<LPARAM>(MapVirtualKeyA(key, MAPVK_VK_TO_VSC)) << 16 | 1; }
+LPARAM KeyUpBits(unsigned key) { return KeyDownBits(key) | static_cast<LPARAM>(0xC0000000u); }
+
+// The character a key types with what is held and locked in that table of keys, as the message that did not come would have
+// had it. Nothing for one with Ctrl, nor for a key that only puts an accent on the next.
+void AddCharacter(ImGuiIO& io, unsigned key, const BYTE (&table)[256])
+{
+    const HKL layout = GetKeyboardLayout(0);
+    if ((MapVirtualKeyExA(key, MAPVK_VK_TO_CHAR, layout) & 0x80000000u) != 0)
+        return;
+    WCHAR typed[8] = {};
+    const UINT leaveTheAccentsAlone = 4;  // the keyboard keeps what it has pending (Windows 10 1607 and later)
+    const int count = ToUnicodeEx(key, MapVirtualKeyExA(key, MAPVK_VK_TO_VSC, layout), table, typed, static_cast<int>(sizeof(typed) / sizeof(typed[0])), leaveTheAccentsAlone, layout);
+    for (int i = 0; i < count; ++i)
+        if (typed[i] >= L' ' && typed[i] != 0x7F)
+            io.AddInputCharacterUTF16(typed[i]);
 }
 
 void HotkeyPressed()
@@ -682,11 +791,19 @@ bool HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, bool
     if (message == WM_SETFOCUS) {
         // What was let go meanwhile was let go elsewhere. What the game has down stays noted: its release is the game's.
         for (Press& press : g_down) {
-            if (press == Press::Kept)
+            if (press != Press::Games)
                 press = Press::None;
         }
+        g_anyUnseen = false;
         ZeroMemory(g_typed, sizeof(g_typed));
         ZeroMemory(g_bareTyped, sizeof(g_bareTyped));
+        ZeroMemory(g_typedUnseen, sizeof(g_typedUnseen));
+        ZeroMemory(g_bareUnseen, sizeof(g_bareUnseen));
+    }
+    if (message == WM_SETFOCUS || message == WM_KILLFOCUS) {
+        overlay::LockUi();
+        g_textKeys.Forget();  // what is down on the way out or in was pressed for another window
+        overlay::UnlockUi();
     }
     if (message == WM_SETFOCUS || message == WM_KILLFOCUS || message == WM_INPUTLANGCHANGE) {
         Forward(window, message, wParam, lParam);
@@ -720,12 +837,16 @@ bool HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, bool
             overlay::SetOpen(false);
             return true;
         }
-        Forward(window, message, wParam, lParam);
+        if (NoteForTextBox(message, wParam, lParam))
+            Forward(window, message, wParam, lParam);
+        else if (HasScanCode(lParam))
+            g_typed[ScanCode(lParam)] = Typed::ForNobody;  // nor may its character
         return kept;
     case WM_KEYUP:
     case WM_SYSKEYDOWN:
     case WM_SYSKEYUP:
     case WM_CHAR:
+        NoteForTextBox(message, wParam, lParam);
         Forward(window, message, wParam, lParam);
         return kept;
     case WM_DEADCHAR:
@@ -773,6 +894,146 @@ bool GuardedHandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lPara
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Keys typed into a text box, before the game's message loop sees them
+// ---------------------------------------------------------------------------------------------
+// A WH_GETMESSAGE hook on the thread of the game's window, and on no other. Windows calls it with each message the thread is
+// about to be given. The game's loop looks at the queue first, without taking anything from it, and then takes the message:
+// both come by here, and only the second counts. What belongs to a text box of ours goes to Dear ImGui from here, by the same
+// way as from the window procedure, and the loop is given an empty message in its place.
+//
+// It is set when a text box first has the keyboard, and stays. While none has it, everything passes as it is but the rest
+// of a press that was kept from the loop. If Windows refuses the hook, the box has its keys from the table of keys, as text_keys.h
+// says, and the game acts on them too.
+HHOOK g_keyHook = nullptr;
+bool g_keyHookTried = false;
+
+bool TextBoxHasTheKeyboard()
+{
+    if (!overlay::IsOpen())
+        return false;
+    overlay::LockUi();
+    const bool has = ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantTextInput;
+    overlay::UnlockUi();
+    return has;
+}
+
+// The game is about to be told that a key was let go. It may then ask Windows which others are down (it does for the
+// strafing keys), hear of one that is being typed here, and act on it until it is told of the end of that. So it will be.
+void GameMayAskForTheOthers()
+{
+    if (!g_anyUnseen)
+        return;
+    g_anyUnseen = false;
+    for (Press& press : g_down) {
+        if (press == Press::Unseen)
+            press = Press::UnseenYet;
+    }
+}
+
+// Whether the message loop is given nothing in place of this message, which has then been dealt with.
+bool KeepFromTheLoop(const MSG& msg)
+{
+    if (!overlay::IsReady())
+        return false;
+    const bool unicode = IsWindowUnicode(msg.hwnd) != FALSE;
+    const bool character = msg.message == WM_CHAR || msg.message == WM_DEADCHAR;
+    Press ofNoKey = Press::None;
+    Press& press = character ? ofNoKey : PressOf(msg.wParam, msg.lParam);
+    const bool hotkey = (character ? KeyThatTypes(msg.wParam, unicode) : msg.wParam) == static_cast<WPARAM>(g_cfg.hotkey);
+
+    switch (msg.message) {
+    case WM_SYSKEYDOWN:  // with Alt a key is always the game's
+        if (LoopHasNotSeen(press))
+            press = Press::Games;
+        return false;
+    case WM_KEYDOWN:
+        if (hotkey || !(TextBoxHasTheKeyboard() || (IsRepeat(msg.lParam) && LoopHasNotSeen(press))))
+            return false;
+        break;
+    case WM_KEYUP:
+    case WM_SYSKEYUP:
+        if (press != Press::Unseen) {
+            if (!hotkey)
+                GameMayAskForTheOthers();
+            return false;
+        }
+        break;
+    case WM_CHAR:
+    case WM_DEADCHAR: {
+        const bool scanned = HasScanCode(msg.lParam);
+        unsigned char& bare = g_bareUnseen[KeyThatTypes(msg.wParam, unicode)];
+        const bool unseen = scanned ? g_typedUnseen[ScanCode(msg.lParam)] : bare > 0;
+        if (!unseen && ((scanned ? g_typed[ScanCode(msg.lParam)] == Typed::ForNobody : hotkey) || !TextBoxHasTheKeyboard()))
+            return false;
+        if (unseen && !scanned)
+            --bare;
+        break;
+    }
+    default:
+        return false;
+    }
+
+    if (g_cfg.testFaultStack == 5 && msg.message == WM_KEYDOWN && msg.wParam == 'V')
+        RunOutOfStack("a key typed into a text box");
+
+    LRESULT unused = 0;
+    HandleMessage(msg.hwnd, msg.message, msg.wParam, msg.lParam, unicode, &unused);
+    if (msg.message != WM_KEYDOWN)
+        return true;
+    if (!IsRepeat(msg.lParam)) {
+        ++g_stats.keptFromGame;
+        if (press == Press::Kept) {
+            press = Press::Unseen;
+            g_anyUnseen = true;
+        }
+    }
+    if (HasScanCode(msg.lParam))
+        g_typedUnseen[ScanCode(msg.lParam)] = true;
+    else if (g_bareUnseen[msg.wParam & 0xFF] < 255)
+        ++g_bareUnseen[msg.wParam & 0xFF];
+    TranslateMessage(&msg);  // the loop would have: puts the character into the queue, from where it comes by here
+    return true;
+}
+
+bool GuardedKeepFromTheLoop(const MSG& msg)
+{
+    __try {
+        return KeepFromTheLoop(msg);
+    } __except (CrashFilter(GetExceptionCode())) {
+        TidyStack(GetExceptionCode());
+        overlay::OnCaught(GetExceptionCode());
+        return false;
+    }
+}
+
+LRESULT CALLBACK MessageTaken(int code, WPARAM wParam, LPARAM lParam)
+{
+    // Whoever else has such a hook here hears what it always has.
+    const LRESULT result = CallNextHookEx(nullptr, code, wParam, lParam);
+    if (code != HC_ACTION || (wParam & PM_REMOVE) == 0)
+        return result;
+    MSG* const msg = reinterpret_cast<MSG*>(lParam);
+    if (msg->message >= WM_KEYFIRST && msg->message <= WM_KEYLAST && msg->hwnd != nullptr && msg->hwnd == g_window && !overlay::IsDisabled() &&
+        GuardedKeepFromTheLoop(*msg))
+        msg->message = WM_NULL;
+    return result;
+}
+
+void SetKeyHook()
+{
+    if (g_keyHookTried || g_window == nullptr)
+        return;
+    g_keyHookTried = true;
+    const DWORD thread = GetWindowThreadProcessId(g_window, nullptr);
+    if (thread != 0)
+        g_keyHook = IsWindowUnicode(g_window) ? SetWindowsHookExW(WH_GETMESSAGE, &MessageTaken, nullptr, thread) : SetWindowsHookExA(WH_GETMESSAGE, &MessageTaken, nullptr, thread);
+    if (g_keyHook != nullptr)
+        Log("hook: what is typed into a text box is kept from the game from here on (WH_GETMESSAGE, on thread %lu alone)", thread);
+    else
+        Log("hook: Windows refused a WH_GETMESSAGE hook on thread %lu (error %lu): a key typed into a text box acts in the game as well", thread, GetLastError());
+}
+
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 {
     Subclass* entry = FindSubclass(window);
@@ -786,8 +1047,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
     if (message == WM_NCDESTROY) {
         // Last message this window will ever get: forget it, then let it finish.
         *entry = Subclass();
-        if (g_window == window)
+        if (g_window == window) {
+            RemoveKeyHook();
             g_window = nullptr;
+        }
     } else if (!overlay::IsDisabled()) {
         LRESULT result = 0;
         if (GuardedHandleMessage(window, message, wParam, lParam, unicode, &result))
@@ -819,10 +1082,21 @@ void OnWindowChanged(HWND window)
 {
     if (window == g_window)
         return;
+    RemoveKeyHook();
     if (g_window != nullptr)
         UnsubclassWindow(g_window);
     g_window = window;
     SubclassWindow(window);
+}
+
+void RemoveKeyHook()
+{
+    if (g_keyHook == nullptr)
+        return;
+    UnhookWindowsHookEx(g_keyHook);
+    g_keyHook = nullptr;
+    g_keyHookTried = false;  // the next text box may have it again
+    Log("hook: the one for keys typed into a text box is taken out");
 }
 
 void OnFrame()
@@ -847,6 +1121,7 @@ void OnOverlayOpenChanged(bool open)
 {
     if (!g_lockReady)
         return;
+    g_textKeys.Forget();
     {
         Locked lock;
         g_pendingX = g_pendingY = g_pendingWheel = 0;
@@ -908,6 +1183,42 @@ void FeedMouse(ImGuiIO& io, float width, float height)
         io.AddMouseButtonEvent(events[i].button, events[i].down);
     if (wheel != 0)
         io.AddMouseWheelEvent(0.0f, static_cast<float>(wheel) / static_cast<float>(WHEEL_DELTA));
+}
+
+void FeedKeys(ImGuiIO& io)
+{
+    if (io.WantTextInput)
+        SetKeyHook();
+
+    // The table is the thread's own. Windows writes into it as this thread takes a key message from its queue, so by now every
+    // press it shows has had its message, and what did not reach the window will not come. (GetAsyncKeyState, which the
+    // hotkey is looked up with, is ahead of the messages, and tells of keys pressed in other programs too.)
+    BYTE table[256] = {};
+    if (!io.WantTextInput || g_window == nullptr || GetCurrentThreadId() != g_stats.windowThread || !GetKeyboardState(table)) {
+        for (unsigned key = 1; key < 256; ++key)
+            if (g_textKeys.Leave(key))
+                ImGui_ImplWin32_WndProcHandler(g_window, WM_KEYUP, key, KeyUpBits(key));
+        return;
+    }
+    const auto down = [&](int key) { return (table[key] & 0x80) != 0; };
+    const bool alt = down(VK_MENU) && !down(VK_CONTROL);  // both together are AltGr, which types
+    for (unsigned key = 1; key < 256; ++key) {
+        const Use use = UseOf(key);
+        if (use == Use::None)
+            continue;
+        const TextKeys::Tell tell = g_textKeys.Look(key, down(static_cast<int>(key)));
+        if (tell == TextKeys::Tell::Nothing)
+            continue;
+        // To Dear ImGui's backend it goes as the message that did not come. The game is told nothing.
+        if (tell != TextKeys::Tell::Release && !alt) {
+            CountPress(key, false);
+            ImGui_ImplWin32_WndProcHandler(g_window, WM_KEYDOWN, key, KeyDownBits(key));
+            if (use == Use::Types)
+                AddCharacter(io, key, table);
+        }
+        if (tell != TextKeys::Tell::Press)
+            ImGui_ImplWin32_WndProcHandler(g_window, WM_KEYUP, key, KeyUpBits(key));
+    }
 }
 
 const char* MouseSourceName()

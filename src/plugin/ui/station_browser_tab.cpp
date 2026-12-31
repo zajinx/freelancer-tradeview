@@ -764,8 +764,7 @@ void DrawStations(const Frame& frame)
     ImGui::BeginChild("which", ImVec2(270.0f * u, 0.0f), ImGuiChildFlags_Borders);
     if (SystemCombo("##system", index, &s.system, "All systems", -1.0f, frame.known))
         s.listStale = true;
-    ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::InputTextWithHint("##filter", "Filter by name", s.filter, sizeof(s.filter)))
+    if (FilterBox(frame, "filter", s.filter, sizeof(s.filter)))
         s.listStale = true;
     if (frame.diagnostics && frame.tabFrames == 3)
         LogCentre("ui: station filter box");

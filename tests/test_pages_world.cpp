@@ -438,3 +438,35 @@ TEST(page_lists_tell_only_of_what_can_be_pressed)
     look(ui::DrawItems, {"ui: seller '", "ui: buyer '"}, Mini().goods.FindGood("commodity_gold"), -1);
     look(ui::DrawTradeRoutes, {"ui: route row ", "ui: picked row"}, -1, -1);
 }
+
+// The boxes to type a name into: while there is something in one, a cross at its end empties it and leaves the keyboard there.
+TEST(page_the_boxes_for_a_name_can_be_emptied)
+{
+    const Player player = Now("log-last.fl");
+    const struct { void (*page)(const ui::Frame&); const char* box; const char* list; } pages[] = {
+        {ui::DrawItems, "ui: item search box", "ui: items: "},
+        {ui::DrawStations, "ui: station filter box", "ui: stations: "},
+        {ui::DrawReputation, "ui: reputation: filter box", "ui: reputation: list: "},
+    };
+    for (const auto& one : pages) {
+        Window window(one.page, 1000.0f, 600.0f);
+        window.frame.pilot = &player.pilot;
+        window.Draw();
+        const std::string all = Said(one.list);
+        CHECK_EQ(Said("ui: cross that empties the box"), std::string("(no such line)"));
+        CHECK(window.Click(one.box));
+        ImGui::GetIO().AddInputCharactersUTF8("gol");
+        window.Draw();
+        const std::string some = Said(one.list);
+        CHECK(some != all && Has(some, "'gol'"));
+        CHECK(ImGui::GetIO().WantTextInput);
+        CHECK(window.Click("ui: cross that empties the box"));
+        CHECK_EQ(Said(one.list), all);
+        CHECK(ImGui::GetIO().WantTextInput);
+        ImGui::GetIO().AddInputCharactersUTF8("a");
+        window.Draw();
+        CHECK(Has(Said(one.list), "'a'"));
+        CHECK(window.Click("ui: cross that empties the box"));  // what is in a box outlives the test
+        CHECK_EQ(Said(one.list), all);
+    }
+}

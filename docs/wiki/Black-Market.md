@@ -87,7 +87,8 @@ A run opens on the way it is judged by. Click another to choose it. What stands 
 **Show on map**, at the foot of the page, draws the chosen way on the [Map](Map.md). It stays there until you pick something else to
 show: another run here, or a route in [Trade Routes](Trade-Routes.md). While this run is on the map the button reads **Remove from
 map**, and takes it off, with any [waypoints](Map.md#waypoints-in-the-game) set in the game for it. **Clear** on the
-Map does that too, and lets go of the route picked in Trade Routes as well.
+Map does that too, and lets go of the route picked in Trade Routes as well. A run that is on the map is there again when you
+start the game the next time, by the same way.
 
 ### The way
 
@@ -183,7 +184,8 @@ It does not say how long a way takes.
 | What it says | What to do |
 |---|---|
 | "No base you have been to trades in anything the law scans for." | Explore. With `show = all` it looks at every base |
-| "No save game was found, so nothing counts as visited yet." | Save the game once |
+| "No save game was found, so nothing counts as visited yet." | Save the game once. On a server set `show = all` |
+| "Multiplayer game: the server keeps your pilot, so nothing counts as visited." | Set `show = all`. See [Multiplayer](Multiplayer.md) |
 | "Where the patrols fly is still being read." | Wait a second |
 | "You have no credits to buy a load with." | Earn some first |
 | "Your ... credits do not buy any of it." | Earn some more: they do not pay for one unit |

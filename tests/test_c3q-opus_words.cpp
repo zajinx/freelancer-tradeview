@@ -25,6 +25,7 @@ using tv::data::History;
 
 const std::string kNoSave = "No save game was found, so nothing counts as visited yet.";
 const std::string kEverything = " To see everything instead, set show = all in TradeView.ini.";
+const std::string kOnAServer = " In multiplayer the server keeps your pilot and no save comes: ";  // test_multiplayer.cpp has the rest
 
 int Base(const char* nickname) { return Mini().universe.FindBase(nickname); }
 
@@ -124,7 +125,7 @@ TEST(c3q_opus_without_a_save_every_page_says_the_same)
             window.frame.history = &none;
         return Flat(window.Draw());
     };
-    CHECK(Has(page(ui::DrawTradeRoutes), kNoSave + " A route needs two bases you have landed on." + kEverything));
+    CHECK(Has(page(ui::DrawTradeRoutes), kNoSave + " A route needs two bases you have landed on." + kOnAServer));
     CHECK(Has(page(ui::DrawStations), kNoSave + " The bases you land on are listed here once the game has saved."));
     CHECK(Has(page(ui::DrawItems), kNoSave + " What the bases you land on trade is listed here once the game has saved."));
     page(ui::DrawMap);

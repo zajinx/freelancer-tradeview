@@ -21,8 +21,8 @@
 
     -OutOfStack <where>
                     With -Fault: the fault is the stack running out, in the drawing, at a message to the
-                    game's window (messages), or as the game reads its mouse (mouse: polled, mousedata:
-                    buffered); and twice on the thread that plays the sounds.
+                    game's window (messages), as the game reads its mouse (mouse: polled, mousedata: buffered),
+                    or at a key typed into a text box (keys); and twice on the thread that plays the sounds.
 
     -DataDir <dir>  Show a real install's data in the trade tabs instead of the hand-made
                     install the test normally uses. The plugin is told (test_exe_dir in its ini)
@@ -132,7 +132,7 @@ param(
     # With -Fault: the fault is a C++ exception and not an access violation.
     [switch]$Throw,
     # With -Fault: the fault is the stack running out, and where.
-    [ValidateSet('drawing', 'messages', 'mouse', 'mousedata')]
+    [ValidateSet('drawing', 'messages', 'mouse', 'mousedata', 'keys')]
     [string]$OutOfStack,
     # Fill the trade tabs from this install's data files (read only) instead of the test fixture.
     [string]$DataDir,
@@ -253,7 +253,7 @@ Set-IniKey 'test_sound_silent' '1'
 if ($Fault -and $OutOfStack -in '', 'drawing') { Set-IniKey 'test_fault_frame' '3' }
 $outOfStackNumber = 0
 if ($OutOfStack) {
-    $outOfStackNumber = 1 + [array]::IndexOf(@('drawing', 'messages', 'mouse', 'mousedata'), $OutOfStack.ToLower())
+    $outOfStackNumber = 1 + [array]::IndexOf(@('drawing', 'messages', 'mouse', 'mousedata', 'keys'), $OutOfStack.ToLower())
     Set-IniKey 'test_fault_stack' "$outOfStackNumber"
 }
 if ($Throw) { Set-IniKey 'test_fault_throw' '1' }
@@ -262,6 +262,9 @@ if ($SlowData) { Set-IniKey 'test_data_delay_ms' $(if ($Brief) { '4000' } else {
 # With a note after the word here and below, as players write them: it has to count all the same.
 Set-IniKey 'show' $(if ($everything) { 'all ; the whole universe' } else { 'visited ; what the pilot knows' })
 if (-not $Fault) { Set-IniKey 'diagnostics_tab' '1' }
+# An install given with -DataDir may have the modules pack in it, and its pilot no computer: every page the
+# walk goes through would then be locked. What a locked page does is -Locked's to show, with made-up data.
+if ($DataDir -and -not $Locked) { Set-IniKey 'modules' 'all' }
 if ($PlainLook) {
     Set-IniKey 'font' "system ; Windows' own"
     Set-IniKey 'fade_ms' '0'
@@ -391,6 +394,7 @@ New-Item -ItemType Directory -Force $outDir | Out-Null
 # each other's log, and the log of the real game is left alone.
 # What an earlier run of the same kind remembered would be in this one's history: gone with it.
 Remove-Item (Join-Path (Split-Path -Parent $runDir) 'appdata\TradeView\computer.db*') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path (Split-Path -Parent $runDir) 'appdata\TradeView\picked-route.txt*') -Force -ErrorAction SilentlyContinue  # and what was picked in it
 $localBefore = $env:LOCALAPPDATA
 $env:LOCALAPPDATA = Join-Path (Split-Path -Parent $runDir) 'appdata'
 New-Item -ItemType Directory -Force $env:LOCALAPPDATA | Out-Null

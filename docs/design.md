@@ -1,6 +1,6 @@
 # TradeView for Freelancer: HD Edition — design
 
-Last brought up to date: 2026-12-30, for version 0.6.0 (not released).
+Last brought up to date: 2026-12-30, for version 0.6.1 (not released; 0.6.0 is).
 
 | Version | What it brought | State |
 |---|---|---|
@@ -118,6 +118,9 @@ time it imported only `KERNEL32.dll` and `USER32.dll`) next to `dist\TradeView.i
   Shift keys count as one: Windows says nothing when the first is let go while the other is down.
   Alt combinations pass through, the hotkey with Alt too, press and release. Otherwise the hotkey
   never reaches the game. It is also polled once per frame in case its message never arrives.
+  All this is about keys that get as far as the window. The game's message loop shows it every key first, and one the game makes use of never does.
+  Only what is typed into a text box of ours is kept from that loop as well:
+  see [Keys the game takes for itself](#keys-the-game-takes-for-itself).
 - **Characters.** The game's message loop turns a key press into a `WM_CHAR` before the press
   itself is dispatched, so a press we keep (the hotkey, the Esc that closes the window) leaves a
   character message waiting in the queue. It is kept from the game when it arrives, because it
@@ -137,7 +140,7 @@ time it imported only `KERNEL32.dll` and `USER32.dll`) next to `dist\TradeView.i
   log only after the stack has been unwound, because one line there needs nearly all that is left.
   That was enough on plain Direct3D 8. With copies of the install's DxWrapper and ReShade files the
   test program still ended before any guard was reached [M]. **So there is one thing that TradeView
-  sets for the game's own thread:** at the first frame it asks Windows once to keep 32 KB of the
+  sets for the stack of the game's own thread:** at the first frame it asks Windows once to keep 32 KB of the
   thread's stack in reserve (`SetThreadStackGuarantee`, in `KeepRoomForTheEnd`). It does the same on
   its thread for the sounds, and keeps 64 KB on its reading thread. This changes no file, none of the
   game's data and nothing the player can see. The game's thread has 1 MB of stack; if the game itself
@@ -202,7 +205,7 @@ the plugin's log shows.
 | Size | Scale 1.48, Segoe UI at 24 px on the 1600-line back buffer |
 | Scenes per frame; is the scene closed at `Present`? | One `BeginScene`/`EndScene` pair per frame in all 4,907 frames. Our own `BeginScene` just before `Present` succeeded, so the game had closed its scene |
 | Which read drives the pointer | DirectInput, chosen once. The game makes one polled and one buffered read per frame; six clicks on the test button arrived through them |
-| Does the game read a DirectInput keyboard? | No (0 reads). Keys come as window messages, and `WM_CHAR` is produced |
+| Does the game read a DirectInput keyboard? | No (0 reads). Keys come as window messages, and `WM_CHAR` is produced, except for keys the game makes use of itself ([0.6.1](#keys-the-game-takes-for-itself)) |
 | Does the hotkey's message always arrive first? | No. On the second press the once-per-frame poll saw F11 before the message did. Both paths are needed, and the press is counted once |
 | Clip rectangles, state blocks, render target | 0 refused, 0 failed, the back buffer was always the selected target, over 1,178 drawn frames |
 | Device references under the real DxWrapper | The overlay holds 1 (its own). At exit: "count 2, of which the overlay holds 1", released, device destroyed |
@@ -437,8 +440,8 @@ nothing to save there, and "everything" stays one ini line away.
 Limits: the list follows the game's saves, so a base landed on appears after the game next
 saves. That is when the pilot leaves the base again, by the game's code and in the flight with 0.5.0. The newest save is taken to be the
 game being played; loading an older save does not change the list until the game writes one. In
-multiplayer, or with no save at all, nothing counts as visited and the window says so, naming `show =
-all`. (The locked gates of the player's own game were not used in 0.3.0; since 0.4.0 they are.)
+multiplayer without a single-player save, or with no save at all, nothing counts as visited and the window says so, naming `show =
+all`. (What it says in multiplayer since 0.6.1 is [further down](#a-pilot-on-a-server).) (The locked gates of the player's own game were not used in 0.3.0; since 0.4.0 they are.)
 
 ### Pictures
 
@@ -1096,7 +1099,7 @@ The DLL grew from 1.6 to 2.6 MB with SQLite, and is 3.4 MB with everything. It i
   nothing about it has no line. Neither has a row that is only picked where it stands.
 - **One route on the Map at a time:** the pick of Trade Routes or a run of Black Market (`Shared::routeOwner`). If the run is no longer
   possible, the pick comes back. If the player takes the run off the map, it does not: the owner is then `Shared::kNobody`, and only
-  a press puts something there again. "Clear" on the Map (`ui::ClearTheMap`) lets go of the pick as well. None of this is kept on disk.
+  a press puts something there again. "Clear" on the Map (`ui::ClearTheMap`) lets go of the pick as well. What is picked is kept on disk since 0.6.1: see [below](#what-is-picked-stays-picked).
 - **A smallest size:** 548 x 300, times the scale, and never more than the screen has room for. There the bar still has all its pictures and
   the open page's name.
 - **In a narrow window** nothing is squeezed until a name or a number breaks. Trade Routes and Reputation leave columns out. The tables of
@@ -1552,6 +1555,91 @@ the names and descriptions of the modules and no code. What proves that it is wh
 that script once more and compares it byte for byte. The linker's `/BREPRO` keeps the time out of it. With other versions of `rc.exe` or `link.exe` the bytes could
 differ. Then the check fails and the pack has to be made again, which is the right way round.
 
+## What is aboard, and what stays picked: 0.6.1 (2026-12-30)
+
+From a player's evening with 0.6.0: they loaded a game after a restart, with a load aboard that they had bought for a route. The route was gone, and
+Trade Routes had nothing to say about that load, because it lists only what can be bought.
+
+### What is in the hold
+
+- **`fl::SellTheHold`** (`fldata/holdsales`) works it out: for every commodity aboard, each base that has it on its list, from the pilot's system. A base counts by the
+  rules the routes go by: known, a ship can land, not closed by the story, not hostile, and the jumps under the page's settings. Only commodities
+  with a volume count. Equipment is for the ship, and the levels of the ship's computer are equipment.
+- **On the page it stands above the list,** at most four lines high, and only if something is aboard. "All" puts the list of buyers in the place of the routes, so
+  there are never three tables at once.
+- **A load that is picked is a route without a buying base** (`Leg::buyBase` is -1, `Shared::routeFromHere` is the system it begins in). So the strip, the scans on the way,
+  the Map and the waypoints are the ones the routes have. With every newer save the way begins where the pilot is by then, and the units are what is aboard.
+  Once nothing of it is aboard, or the base no longer takes it, the pick is let go of.
+- **What was paid** is said only if the ledger knows it for all that is aboard (`fl::PaidForLoad`, `GoodRecord::heldFree`), and then with "about". Otherwise the strip says that
+  it is not known. The block itself has no profit in it.
+
+### What is picked stays picked
+
+- **The file** is `picked-route.txt` beside the log (`data/kept_pick`): a few lines of text with the nicknames of the good and the bases, never the numbers of an index,
+  which are others after a mod has been installed. It is written to `picked-route.txt.new` first and then put in place. It is there only while something is picked.
+- **What is kept is what owns the Map** (`Shared::routeOwner`): the pick of Trade Routes, or a run of Black Market with its way. If the player has emptied the Map, nothing is.
+- **The data thread reads and writes it,** each time through `Guarded`. The drawing thread compares what is picked with what it has handed over last, once a frame
+  (`ui/kept_route`), and hands over a finished value. A file that cannot be read or written is one line in the log and no more.
+- **It is picked again once,** in the first frame with an index and a save, by the rules that decide whether a pick stays (`StillOne`, `sm::FindRun`). If those say no, or
+  its page is off for want of a level of the ship's computer, it is let go of, with one line in the log, and the file is deleted.
+- **It belongs to a pilot, by the name in the save.** With another name the file stays as it is and waits, until that pilot's save is the newest or
+  something else is picked. A name is all there is to go by: a save has no number of its career, and most single-player pilots are called Trent. Between two careers of the same name the
+  known places decide.
+- **Waypoints are not set again.** They are the game's, and only a press sets them.
+
+### A pilot on a server
+
+A player reported from a server that the window says "No save game was found". True, and no help: that pilot is never saved here. Worse is the case nobody reported. With a single-player save on
+the disk the window shows its pilot on a server too, with credits, hold and standings that look current.
+
+- **Whether it is a multiplayer game is asked of the game** (`live/multiplayer`): `SinglePlayer()` in `common.dll`, found by its name, guarded, on the drawing thread. It reads one byte. The game's exe is linked against that DLL, so it is
+  there on a server as well, which is not known of `Server.dll`. It is asked four times a second while the window is open, and not at all while it is closed. One line in the log says when the answer changes.
+- **"No" and "not known" are the same to the window.** So the words without a save name both reasons, a game that has not saved yet and a server, and hold either way. With "yes" they say it outright, and nobody is told to save.
+- **With a save the line at the top turns amber** and begins with "Multiplayer game, but this is your single-player pilot". The pages go on showing that pilot. Emptying them was considered and left: a player may want to look something up
+  in their own career, and what `show = visited` lists is still right about the places.
+- **The button for waypoints** looks for a pilot in `Server.dll` and would say "No pilot is in the game." where that is not loaded. In a multiplayer game it says "Only in a single-player game."
+- **Not done:** reading the pilot on the server. The functions the plugin knows ask the server's side of a single-player game, in the same process. What the client knows of its own pilot was not looked into.
+- **Tested** in `tests/test_multiplayer.cpp` and `tests/test_fit.cpp`, against a stand-in for `common.dll`. On a copy of the game the plugin's log had "not a single-player game" in the list of servers, on 2026-12-29, by the same function. **On a real server
+  none of it has been seen.**
+
+### Keys the game takes for itself
+
+A player's report from 0.6.0: a name typed into a search box is hard to correct, and Backspace does nothing. Their log showed letters missing too: "engine" came out as
+"egie".
+
+- **The cause, read in `Freelancer.exe`:** every message loop shows a key message to the game's own key handler first. If the game makes use of the key, the message is neither turned into a
+  character nor passed to the window. So the plugin never hears of that press, **and the game acts on it, with our window open or not.** Backspace folds the panels in flight, N
+  shows the last objective. The evidence is in `references.md`, under "Keys and the game's message loop".
+- **The cure (`hooks/text_keys`, `input::FeedKeys`):** while a text box of ours has the keyboard, the thread's own table of keys (`GetKeyboardState`) is looked at once a frame. A key that
+  is down there without a message having said so is handed to Dear ImGui's backend, with the character it types. This gives the box its keys, but the game acts on them too.
+- **Why that table and not `GetAsyncKeyState`:** Windows writes into it as the loop takes the message out of the queue. By the time a frame is drawn, a press it shows has had its message
+  or never will, so nothing has to be waited for. It also knows nothing of keys pressed in other programs. It needs frames and messages on one thread, as they are here;
+  otherwise nothing is done.
+- **Once each.** `TextKeys` keeps, for every key, whether a message or the table told of the press. A message that comes late does not count again. A Backspace character without its key
+  counts as a press. A key held while the box loses the keyboard is let go of for Dear ImGui, as its release may never come.
+- **The log counts them,** once at each closing of the window: `measure (closed): keys for a text box: ...`, those by message and those without.
+- **What it does not do:** two such keys that go down within one frame arrive in the order of their numbers, not of the presses. If the game keeps both ends of a tap shorter than a frame, that tap is lost.
+  A held letter that the game keeps is typed once and not repeated.
+- **What is typed into a box is kept from the game (`MessageTaken`, `KeepFromTheLoop` in `hooks/input_hook.cpp`).** The player allowed a hook for it on 2026-12-31: one `WH_GETMESSAGE` hook,
+  on the thread of the game's window alone. Windows calls it with each message that thread is about to be given. A key message for a box of ours goes to Dear ImGui from there, by the same
+  code as from the window procedure, and the game's loop is given an empty message (`WM_NULL`) in its place. The loop peeks at the queue without taking anything (`PM_NOREMOVE`) and then takes the
+  message; the hook acts on the second only. `TranslateMessage` is called in the loop's stead, so the layout and its accents work as ever.
+  - **When it is there:** it is set the first time a text box has the keyboard, and stays, because setting and removing it at each change would leave gaps. While no box has the keyboard, it passes
+    everything on untouched, but for the rest of a press that was typed into a box. It is removed when the overlay switches itself off after a fault and when the game lets go of its device.
+  - **If Windows refuses it,** one line in the log says so, and the table of keys gives the box its keys, as above.
+  - **What is kept:** presses, repeats, characters and releases of keys typed while a box has the keyboard. A press that was kept is kept to its end, also when the box is left or the window closes
+    before the key is let go. One the game saw go down is let go for it, whoever has the keyboard by then. Not the hotkey, not Alt with a key, no mouse.
+  - **One exception, for the strafing keys:** when the game is told that one of them was let go, it asks Windows whether another is down, and strafes on that way until it is told of the end
+    of that one. A typed D would be such a key. So if the game is told of the end of one key while another is down in a box, it is told of the end of that one too. By the code, a release
+    without a press only makes it ask again.
+  - **Other listeners** in the same row of hooks are called first and hear what they always have. What looks at the message after the loop has it, as ReShade does, sees an empty one: its
+    Home key does nothing while you type.
+  - **What it cannot do:** the state of Shift, Ctrl and Alt stays Windows' own, and the game reads it. Keys count as typed from the frame after the click into the box.
+- **The log says how many** at the end of the same line: `; kept from the game N`.
+- **A cross at the end of the three boxes for a name** (`FilterBox`) empties them and leaves the keyboard in the box.
+- **Tested** in `tests/test_text_keys.cpp`, and in the window test, whose loop peeks, takes and looks as the game's does and writes down every key it is shown. The plugin without the table fails eight
+  of those checks, the one without the hook ten others. One run (`-Fault -OutOfStack keys`) lets the stack run out inside the hook. **Not seen in the game yet.**
+
 ## Intent
 
 *From here on this is the plan of the first day, kept because it gives the reasons. What was built since is above.*
@@ -1715,13 +1803,16 @@ shared, so there is no ordering problem. DxWrapper's forced MSAA applies to the 
   Freelancer accumulates relative movement into its own cursor (`0x616840` x, `0x616844` y,
   `0x616848` wheel, `0x616850` buttons — FLUF, flplusplus and FLSharp agree) and draws its own
   cursor. `WM_MOUSEMOVE` and the OS cursor are not a reliable source.
-- Keyboard commands arrive through the window procedure (`0x5B2570`) into a key handler
-  (`0x577850(msg, wParam, lParam)`, per FLUF) [V]. Whether held flight keys are also polled: [U].
+- Keyboard commands go from the message loops into a key handler (`0x577850(msg, wParam, lParam)`, per
+  FLUF) [V], before the window procedure (`0x5B2570`) is called. What the handler makes use of does not get there
+  ([Keys the game takes for itself](#keys-the-game-takes-for-itself)). Held keys are asked for in two cases only, for the strafing keys and the fire key (`references.md`, "Keys and the game's message loop").
 - **F9 is taken** [V]: `DATA\INTERFACE\keymap.ini` binds `key = 120` to `USER_HELP` and Alt+F9 to
   `DBG_OPTIONS`. F1–F9 are all bound; **F11 and F12 are unbound**.
 
 **Design**
 
+- **Message loop:** since 0.6.1 a `WH_GETMESSAGE` hook, only for what is typed into a text box
+  ([Keys the game takes for itself](#keys-the-game-takes-for-itself)).
 - **Window procedure:** on the first frame, `SetWindowLongPtrA(hwnd, GWLP_WNDPROC, …)` on the
   window captured from `CreateDevice`, chained with `CallWindowProcA`. No offset needed.
   - Hotkey `WM_KEYDOWN` (ignoring auto-repeat) toggles the window and is swallowed.
@@ -1962,13 +2053,14 @@ flhde-tradeview/
 │  │  ├─ config, log, sound
 │  │  ├─ hooks/iat              # import-slot lookup, pointer write
 │  │  ├─ hooks/d3d8_hook        # the two pass-through objects
-│  │  ├─ hooks/input_hook       # window procedure + DirectInput
+│  │  ├─ hooks/input_hook       # window procedure, message hook for text boxes, DirectInput
 │  │  ├─ render/imgui_impl_dx8  # Dear ImGui on Direct3D 8
 │  │  ├─ render/overlay         # the window, its tab bar, the Diagnostics tab
 │  │  ├─ render/style, icons    # colours and fonts; the goods' pictures as two textures
 │  │  ├─ data/game_data         # the background thread: the index, the saves, pictures, sounds
 │  │  ├─ data/memory, remember.h, remembered, snapshot_code   # the history, and computer.db behind it
 │  │  ├─ data/page_data         # rules of standing, patrols, rumours about contraband
+│  │  ├─ data/kept_pick         # picked-route.txt: what is picked, for the next start of the game
 │  │  ├─ live/                  # the experiment `live = probe`
 │  │  └─ ui/                    # ui.h, ui_common, tab_icons, head_line, fit, linger.h, and a file or two for each tab
 │  └─ tools/fldata_dump/main.cpp   # built only with build.ps1 -Tools; never run so far

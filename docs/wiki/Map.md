@@ -33,8 +33,9 @@ With `show = visited` only the connections you know are drawn. See
 ## The picked route
 
 Pick a route in [Trade Routes](Trade-Routes.md) and press **Show on map**. The map draws the way that page
-found, under the settings ticked there. For a round trip it draws the way out. The route stays on the map until you pick another
-one, or clear it: see [Details of a route](Trade-Routes.md#details-of-a-route).
+found, under the settings ticked there. For a round trip it draws the way out. For a load from
+[your hold](Trade-Routes.md#what-is-in-your-hold) it draws the way from the system you were in when the game last saved, and only the end has a word, "(sell)". The route stays on the map until you pick another
+one, or clear it, also when you start the game again: see [Details of a route](Trade-Routes.md#details-of-a-route).
 
 A run of the page [Black Market](Black-Market.md#three-ways-to-fly) comes here in the same way: choose one of its three ways and press
 **Show on map** there. The text then says "smuggling run" beside the good, and which way it is: the shortest, the balanced or the
@@ -98,7 +99,7 @@ Point at a system to see:
 Click the system to see its bases in [Stations](Stations.md).
 
 With `show = visited` nothing is lit before the first save, and the text beside the map says why: "No save game was found, so nothing
-counts as visited yet. The systems you have been to light up here."
+counts as visited yet. The systems you have been to light up here." On a server it stays so: see [Multiplayer](Multiplayer.md).
 
 **The names beside the map can be clicked as well:** a base or a system opens in Stations, the commodity in [Items](Items.md), a
 faction in [Reputation](Reputation.md). The text about a system stays while you move the pointer from the system across to it.

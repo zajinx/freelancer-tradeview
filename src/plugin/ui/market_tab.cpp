@@ -492,7 +492,10 @@ void DrawMarket(const Frame& frame)
         return;
     }
     if (!economy->haveSave) {
-        DimText(std::string(kNoSave) + " The markets start to move when the game first saves.");
+        DimText(frame.multiplayer ? "Multiplayer game: the server keeps your pilot, and the living market goes by the saves on this computer. So there is none here, and no price is "
+                                    "set in the game."
+                                  : std::string(kNoSave) + " The markets start to move when the game first saves. In multiplayer they do not: they go by the saves on this computer, "
+                                                           "and the server keeps your pilot.");
         if (s.write)
             Log("ui: market: there is no save game to go by");
         return;

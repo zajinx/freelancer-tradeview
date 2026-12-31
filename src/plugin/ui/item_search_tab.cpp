@@ -8,12 +8,14 @@
 #include <vector>
 
 #include "fldata/format.h"
+#include "fldata/holdsales.h"
 #include "fldata/landing.h"
 #include "fldata/resources.h"
 #include "fldata/search.h"
 #include "log.h"
 #include "render/icons.h"
 #include "render/style.h"
+#include "tabs.h"
 #include "ui_common.h"
 
 namespace tv::ui {
@@ -393,6 +395,16 @@ void DrawHeader(const Frame& frame)
     ImGui::TextDisabled("%s, list price %s", CategoryName(good.category), fl::FormatNumber(index.goodPrices[static_cast<size_t>(s.shown)]).c_str());
     if (!s.mine.empty())
         ImGui::TextColored(style::Accent, "%s", s.mine.c_str());
+    if (frame.pilot != nullptr && fl::UnitsAboard(index, *frame.pilot, s.shown) > 0 && !Locked(frame, kTabRoutes)) {
+        ImGui::SameLine(0.0f, ImGui::CalcTextSize(" ").x * 2.0f);
+        if (PressableWords("Where to sell it", style::Accent)) {
+            frame.shared->showHold = s.shown;
+            frame.shared->showTab = kTabRoutes;
+        }
+        ImGui::SetItemTooltip("Trade Routes: every base that takes it, with the jumps from where you are\nand what all of it brings.");
+        if (frame.diagnostics && s.pageFrames == 3)
+            LogCentre("ui: item 'Where to sell it' link");
+    }
     if (pictured)
         ImGui::EndGroup();
 
@@ -473,8 +485,7 @@ void DrawItems(const Frame& frame)
     ImGui::BeginChild("what", ImVec2(300.0f * u, 0.0f), ImGuiChildFlags_Borders);
     if (frame.tabFrames == 1)
         ImGui::SetKeyboardFocusHere();  // the tab was just brought up: typing goes straight into the box
-    ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::InputTextWithHint("##search", "Filter by name", s.text, sizeof(s.text)))
+    if (FilterBox(frame, "search", s.text, sizeof(s.text)))
         s.listStale = true;
     if (frame.diagnostics && frame.tabFrames == 3)
         LogCentre("ui: item search box");

@@ -13,10 +13,19 @@ int RunSecondStart(const Run& run)
     g_script.dx = 0;
     g_script.dy = 0;
     const int before = RememberedIn(run.firstStart);
+    const std::string kept = KeptInTheFile("route");
     Check(before > 0, "second start: the first one has left a memory of %d saves", before);
     Check(OpenOverlay(1), "second start: F11 opens the overlay");
     Check(WaitForLogSeconds("; made of the save games in ", 30), "second start: the history is worked out");
     RenderFrames(6);
+
+    // What was picked when the first one ended is picked again, or let go of if its last save came too late for that, or waits if that
+    // save is another pilot's: one of them, once, and with a word in the log.
+    const std::string back = LogLastLine("ui: picked again, as it was before the game was left: ");
+    const int dealt = LogCount("ui: picked again, as it was before the game was left: ") + LogCount("ui: what was picked before the game was left is let go of: ") +
+                      LogCount("ui: what was picked before the game was left is another pilot's");
+    Check(dealt == (kept.empty() ? 0 : 1), "second start: what was picked at the end of the first (%s) is seen to once (%d times; again: %s)", kept.empty() ? "nothing" : kept.c_str(), dealt,
+          back.empty() ? "no" : back.c_str());
 
     const std::string begun = LogFirstLine("data: memory: ");
     int saves = 0, fresh = -1;

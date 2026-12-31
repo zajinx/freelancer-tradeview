@@ -230,14 +230,63 @@ TEST(HeadLine_no_save_is_a_warning_that_is_always_in_sight)
     ui::HeadLine line = ui::MakeHeadLine(state);
     CHECK(line.tone == ui::HeadLine::Tone::Warning);
     CHECK_EQ(line.left, std::string("No save game was found, so nothing counts as visited yet."));
+    CHECK_EQ(line.left, std::string(ui::kNoSave));  // what the pages begin with
     CHECK(Has(line.more, "who is flying is not known"));
-    CHECK(Has(line.more, "show = all"));
+    CHECK(Has(line.more, "until a new game is first saved, and in multiplayer, where the server keeps your pilot"));  // both reasons there can be
+    CHECK(Has(line.more, "set  show = all  in EXE\\TradeView.ini and start the game again"));
+    CHECK(Has(line.more, "prices are those of your own game's files; a server can have others"));
     // With everything shown there is nothing to warn of: only the pilot is missing.
     state.showAll = true;
     line = ui::MakeHeadLine(state);
     CHECK(line.tone == ui::HeadLine::Tone::Dim);
     CHECK_EQ(line.left, std::string("No save game could be read, so who is flying is not known."));
     CHECK_EQ(line.right.empty() ? std::string() : line.right[0], std::string("every base and system"));
+    CHECK(Has(line.more, "multiplayer, where the server keeps your pilot") && Has(line.more, "Showing every base and system"));
+    CHECK(!Has(line.more, "show = all"));  // it is
+}
+
+TEST(HeadLine_on_a_server_without_a_save)
+{
+    ui::HeadState state;
+    state.read = state.multiplayer = true;
+    ui::HeadLine line = ui::MakeHeadLine(state);
+    CHECK(line.tone == ui::HeadLine::Tone::Warning);
+    CHECK_EQ(line.left, std::string("Multiplayer game: the server keeps your pilot, so nothing counts as visited."));
+    CHECK_EQ(line.left, std::string(ui::kServerKeepsPilot));
+    CHECK(line.right.empty());
+    CHECK(Has(line.more, "set  show = all  in EXE\\TradeView.ini and start the game again"));
+    CHECK(Has(line.more, "prices are those of your own game's files; a server can have others"));
+    CHECK(!Has(line.more, "first saved"));
+    state.showAll = true;
+    line = ui::MakeHeadLine(state);
+    CHECK(line.tone == ui::HeadLine::Tone::Dim);
+    CHECK_EQ(line.left, std::string("Multiplayer game: the server keeps your pilot, so who is flying is not known."));
+    CHECK_EQ(line.right.empty() ? std::string() : line.right[0], std::string("every base and system"));
+    CHECK(Has(line.more, "Showing every base and system") && Has(line.more, "a server can have others") && !Has(line.more, "show = all"));
+    // Nothing is said of it before the saves have been looked at.
+    state.read = false;
+    CHECK_EQ(ui::MakeHeadLine(state).left, std::string("Reading the game's last save..."));
+}
+
+// The most misleading case: all of it is about somebody the player is not flying now.
+TEST(HeadLine_on_a_server_the_pilot_of_the_save_is_another)
+{
+    ui::HeadState state = Flying();
+    const std::string pilot = state.pilot;
+    state.multiplayer = true;
+    for (const bool everything : {false, true}) {
+        state.showAll = everything;
+        const ui::HeadLine line = ui::MakeHeadLine(state);
+        CHECK(line.tone == ui::HeadLine::Tone::Warning);
+        CHECK_EQ(line.left, "Multiplayer game, but this is your single-player pilot: " + pilot);
+        CHECK_EQ(line.right.size(), size_t(everything ? 2 : 3));
+        CHECK(Has(line.more, "The pilot, credits, hold, standings, visited places and log in this window are those of your newest single-player save"));
+        CHECK(Has(line.more, "AutoSave.fl, 17:26"));
+        CHECK(Has(line.more, "a server can have others"));
+        CHECK_EQ(Has(line.more, "show = all"), !everything);
+    }
+    state.pilot.clear();
+    CHECK_EQ(ui::MakeHeadLine(state).left, std::string("Multiplayer game, and the single-player save does not say who is flying."));
 }
 
 TEST(HeadLine_a_save_without_its_pilot)
@@ -273,8 +322,9 @@ TEST(HeadLine_while_it_is_read_and_if_that_fails)
 // Of several lengths each is shorter than the one before it.
 TEST(HeadLine_gives_way_in_steps)
 {
-    for (int i = 0; i < 16; ++i) {
+    for (int i = 0; i < 32; ++i) {
         ui::HeadState state = Flying();
+        state.multiplayer = (i & 16) != 0;
         state.read = (i & 1) != 0;
         state.showAll = (i & 2) != 0;
         state.haveSave = (i & 4) != 0;

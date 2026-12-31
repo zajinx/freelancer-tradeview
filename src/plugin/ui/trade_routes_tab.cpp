@@ -1,6 +1,6 @@
 // Trade Routes: the ship's computer. What to carry from where to where, best first, starting from
 // what the pilot flies and where they are; what to look out for on the way; and, for the route
-// that is picked, all of it spelled out.
+// that is picked, all of it spelled out. Above the list what is in the hold already, and who takes it.
 #include "ui.h"
 
 #include <algorithm>
@@ -10,14 +10,20 @@
 #include <cstdio>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
+#include "data/memory.h"
+#include "fldata/access.h"
+#include "fldata/doubles.h"
 #include "fldata/format.h"
+#include "fldata/holdsales.h"
 #include "fldata/landing.h"
 #include "fldata/risk.h"
 #include "fldata/routes.h"
 #include "fldata/starmap.h"
 #include "imgui_internal.h"  // where the table's columns are, for the log
+#include "kept_route.h"
 #include "log.h"
 #include "render/style.h"
 #include "tabs.h"
@@ -30,6 +36,7 @@ constexpr int kMostCargo = 1000000;
 constexpr int kMostCredits = 2000000000;
 constexpr float kNarrow = 640.0f;  // a table with less room than this scrolls sideways rather than cut its names
 constexpr size_t kShortList = 20;  // fewer routes than this do not fill the window
+constexpr size_t kHoldRows = 4;    // so many goods of the hold are in sight at once; where there are more, they scroll
 
 // Who takes an interest in a cargo, the worst first.
 enum class Interest {
@@ -94,11 +101,19 @@ struct State {
     bool scansKnown = false;
     std::vector<std::vector<int>> scanning;
 
+    // What is aboard, and who takes it from where the pilot is: found with the routes, under the same settings.
+    std::vector<fl::HoldSale> hold;
+    int buyersOf = -1;                  // the list is of who takes this good of the hold; -1: of routes
+    std::vector<fl::HoldBuyer> buyers;  // that list, in the order of its table
+    fl::BuyerColumn buyerColumn = fl::BuyerColumn::Brings;
+    bool buyersDescending = true;
+
     bool picked = false;
-    fl::Route pick;
+    fl::Route pick;              // a load that is aboard already begins at no base (Aboard)
     bool pickRoundTrip = false;  // it was picked among the round trips
     Means pickMeans;             // what its load was worked out with
     std::vector<Phrase> pickText;
+    int historyVersion = -1;     // the history that was asked what was paid for it
     int pickRow = -1;  // where it stood in the list when it was clicked
     int reveal = 0;  // frames in which the picked row is still to be scrolled into view
 
@@ -108,6 +123,7 @@ struct State {
     bool measureAgain = true;
     bool shortNames = false;  // the second is what is in the rows now
 
+    bool pointed = false;  // the pointer is on a row of a table, in this frame
     fl::Route pointedAt;  // the route `pointedText` is about; none while its good is -1
     std::vector<Phrase> pointedText;
 };
@@ -179,13 +195,28 @@ fl::JumpFilter ShownRules(const Frame& frame)
     return filter;
 }
 
-// The systems flown through from one base to another, both ends included. Under those rules there is
+// What the pilot has aboard already is a route that begins at no base, but where they are. Its profit is what it brings:
+// what was paid for it is another matter, and often not known.
+bool Aboard(const fl::Route& route)
+{
+    return route.out.good >= 0 && route.out.buyBase < 0;
+}
+
+// The system a load is carried from; -1 for one that is aboard while it is not known where that is.
+int BeginsIn(const Frame& frame, const fl::Leg& leg)
+{
+    return leg.buyBase >= 0 ? SystemIndex(frame, leg.buyBase) : frame.pilot != nullptr ? frame.pilot->system : -1;
+}
+
+// The systems flown through from one to another, both included. Under those rules there is
 // a way for every route of the list. One picked earlier may have lost its own since: then it is the
 // best of the ways there are, and none if there is none.
-const std::vector<int>& WayBetween(const Frame& frame, int fromBase, int toBase)
+const std::vector<int>& WayBetween(const Frame& frame, int from, int to)
 {
+    static const std::vector<int> none;
     State& s = g_state;
-    const int from = SystemIndex(frame, fromBase), to = SystemIndex(frame, toBase);
+    if (from < 0 || to < 0)
+        return none;
     const auto known = s.ways.find(Key(from, to));
     if (known != s.ways.end())
         return known->second;
@@ -194,6 +225,11 @@ const std::vector<int>& WayBetween(const Frame& frame, int fromBase, int toBase)
     if (way.empty())
         way = fl::FindMapWay(frame.index->universe, from, to, rules.known, rules.closed).systems;
     return s.ways[Key(from, to)] = std::move(way);
+}
+
+const std::vector<int>& WayOf(const Frame& frame, const fl::Leg& leg)
+{
+    return WayBetween(frame, BeginsIn(frame, leg), SystemIndex(frame, leg.sellBase));
 }
 
 // Whether the list, or the picked route, is of another save game than the one read last, or of other prices than are asked now.
@@ -253,12 +289,12 @@ bool MoreMayScan(const Frame& frame, int good, const std::vector<int>& way)
 Interest LegInterest(const Frame& frame, const fl::Leg& leg)
 {
     State& s = g_state;
-    const uint64_t key = Key(SystemIndex(frame, leg.buyBase), SystemIndex(frame, leg.sellBase)) | static_cast<uint64_t>(static_cast<uint32_t>(leg.good)) << 40;
+    const uint64_t key = Key(BeginsIn(frame, leg), SystemIndex(frame, leg.sellBase)) | static_cast<uint64_t>(static_cast<uint32_t>(leg.good)) << 40;
     const auto known = s.interests.find(key);
     if (known != s.interests.end())
         return known->second;
     Interest worst = Interest::None;
-    const std::vector<int>& way = WayBetween(frame, leg.buyBase, leg.sellBase);
+    const std::vector<int>& way = WayOf(frame, leg);
     for (const fl::Scanner& scanner : Scanners(frame, leg.good, way))
         worst = std::min(worst, InterestOf(frame, scanner));
     if (!s.scansKnown && worst < Interest::Unknown)
@@ -407,6 +443,33 @@ std::string Gain(double profit, bool goesOn)
     return goesOn ? "no profit" : "It no longer pays: no profit";
 }
 
+// Of a way that is told: that it leads where the pilot cannot go, or would not, and who is after the load on it.
+void OnTheWay(const Frame& frame, int good, const std::vector<int>& way, std::vector<Phrase>* out)
+{
+    const fl::Index& index = *frame.index;
+    if (!way.empty()) {
+        const fl::JumpFilter rules = ShownRules(frame);
+        if (fl::WayToDraw(index.universe, way, way.front(), way.back(), rules.known, rules.closed, rules.gatesOnly).throughClosed)
+            out->push_back({"It leads through a connection that is closed to you.", style::Warning, false});
+        else if (rules.gatesOnly && fl::ShortestPath(index.universe, way.front(), way.back(), rules).empty())
+            out->push_back({"There is no way by jump gates alone.", style::Warning, false});
+    }
+
+    const std::vector<fl::Scanner> scanners = Scanners(frame, good, way);
+    if (!g_state.scansKnown) {
+        const auto matters = [&](const fl::Scanner& scanner) { return InterestOf(frame, scanner) != Interest::None; };
+        if (std::any_of(scanners.begin(), scanners.end(), matters))
+            out->push_back({frame.patrols == nullptr ? "Who scans for it on the way is still being read."
+                                                     : "Who scans for it on the way is not known: where the patrols fly could not be read.",
+                            style::Dim, false});
+        return;
+    }
+    for (const Interest kind : {Interest::Contraband, Interest::Wanted, Interest::Mild, Interest::WantedByFriends})
+        InterestPhrase(frame, scanners, way, kind, out);
+    if (MoreMayScan(frame, good, way))
+        out->push_back({"Who else scans for it on part of the way is not known: where the patrols fly there could not be read.", style::Dim, false});
+}
+
 // One load: what to buy where, where to sell it, what that brings, the way, and who is after it.
 // `alone`: there is no other leg to it.
 void LegPhrases(const Frame& frame, const char* lead, const fl::Leg& leg, bool alone, const Means& means, bool isBack, std::vector<Phrase>* out)
@@ -426,7 +489,7 @@ void LegPhrases(const Frame& frame, const char* lead, const fl::Leg& leg, bool a
     if (const std::string closed = ClosedLine(frame, leg.sellBase); !closed.empty())  // since it was picked: it would not be listed
         out->push_back({closed, style::Bad, false});
 
-    const std::vector<int>& way = WayBetween(frame, leg.buyBase, leg.sellBase);
+    const std::vector<int>& way = WayOf(frame, leg);
     std::string profit = Gain(leg.profit, false);
     if (way.empty())
         profit += frame.known != nullptr ? ". You know no way there." : ". There is no way there.";
@@ -435,32 +498,58 @@ void LegPhrases(const Frame& frame, const char* lead, const fl::Leg& leg, bool a
     else
         profit += " without leaving " + SystemOfBase(index, leg.buyBase) + ".";
     out->push_back({profit, style::Bright, false});
-    if (!way.empty()) {
-        const fl::JumpFilter rules = ShownRules(frame);
-        if (fl::WayToDraw(index.universe, way, way.front(), way.back(), rules.known, rules.closed, rules.gatesOnly).throughClosed)
-            out->push_back({"It leads through a connection that is closed to you.", style::Warning, false});
-        else if (rules.gatesOnly && fl::ShortestPath(index.universe, way.front(), way.back(), rules).empty())
-            out->push_back({"There is no way by jump gates alone.", style::Warning, false});
-    }
+    OnTheWay(frame, leg.good, way, out);
+}
 
-    const std::vector<fl::Scanner> scanners = Scanners(frame, leg.good, way);
-    if (!g_state.scansKnown) {
-        const auto matters = [&](const fl::Scanner& scanner) { return InterestOf(frame, scanner) != Interest::None; };
-        if (std::any_of(scanners.begin(), scanners.end(), matters))
-            out->push_back({frame.patrols == nullptr ? "Who scans for it on the way is still being read."
-                                                     : "Who scans for it on the way is not known: where the patrols fly could not be read.",
-                            style::Dim, false});
-        return;
-    }
-    for (const Interest kind : {Interest::Contraband, Interest::Wanted, Interest::Mild, Interest::WantedByFriends})
-        InterestPhrase(frame, scanners, way, kind, out);
-    if (MoreMayScan(frame, leg.good, way))
-        out->push_back({"Who else scans for it on part of the way is not known: where the patrols fly there could not be read.", style::Dim, false});
+// What was paid for a load that is aboard, as far as the log's ledger knows, and what is gained by selling it for so much.
+std::string PaidFor(const Frame& frame, const fl::Leg& leg, double brings)
+{
+    if (frame.history == nullptr)
+        return "What you paid for this load is still being read.";
+    double paid = 0.0;
+    if (!fl::PaidForLoad(frame.history->ledger, leg.good, leg.units, &paid))
+        return "What you paid for this load is not known.";
+    const double gain = brings - paid;
+    return "You paid about " + fl::FormatNumber(paid) + " for this load: " +
+           (gain > 0.0 ? "a profit of about " + fl::FormatNumber(gain) : gain < 0.0 ? "a loss of about " + fl::FormatNumber(-gain) : std::string("no profit")) + ".";
+}
+
+// A load that is aboard: where to sell it and what that brings, and the way there from where the pilot is.
+void LoadPhrases(const Frame& frame, const fl::Leg& leg, std::vector<Phrase>* out)
+{
+    const fl::Index& index = *frame.index;
+    const double brings = fl::Times(leg.sellPrice, leg.units);
+    out->push_back({"Sell " + fl::FormatNumber(leg.units) + " x " + index.goodNames[static_cast<size_t>(leg.good)] + " at " + BaseAndSystem(index, leg.sellBase) + " for " +
+                        Each(frame, leg.sellBase, leg.good, leg.sellPrice) + ", " + fl::FormatNumber(brings) + " in all.",
+                    style::Bright, false});
+    OwnerPhrase(frame, leg.sellBase, out);
+    if (const std::string closed = ClosedLine(frame, leg.sellBase); !closed.empty())
+        out->push_back({closed, style::Bad, false});
+    out->push_back({PaidFor(frame, leg, brings), style::Text, false});
+
+    const std::vector<int>& way = WayOf(frame, leg);
+    std::string there;
+    if (BeginsIn(frame, leg) < 0)
+        there = "Where you are is not known, and so the way there is not either.";
+    else if (way.empty())
+        there = frame.known != nullptr ? "You know no way there from where you are." : "There is no way there from where you are.";
+    else if (frame.pilot->base == leg.sellBase)
+        there = "You are docked there.";
+    else if (leg.jumps > 0)
+        there = std::to_string(leg.jumps) + (leg.jumps == 1 ? " jump" : " jumps") + " from where you are" + PerJump(brings, leg.jumps) + ": " + SystemNames(index, way, " > ") + ".";
+    else
+        there = "It is in the system you are in, " + SystemOfBase(index, leg.sellBase) + ".";
+    out->push_back({there, style::Text, false});
+    OnTheWay(frame, leg.good, way, out);
 }
 
 std::vector<Phrase> RoutePhrases(const Frame& frame, const fl::Route& route, bool roundTrip, const Means& means)
 {
     std::vector<Phrase> phrases;
+    if (Aboard(route)) {
+        LoadPhrases(frame, route.out, &phrases);
+        return phrases;
+    }
     LegPhrases(frame, roundTrip ? "Out: " : "", route.out, !roundTrip, means, false, &phrases);
     if (route.hasBack) {
         const Means then = {means.hold, means.credits > 0.0 ? means.credits + route.out.profit : 0.0};
@@ -546,8 +635,9 @@ void PutOnMap(const Frame& frame)
     shared.routeJumps.clear();
     shared.routeGood = leg.good;
     shared.routeFrom = leg.buyBase;
+    shared.routeFromHere = leg.buyBase < 0 ? BeginsIn(frame, leg) : -1;
     shared.routeTo = leg.sellBase;
-    shared.routeWay = WayBetween(frame, leg.buyBase, leg.sellBase);
+    shared.routeWay = WayOf(frame, leg);
     shared.routeByGates = g_state.shownFilter.gatesOnly;
 }
 
@@ -568,7 +658,8 @@ void SpellOutPick(const Frame& frame)
 {
     State& s = g_state;
     s.pickText = RoutePhrases(frame, s.pick, s.pickRoundTrip, s.pickMeans);
-    if (s.pickRoundTrip != s.shownRoundTrip)
+    s.historyVersion = frame.history != nullptr ? frame.history->version : -1;
+    if (s.pickRoundTrip != s.shownRoundTrip && !Aboard(s.pick))
         s.pickText.insert(s.pickText.begin(), {s.pickRoundTrip ? "As picked, there and back." : "As picked, one way.", style::Dim, false});
 }
 
@@ -595,7 +686,7 @@ void LogPickText()
 void FollowTheList()
 {
     State& s = g_state;
-    if (s.pickRoundTrip == s.shownRoundTrip)
+    if (s.pickRoundTrip == s.shownRoundTrip || Aboard(s.pick))
         return;
     const auto same = std::find_if(s.routes.begin(), s.routes.end(), [&s](const fl::Route& route) { return SameLoad(route.out, s.pick.out) && route.out.units == s.pick.out.units; });
     if (same == s.routes.end())
@@ -606,25 +697,55 @@ void FollowTheList()
     s.pickRow = static_cast<int>(same - s.routes.begin());
 }
 
+// Whether what is picked is still one to fly: a route as fl::StillTraded says, a load as long as there is any of it aboard.
+bool StillOne(const Frame& frame)
+{
+    const fl::Route& pick = g_state.pick;
+    if (!Aboard(pick))
+        return fl::StillTraded(*frame.index, pick, frame.known, frame.pilot);
+    return frame.pilot != nullptr && fl::UnitsAboard(*frame.index, *frame.pilot, pick.out.good) > 0 &&
+           fl::StillBuys(*frame.index, pick.out.good, pick.out.sellBase, frame.known, frame.pilot);
+}
+
+fl::Route LoadTo(int good, int units, const fl::HoldBuyer& buyer)
+{
+    fl::Route load;
+    load.out.good = good;
+    load.out.sellBase = buyer.base;
+    load.out.sellPrice = buyer.price;
+    load.out.units = units;
+    load.out.jumps = load.jumps = buyer.jumps;
+    load.out.profit = load.profit = buyer.brings;
+    load.profitPerJump = buyer.perJump;
+    return load;
+}
+
 // The list has been made again, for a newer save or other settings. The picked route may not be in
 // it: once its cargo is paid for the pilot can hardly pay for another, and they are on their way
 // from where it starts. It is still the one they are flying, so it stays as it was picked. Only its
 // way is looked for again, since connections may have closed or been found, and its prices are those the traders ask now.
+// A load that is aboard is carried on from wherever the pilot has got to, and it is as large as it is now.
 void KeepPick(const Frame& frame)
 {
     State& s = g_state;
     const fl::Index& index = *frame.index;
     fl::Route route = s.pick;
     const auto jumps = [&](int from, int to) { return std::max(0, static_cast<int>(WayBetween(frame, from, to).size()) - 1); };
-    fl::SetPrices(index, frame.asked, &route);
-    fl::SetJumps(&route, jumps(route.out.buyBase, route.out.sellBase), s.pickRoundTrip ? jumps(route.out.sellBase, route.out.buyBase) : 0);
+    const int begin = BeginsIn(frame, route.out), end = SystemIndex(frame, route.out.sellBase);
+    if (Aboard(route)) {
+        const int units = fl::UnitsAboard(index, *frame.pilot, route.out.good);
+        route = LoadTo(route.out.good, units, fl::BuyerAt(index, frame.asked, route.out.good, units, route.out.sellBase, jumps(begin, end)));
+    } else {
+        fl::SetPrices(index, frame.asked, &route);
+        fl::SetJumps(&route, jumps(begin, end), s.pickRoundTrip ? jumps(end, begin) : 0);
+    }
     std::vector<Phrase> before;
     before.swap(s.pickText);
     Pick(frame, route, s.pickRoundTrip);
     if (!frame.diagnostics)
         return;
     Log("ui: route kept: %d x %s, %s to %s, profit %s", route.out.units, index.goodNames[static_cast<size_t>(route.out.good)].c_str(),
-        index.baseNames[static_cast<size_t>(route.out.buyBase)].c_str(), index.baseNames[static_cast<size_t>(route.out.sellBase)].c_str(),
+        Aboard(route) ? "aboard" : index.baseNames[static_cast<size_t>(route.out.buyBase)].c_str(), index.baseNames[static_cast<size_t>(route.out.sellBase)].c_str(),
         fl::FormatNumber(route.profit).c_str());
     const auto same = [](const Phrase& a, const Phrase& b) { return a.text == b.text; };
     if (!std::equal(before.begin(), before.end(), s.pickText.begin(), s.pickText.end(), same))
@@ -648,6 +769,22 @@ void PickRow(const Frame& frame, const fl::Route& route, int row)
     LogPickText();
 }
 
+// The same for a load that is aboard, in the block above the list or in the list of its buyers.
+void PickLoad(const Frame& frame, const fl::Route& load)
+{
+    State& s = g_state;
+    const fl::Index& index = *frame.index;
+    s.pickMeans = MeansNow();
+    Pick(frame, load, false);
+    PutOnMap(frame);
+    s.pickRow = -1;
+    s.reveal = s.settle = 3;
+    if (!frame.diagnostics)
+        return;
+    Log("ui: load picked: %s, aboard to %s", index.goodNames[static_cast<size_t>(load.out.good)].c_str(), index.baseNames[static_cast<size_t>(load.out.sellBase)].c_str());
+    LogPickText();
+}
+
 // For a test: where a press on which column's name sorts by it, and what a row has in its columns, those that
 // are left out for want of room as well.
 void LogHeaders()
@@ -663,7 +800,7 @@ void LogRow(const fl::Index& index, const fl::Route& route, const std::string& w
 {
     const fl::Leg& leg = route.out;
     Log("ui: route listed %s | %s | %s | %s | %s | %s | %s | %s | %s | %s", which.c_str(), index.goodNames[static_cast<size_t>(leg.good)].c_str(),
-        index.baseNames[static_cast<size_t>(leg.buyBase)].c_str(), fl::FormatNumber(leg.buyPrice).c_str(), index.baseNames[static_cast<size_t>(leg.sellBase)].c_str(),
+        leg.buyBase < 0 ? "aboard" : index.baseNames[static_cast<size_t>(leg.buyBase)].c_str(), fl::FormatNumber(leg.buyPrice).c_str(), index.baseNames[static_cast<size_t>(leg.sellBase)].c_str(),
         fl::FormatNumber(leg.sellPrice).c_str(), fl::FormatNumber(leg.units).c_str(), fl::FormatNumber(route.jumps).c_str(), fl::FormatNumber(route.profit).c_str(),
         fl::FormatNumber(route.profitPerJump).c_str());
 }
@@ -679,6 +816,56 @@ void LogOrder(const Frame& frame)
     if (frame.diagnostics)
         Log("ui: trade routes sorted by column %d %s; first row's profit %.0f", static_cast<int>(s.sortColumn),
             s.sortDescending ? "downwards" : "upwards", s.routes.empty() ? 0.0 : s.routes[0].profit);
+}
+
+// What is aboard of a good that is listed; null if there is none of it.
+const fl::HoldSale* SaleOf(int good)
+{
+    for (const fl::HoldSale& sale : g_state.hold)
+        if (sale.good == good)
+            return &sale;
+    return nullptr;
+}
+
+// Who takes that good, in the order of their table. Once none of it is aboard any more the routes are back.
+void ListBuyers(const Frame& frame, int good)
+{
+    State& s = g_state;
+    const fl::HoldSale* const sale = SaleOf(good);
+    if ((sale != nullptr ? good : -1) != s.buyersOf)
+        s.settle = 3;
+    s.buyersOf = sale != nullptr ? good : -1;
+    s.buyers = sale != nullptr ? sale->buyers : std::vector<fl::HoldBuyer>();
+    if (s.buyerColumn != fl::BuyerColumn::Brings || !s.buyersDescending)
+        fl::SortBuyers(*frame.index, &s.buyers, s.buyerColumn, s.buyersDescending);
+}
+
+// What is aboard, and who takes it from where the pilot is. What the purse buys, the size of the hold and where routes are to start have
+// nothing to do with that; the other settings have.
+void LookIntoTheHold(const Frame& frame)
+{
+    State& s = g_state;
+    fl::HoldQuery query;
+    query.pilot = frame.pilot;
+    query.known = frame.known;
+    query.asked = frame.asked;
+    query.maxJumps = s.maxJumps > 0 ? s.maxJumps : -1;
+    query.gatesOnly = s.gatesOnly;
+    query.avoidLocked = s.avoidLocked;
+    query.skipHostile = SkippingHostile(frame);
+    s.hold = fl::SellTheHold(*frame.index, query);
+    ListBuyers(frame, s.buyersOf);
+    if (!frame.diagnostics)
+        return;
+    for (const fl::HoldSale& sale : s.hold) {
+        const std::string load = std::to_string(sale.units) + " x " + frame.index->goodNames[static_cast<size_t>(sale.good)];
+        if (sale.buyers.empty())
+            Log("ui: in the hold: %s: no buyer", load.c_str());
+        else
+            Log("ui: in the hold: %s: %u buyers, best %s, %s each, %d jumps, %s in all", load.c_str(), static_cast<unsigned>(sale.buyers.size()),
+                frame.index->baseNames[static_cast<size_t>(sale.buyers[0].base)].c_str(), fl::FormatNumber(sale.buyers[0].price).c_str(), sale.buyers[0].jumps,
+                fl::FormatNumber(sale.buyers[0].brings).c_str());
+    }
 }
 
 void Recompute(const Frame& frame)
@@ -768,9 +955,10 @@ void Recompute(const Frame& frame)
             Log("ui: routes out of reach with these credits: %u", static_cast<unsigned>(s.outOfReach));
     }
     LogOrder(frame);
+    LookIntoTheHold(frame);
 
     if (s.picked) {
-        if (fl::StillTraded(*frame.index, s.pick, frame.known, frame.pilot)) {
+        if (StillOne(frame)) {
             FollowTheList();
             KeepPick(frame);
         } else {
@@ -796,6 +984,16 @@ void TakePatrols(const Frame& frame)
         SpellOutPick(frame);
     if (frame.diagnostics)
         Log("ui: the Scan column of the routes counts %s", s.scansKnown ? "those who patrol on the way" : "nobody: where the patrols fly could not be read");
+}
+
+// What was paid for the load that is picked is in the history, which comes later than the save it is about.
+void TakeHistory(const Frame& frame)
+{
+    State& s = g_state;
+    if (!s.picked || !Aboard(s.pick) || s.historyVersion == (frame.history != nullptr ? frame.history->version : -1))
+        return;
+    SpellOutPick(frame);
+    s.settle = 3;
 }
 
 // --- controls -----------------------------------------------------------------------------------------------
@@ -923,6 +1121,8 @@ std::string WhatIsMissing(const Frame& frame)
     const std::vector<char>& bases = frame.known->bases;
     const auto landed = bases.size() - static_cast<size_t>(std::count(bases.begin(), bases.end(), static_cast<char>(0)));
     std::string why = NothingYet(frame, "A route needs two bases you have landed on.");
+    if (!why.empty() && frame.visited == nullptr)
+        return why;  // which says already how to see everything
     if (why.empty() && g_state.outOfBounds)
         why = "What could be carried between the bases you have landed on is out of your reach for now: a station is closed, or does not sell to you.";
     else if (why.empty())
@@ -1060,14 +1260,14 @@ bool RouteRow(const char* label, bool picked)
 }
 
 // One end of a route, in the colour of what its owners think of the pilot.
-void BaseCell(const Frame& frame, int base, const char* logAs, const char* tooLongFor)
+void BaseCell(const Frame& frame, int base, bool nameAlone, const char* logAs, const char* tooLongFor)
 {
     const std::string name = BaseAndSystem(*frame.index, base);
     fl::Attitude attitude;
     double standing = 0.0;
     const bool known = BaseAttitude(frame, base, &attitude, &standing);
     ImGui::PushStyleColor(ImGuiCol_Text, known ? AttitudeColour(attitude) : ImGui::GetStyleColorVec4(ImGuiCol_Text));
-    const char* const shown = g_state.shortNames ? frame.index->baseNames[static_cast<size_t>(base)].c_str() : name.c_str();
+    const char* const shown = nameAlone ? frame.index->baseNames[static_cast<size_t>(base)].c_str() : name.c_str();
     if (tooLongFor != nullptr)
         TellIfTooLong(tooLongFor, shown);
     CellName(shown);
@@ -1247,46 +1447,58 @@ void SetUpColumns(const Frame& frame, bool back, bool log)
 // What the marks in the Scan column are, with the pointer on its name.
 constexpr char kMarks[] = "Red triangle: contraband on the way. Amber dot: robbers there want it for themselves. \"?\": not known.";
 
-void Legend(bool back)
+void HeaderTip(int which, const char* text)
 {
     const ImGuiTable& table = *ImGui::GetCurrentTable();
+    const ImGuiTableColumn& column = table.Columns[which];
+    const float top = table.OuterRect.Min.y;
+    if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(ImVec2(column.MinX, top), ImVec2(column.MaxX, top + ImGui::TableGetHeaderRowHeight()), false))
+        ImGui::SetTooltip("%s", text);
+}
+
+void Legend(bool back)
+{
     const std::vector<const Column*> columns = ColumnsOf(back);
-    for (size_t i = 0; i < columns.size(); ++i) {
-        const ImGuiTableColumn& column = table.Columns[static_cast<int>(i)];
-        const float top = table.OuterRect.Min.y;
-        if (columns[i]->holds == Holds::Mark && ImGui::IsWindowHovered() &&
-            ImGui::IsMouseHoveringRect(ImVec2(column.MinX, top), ImVec2(column.MaxX, top + ImGui::TableGetHeaderRowHeight()), false))
-            ImGui::SetTooltip("%s", kMarks);
-    }
+    for (size_t i = 0; i < columns.size(); ++i)
+        if (columns[i]->holds == Holds::Mark)
+            HeaderTip(static_cast<int>(i), kMarks);
 }
 
 // --- the strip under the table -------------------------------------------------------------------------------
 
+enum class Does { Map, BuyBase, SellBase, Good, Clear };
+
 struct StripButton {
+    Does does;
     std::string label;
     const char* logAs;
     std::string tip;
-    int tab;  // which it brings up; -1: the one that lets go of the route
+    int tab;  // which it brings up; -1: none
 };
 
 std::vector<StripButton> StripButtons(const Frame& frame)
 {
     const fl::Index& index = *frame.index;
     const fl::Leg& leg = g_state.pick.out;
-    return {{"Show on map###map", "ui: route button 'map'", LeadTip(frame, kTabMap, "See the way on the map."), kTabMap},
-            {index.baseNames[static_cast<size_t>(leg.buyBase)] + "###buy", "ui: route button 'buy base'", "See everything this base sells and buys.", kTabStations},
-            {index.baseNames[static_cast<size_t>(leg.sellBase)] + "###sell", "ui: route button 'sell base'", "See everything this base sells and buys.", kTabStations},
-            {index.goodNames[static_cast<size_t>(leg.good)] + "###good", "ui: route button 'commodity'", "See every base that sells or buys this.", kTabItems},
-            {"Clear###clear", "ui: route button 'clear'",
+    std::vector<StripButton> buttons = {{Does::Map, "Show on map###map", "ui: route button 'map'", LeadTip(frame, kTabMap, "See the way on the map."), kTabMap}};
+    if (leg.buyBase >= 0)
+        buttons.push_back({Does::BuyBase, index.baseNames[static_cast<size_t>(leg.buyBase)] + "###buy", "ui: route button 'buy base'", "See everything this base sells and buys.", kTabStations});
+    buttons.push_back({Does::SellBase, index.baseNames[static_cast<size_t>(leg.sellBase)] + "###sell", "ui: route button 'sell base'", "See everything this base sells and buys.", kTabStations});
+    buttons.push_back({Does::Good, index.goodNames[static_cast<size_t>(leg.good)] + "###good", "ui: route button 'commodity'", "See every base that sells or buys this.", kTabItems});
+    buttons.push_back(
+            {Does::Clear, "Clear###clear", "ui: route button 'clear'",
              std::string(frame.shared->routeOwner == kTabRoutes && !Locked(frame, kTabMap) ? "Let go of this route, and take it off the map." : "Let go of this route.") +
                  WaypointsGoToo(*frame.shared, kTabRoutes),
-             -1}};
+             -1});
+    return buttons;
 }
 
 std::string StripTitle(const Frame& frame)
 {
     const fl::Index& index = *frame.index;
     const fl::Leg& leg = g_state.pick.out;
+    if (leg.buyBase < 0)
+        return index.goodNames[static_cast<size_t>(leg.good)] + " in your hold: to " + index.baseNames[static_cast<size_t>(leg.sellBase)];
     return index.goodNames[static_cast<size_t>(leg.good)] + ": " + index.baseNames[static_cast<size_t>(leg.buyBase)] + " to " +
            index.baseNames[static_cast<size_t>(leg.sellBase)];
 }
@@ -1342,16 +1554,18 @@ void DrawStrip(const Frame& frame, const std::string& title, const std::vector<S
             if (i > 0 && (layout.buttonsBeside || !layout.newLine[i]))
                 ImGui::SameLine();
             if (ImGui::Button(buttons[i].label.c_str())) {
-                if (buttons[i].tab < 0)
-                    clear = true;
-                else
+                if (buttons[i].tab >= 0)
                     shared.showTab = buttons[i].tab;
-                if (i == 0 && !Locked(frame, kTabMap))
-                    PutOnMap(frame);
-                if (i == 1 || i == 2)
-                    shared.showBase = i == 1 ? leg.buyBase : leg.sellBase;
-                else if (i == 3)
-                    shared.showGood = leg.good;
+                switch (buttons[i].does) {
+                case Does::Map:
+                    if (!Locked(frame, kTabMap))
+                        PutOnMap(frame);
+                    break;
+                case Does::BuyBase: shared.showBase = leg.buyBase; break;
+                case Does::SellBase: shared.showBase = leg.sellBase; break;
+                case Does::Good: shared.showGood = leg.good; break;
+                case Does::Clear: clear = true; break;
+                }
             }
             ImGui::SetItemTooltip("%s", buttons[i].tip.c_str());
             if (logPlaces)
@@ -1366,91 +1580,319 @@ void DrawStrip(const Frame& frame, const std::string& title, const std::vector<S
     }
 }
 
-}  // namespace
+// --- the rows of all three tables ----------------------------------------------------------------------------
 
-void LetGoOfPickedRoute(const Frame& frame)
+// With the pointer on the row drawn last: all there is to say about it. The strip does so for the picked one.
+void PointedAt(const Frame& frame, const fl::Route& route, bool picked)
 {
-    if (g_state.picked)
-        DropPick(frame);
+    if (picked || !ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        return;
+    g_state.pointed = true;
+    RouteTooltip(frame, route);
 }
 
-void ClearTheMap(const Frame& frame)
+// The strip that opens for a route must not cover the very row it is about, which is the one drawn last.
+void Reveal()
 {
-    LetGoOfPickedRoute(frame);
-    TakeOffTheMap(frame.shared);
-    if (frame.diagnostics)
-        Log("ui: map: cleared");
+    if (g_state.reveal <= 0)
+        return;
+    const float below = ImGui::GetItemRectMax().y - ImGui::GetCurrentWindow()->InnerRect.Max.y;
+    if (below > 0.0f)
+        ImGui::SetScrollY(ImGui::GetScrollY() + below);
 }
 
-void KeepPickedRouteCurrent(const Frame& frame)
+// For a test: where to press the row drawn last. That is on its picture: the middle of the row can be a column's edge, which is for dragging.
+void LogRowSpot(const Frame& frame, const std::string& what, ImVec2 picture)
 {
-    const State& s = g_state;
-    if (s.picked && OutOfDate(frame))
-        Recompute(frame);  // the tab itself, if it is the one on screen, then finds nothing left to do
+    const float x = picture.x + 0.5f * std::max(frame.iconSize, ImGui::GetTextLineHeight());
+    const float y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+    // As LogCentre: the place that is named is in sight. Not all of the row: the one that has just moved up
+    // from under the strip can lack the last of its height.
+    if (InSight(y, y + 1.0f))
+        Log("%s centre at %.0f, %.0f", what.c_str(), x, y);
 }
 
-void DrawTradeRoutes(const Frame& frame)
+float RowHeight(const Frame& frame)
+{
+    const float line = ImGui::GetTextLineHeight();
+    return std::max(line, frame.iconSize) + ImGui::GetStyle().CellPadding.y * 2.0f;
+}
+
+// --- what is aboard --------------------------------------------------------------------------------------------
+
+std::string LoadName(const fl::Index& index, const fl::HoldSale& sale)
+{
+    return fl::FormatNumber(sale.units) + " x " + index.goodNames[static_cast<size_t>(sale.good)];
+}
+
+// Why a load has no buyer, to go on with after its name.
+std::string WhyNoBuyer(const Frame& frame, const fl::HoldSale& sale)
+{
+    if (frame.pilot->system < 0)
+        return "where you are is not known, and so no way to a buyer is";
+    for (int base = 0; static_cast<size_t>(base) < frame.index->universe.bases.size(); ++base)
+        if (fl::StillBuys(*frame.index, sale.good, base, frame.known, frame.pilot))
+            return "no buyer with these settings";
+    return frame.known != nullptr ? "no base you know takes it" : "no base takes it";
+}
+
+std::string AllButton(const fl::HoldSale& sale)
+{
+    return "All " + std::to_string(sale.buyers.size());
+}
+
+float SmallButtonWidth(const std::string& label)
+{
+    return ImGui::CalcTextSize(label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+}
+
+// Between the settings and the list, as long as something is aboard that can be sold: each good, and who gives the most for it.
+void HoldTable(const Frame& frame, bool logPlaces)
 {
     State& s = g_state;
     const fl::Index& index = *frame.index;
+    if (s.hold.empty())
+        return;
+    const auto wide = [](const std::string& text) { return ImGui::CalcTextSize(text.c_str()).x; };
+    float good = 0.0f, base = 0.0f, baseAlone = 0.0f, all = wide("only one");
+    double price = 0.0, jumps = 0.0, brings = 0.0, perJump = 0.0;
+    std::vector<std::string> none;  // why, for those that have no buyer
+    for (const fl::HoldSale& sale : s.hold) {
+        good = std::max(good, (frame.iconSize > 0.0f ? frame.iconSize + std::floor(6.0f * frame.scale) : 0.0f) + wide(LoadName(index, sale)));
+        none.push_back(sale.buyers.empty() ? WhyNoBuyer(frame, sale) : std::string());
+        if (sale.buyers.empty()) {
+            none.back()[0] = static_cast<char>(none.back()[0] - 'a' + 'A');
+            continue;
+        }
+        const fl::HoldBuyer& best = sale.buyers[0];
+        base = std::max(base, wide(BaseAndSystem(index, best.base)));
+        baseAlone = std::max(baseAlone, wide(index.baseNames[static_cast<size_t>(best.base)]));
+        price = std::max(price, best.price);
+        jumps = std::max(jumps, static_cast<double>(best.jumps));
+        brings = std::max(brings, best.brings);
+        perJump = std::max(perJump, best.perJump);
+        all = std::max(all, SmallButtonWidth(AllButton(sale)));
+    }
+    const float u = frame.scale;
+    std::vector<TableColumn> columns = {{"In your hold", kName, 2.2f, good},
+                                        {"Scan", kFixed | ImGuiTableColumnFlags_NoResize, 36.0f * u, 0.0f},
+                                        {"Sells best at", kName, 2.8f, base},
+                                        {"Price", kFixed, 62.0f * u, FigureWidth(price), 1},
+                                        {"Jumps", kFixed, 52.0f * u, FigureWidth(jumps), 2},
+                                        {"Brings", kFixed, 84.0f * u, FigureWidth(brings)},
+                                        {"Per jump", kFixed, 76.0f * u, FigureWidth(perJump), 3},
+                                        {"Buyers", kFixed | ImGuiTableColumnFlags_NoResize, 60.0f * u, all}};
+    const bool scrolls = s.hold.size() > kHoldRows;
+    const float head = ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f;
+    if (!ImGui::BeginTable("hold", static_cast<int>(columns.size()), kTableFlags | (scrolls ? ImGuiTableFlags_ScrollY : ImGuiTableFlags_None),
+                           ImVec2(0.0f, scrolls ? std::floor(head + (static_cast<float>(kHoldRows) + 0.5f) * RowHeight(frame)) : 0.0f)))
+        return;
+    ColumnFit fit = FitTable(columns, 3);
+    const bool nameAlone = !fit.fits;
+    if (nameAlone) {
+        columns[2].content = baseAlone;
+        fit = FitTable(columns, 3);
+    }
+    SetUpTable(columns, fit, logPlaces ? "hold" : nullptr);
+    HeaderTip(0, "What you carry that can be sold, and who gives the most for all of it.\n"
+                 "Jumps are counted from where the game last saved you. Of the settings above, Hold, Credits and Start in do not matter here.");
+    HeaderTip(1, kMarks);
 
-    TakePatrols(frame);
-    if (OutOfDate(frame))
-        Recompute(frame);  // before the settings are drawn: it puts the pilot's own into them
-    // A page of its own: in a window dragged very small it is taller than its room, and scrolls.
-    ImGui::BeginChild("page");
-    const float sight = ImGui::GetContentRegionAvail().y;
-    if (Controls(frame) || s.stale)
-        Recompute(frame);
-
-    if (FollowWaypointsNote(frame, kTabRoutes, &s.note))
-        s.settle = 3;
-    // Places are logged once nothing has moved for a moment: a strip that opens or a list that
-    // grows takes a frame or two to settle.
-    if (frame.tabFrames == 1)
-        s.settle = 3;
-    const bool logPlaces = s.settle > 0 && --s.settle == 0 && frame.diagnostics;
-    CountLine(frame, logPlaces);
-    if (s.routes.empty() && !s.note.text.empty())
-        NoteText(s.note);
-    if (frame.asked != nullptr && !s.routes.empty())
-        PricesHaveMoved(frame, true, logPlaces);
-
-    // The picked route is spelled out under the table, which gives up the room for it; never more
-    // than about half, with the rest of the words a scroll away.
-    std::string title;
-    std::vector<StripButton> buttons;
-    StripLayout strip;
-    float stripHeight = 0.0f;
-    const ImVec2 room = ImGui::GetContentRegionAvail();
-    const bool back = s.shownRoundTrip;
-    const int columns = static_cast<int>(ColumnsOf(back).size());
-    Measure(frame, back);
-    // A table that has too little room for its names cuts them; in a window that is dragged very small it keeps to
-    // what they need, and scrolls sideways.
-    const float needs = LeastWidth(frame, back), bar = ImGui::GetStyle().ScrollbarSize;
-    const bool sideways = room.x < kNarrow * frame.scale && needs > room.x - bar;
-    float tableHeight = room.y;
-    if (s.picked) {
-        title = StripTitle(frame);
-        buttons = StripButtons(frame);
-        strip = LayOutStrip(title, buttons, room.x);
-        stripHeight = std::min(strip.height, room.y * 0.55f);
-        const float apart = ImGui::GetStyle().ItemSpacing.y, padding = ImGui::GetStyle().CellPadding.y * 2.0f, line = ImGui::GetTextLineHeight();
-        const float least = std::floor(line + padding + 2.5f * (std::max(line, frame.iconSize) + padding) + (sideways ? bar : 0.0f));  // its head and two rows
-        tableHeight = room.y - stripHeight - apart;
-        if (tableHeight < least) {
-            tableHeight = least;
-            stripHeight = std::min(strip.height, std::max(stripHeight, sight - least - apart));
+    PushTallRows(frame);
+    for (size_t row = 0; row < s.hold.size(); ++row) {
+        const fl::HoldSale& sale = s.hold[row];
+        const std::string number = std::to_string(row + 1);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::PushID(sale.good);
+        const ImVec2 spot = IconSpot(frame);
+        if (sale.buyers.empty()) {
+            CellName(LoadName(index, sale).c_str());
+            DrawIcon(frame, sale.good, spot);
+            ImGui::TableNextColumn();
+            ImGui::TableNextColumn();
+            ImGui::PushStyleColor(ImGuiCol_Text, style::Dim);
+            CellName(none[row].c_str());
+            if (ImGui::CalcTextSize(none[row].c_str()).x > ImGui::GetContentRegionAvail().x)
+                ImGui::SetItemTooltip("%s", none[row].c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopID();
+            continue;
+        }
+        const fl::HoldBuyer& best = sale.buyers[0];
+        const fl::Route load = LoadTo(sale.good, sale.units, best);
+        const bool picked = s.picked && SameRoute(load, s.pick);
+        ImGui::SetNextItemAllowOverlap();  // on the button in it the pointer is not on the row
+        const bool clicked = RouteRow(LoadName(index, sale).c_str(), picked);
+        if (logPlaces)
+            LogRowSpot(frame, "ui: hold row " + number, spot);
+        PointedAt(frame, load, picked);
+        DrawIcon(frame, sale.good, spot);
+        ImGui::TableNextColumn();
+        ImVec2 markCentre;
+        InterestMark(frame, LegInterest(frame, load.out), &markCentre);
+        ImGui::TableNextColumn();
+        BaseCell(frame, best.base, nameAlone, nullptr, nullptr);
+        ImGui::TableNextColumn();
+        NumberCell(best.price);
+        ImGui::TableNextColumn();
+        NumberCell(best.jumps);
+        ImGui::TableNextColumn();
+        NumberCell(best.brings);
+        ImGui::TableNextColumn();
+        NumberCell(best.perJump);
+        ImGui::TableNextColumn();
+        bool list = false;
+        if (sale.buyers.size() == 1) {
+            ImGui::TextDisabled("only one");
+        } else {
+            const bool shown = s.buyersOf == sale.good;
+            if (shown)
+                ImGui::PushStyleColor(ImGuiCol_Text, style::Accent);
+            list = ImGui::SmallButton(AllButton(sale).c_str());
+            if (shown)
+                ImGui::PopStyleColor();
+            ImGui::SetItemTooltip("%s", shown ? "Back to the routes." : "Every base that takes it, in place of the routes below.");
+            if (logPlaces)
+                LogCentre(("ui: hold 'All' button " + number).c_str());
+        }
+        ImGui::PopID();
+        if (list) {
+            ListBuyers(frame, s.buyersOf == sale.good ? -1 : sale.good);
+            s.settle = 3;
+        } else if (clicked) {
+            PickLoad(frame, load);
         }
     }
-    const bool showStrip = s.picked && s.reveal > 0;
+    PopTallRows(frame);
+    ImGui::EndTable();
+}
 
+// In the place of CountLine while the list is of buyers.
+void BuyersLine(const Frame& frame, bool logPlaces)
+{
+    State& s = g_state;
+    const fl::HoldSale& sale = *SaleOf(s.buyersOf);
+    const std::string load = LoadName(*frame.index, sale);
+    // Text beside a button stands a little lower, so that the two line up.
+    ImGui::AlignTextToFramePadding();
+    if (s.buyers.empty())
+        ImGui::TextColored(style::Warning, "%s in your hold: %s.", load.c_str(), WhyNoBuyer(frame, sale).c_str());
+    else
+        ImGui::Text("%s the %s in your hold", (fl::FormatNumber(static_cast<double>(s.buyers.size())) + (s.buyers.size() == 1 ? " base takes" : " bases take")).c_str(), load.c_str());
+    ImGui::SameLine();
+    const bool leave = ImGui::Button("Back to the routes");
+    if (logPlaces)
+        LogCentre("ui: 'Back to the routes' button");
+    ImGui::SameLine();
+    if (!s.note.text.empty())
+        NoteText(s.note);
+    else if (s.buyers.empty())
+        ImGui::NewLine();
+    else
+        ImGui::TextDisabled(frame.asked != nullptr ? "(jumps from where you are; click one to pick it)" : "(list prices; jumps from where you are; click one to pick it)");
+    if (leave)
+        ListBuyers(frame, -1);
+}
+
+void BuyersTable(const Frame& frame, float height, bool logPlaces)
+{
+    State& s = g_state;
+    const fl::Index& index = *frame.index;
+    if (s.buyersOf < 0 || !ImGui::BeginTable("buyers", 6, kTableFlags | ImGuiTableFlags_Sortable | ImGuiTableFlags_ScrollY, ImVec2(0.0f, height)))
+        return;
+    const auto id = [](fl::BuyerColumn column) { return static_cast<ImGuiID>(column); };
+    float base = 0.0f, baseAlone = 0.0f;
+    double price = 0.0, jumps = 0.0, brings = 0.0, perJump = 0.0;
+    for (const fl::HoldBuyer& buyer : s.buyers) {
+        base = std::max(base, ImGui::CalcTextSize(BaseAndSystem(index, buyer.base).c_str()).x);
+        baseAlone = std::max(baseAlone, ImGui::CalcTextSize(index.baseNames[static_cast<size_t>(buyer.base)].c_str()).x);
+        price = std::max(price, buyer.price);
+        jumps = std::max(jumps, static_cast<double>(buyer.jumps));
+        brings = std::max(brings, buyer.brings);
+        perJump = std::max(perJump, buyer.perJump);
+    }
+    const float u = frame.scale;
+    std::vector<TableColumn> columns = {{"Sell at", kName, 1.0f, base, 0, id(fl::BuyerColumn::Base)},
+                                        {"Scan", kFixed | kUnsorted | ImGuiTableColumnFlags_NoResize, 36.0f * u, 0.0f},
+                                        {"Price", kNumber, 84.0f * u, FigureWidth(price), 1, id(fl::BuyerColumn::Price)},
+                                        {"Jumps", kFixed, 84.0f * u, FigureWidth(jumps), 2, id(fl::BuyerColumn::Jumps)},
+                                        {"Brings", kNumber | ImGuiTableColumnFlags_DefaultSort, 104.0f * u, FigureWidth(brings), 0, id(fl::BuyerColumn::Brings)},
+                                        {"Per jump", kNumber, 104.0f * u, FigureWidth(perJump), 3, id(fl::BuyerColumn::PerJump)}};
+    ColumnFit fit = FitTable(columns, 3);
+    const bool nameAlone = !fit.fits;
+    if (nameAlone) {
+        columns[0].content = baseAlone;
+        fit = FitTable(columns, 3);
+    }
+    SetUpTable(columns, fit, logPlaces ? "buyers" : nullptr);
+    HeaderTip(1, kMarks);
+    if (logPlaces)
+        LogHeaders();
+    if (const ImGuiTableSortSpecs* const specs = ImGui::TableGetSortSpecs(); specs != nullptr && specs->SpecsCount > 0) {
+        const fl::BuyerColumn column = static_cast<fl::BuyerColumn>(specs->Specs[0].ColumnUserID);
+        const bool descending = specs->Specs[0].SortDirection == ImGuiSortDirection_Descending;
+        if (column != s.buyerColumn || descending != s.buyersDescending) {
+            s.buyerColumn = column;
+            s.buyersDescending = descending;
+            ListBuyers(frame, s.buyersOf);
+            s.settle = 3;
+        }
+    }
+
+    const int units = SaleOf(s.buyersOf)->units;
+    for (size_t row = 0; row < s.buyers.size(); ++row) {
+        const fl::HoldBuyer& buyer = s.buyers[row];
+        const fl::Route load = LoadTo(s.buyersOf, units, buyer);
+        const bool picked = s.picked && SameRoute(load, s.pick);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::PushID(buyer.base);
+        const ImVec2 spot = ImGui::GetCursorScreenPos();
+        const std::string name = nameAlone ? index.baseNames[static_cast<size_t>(buyer.base)] : BaseAndSystem(index, buyer.base);
+        fl::Attitude attitude;
+        double standing = 0.0;
+        const bool known = BaseAttitude(frame, buyer.base, &attitude, &standing);
+        ImGui::PushStyleColor(ImGuiCol_Text, known ? AttitudeColour(attitude) : ImGui::GetStyleColorVec4(ImGuiCol_Text));
+        const bool clicked = RouteRow(name.c_str(), picked);
+        ImGui::PopStyleColor();
+        if (logPlaces && row < 6)
+            LogRow(index, load, "buyer " + std::to_string(row + 1));
+        if (logPlaces && row < 3)
+            LogRowSpot(frame, "ui: buyer row " + std::to_string(row + 1), spot);
+        if (picked)
+            Reveal();
+        PointedAt(frame, load, picked);
+        ImGui::PopID();
+        ImGui::TableNextColumn();
+        ImVec2 markCentre;
+        InterestMark(frame, LegInterest(frame, load.out), &markCentre);
+        ImGui::TableNextColumn();
+        NumberCell(buyer.price);
+        ImGui::TableNextColumn();
+        NumberCell(buyer.jumps);
+        ImGui::TableNextColumn();
+        NumberCell(buyer.brings);
+        ImGui::TableNextColumn();
+        NumberCell(buyer.perJump);
+        if (clicked)
+            PickLoad(frame, load);
+    }
+    ImGui::EndTable();
+}
+
+// `sideways`: how wide it is where it scrolls sideways; else 0.
+void RoutesTable(const Frame& frame, float height, float sideways, bool logPlaces)
+{
+    State& s = g_state;
+    const fl::Index& index = *frame.index;
+    const bool back = s.shownRoundTrip;
+    const int columns = static_cast<int>(ColumnsOf(back).size());
     // One table per layout: with the same name, the extra column would shift the remembered sort
     // order and widths onto the wrong columns.
     if (ImGui::BeginTable(back ? "roundtrips" : "routes", columns,
-                          kTableFlags | ImGuiTableFlags_Sortable | ImGuiTableFlags_ScrollY | (sideways ? ImGuiTableFlags_ScrollX : ImGuiTableFlags_None),
-                          ImVec2(0.0f, std::max(1.0f, tableHeight)), sideways ? needs : 0.0f)) {
+                          kTableFlags | ImGuiTableFlags_Sortable | ImGuiTableFlags_ScrollY | (sideways > 0.0f ? ImGuiTableFlags_ScrollX : ImGuiTableFlags_None),
+                          ImVec2(0.0f, height), sideways)) {
         SetUpColumns(frame, back, logPlaces);
         Legend(back);
         if (logPlaces)
@@ -1477,7 +1919,6 @@ void DrawTradeRoutes(const Frame& frame)
         }
 
         PushTallRows(frame);
-        bool pointed = false;
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(s.routes.size()));
         if (s.picked && s.reveal > 0 && s.pickRow >= 0 && static_cast<size_t>(s.pickRow) < s.routes.size())
@@ -1495,31 +1936,18 @@ void DrawTradeRoutes(const Frame& frame)
                     TellIfTooLong("Commodity", index.goodNames[static_cast<size_t>(leg.good)].c_str());
                 const bool clicked = RouteRow(index.goodNames[static_cast<size_t>(leg.good)].c_str(), picked);
                 if (logPlaces && (row < 3 || picked)) {
-                    // Where its picture is: the middle of the row can be a column's edge, which is for dragging.
-                    const float x = spot.x + 0.5f * std::max(frame.iconSize, ImGui::GetTextLineHeight());
-                    const float y = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
-                    // As LogCentre: the place that is named is in sight. Not all of the row: the one that has just moved up
-                    // from under the strip can lack the last of its height.
-                    const bool there = InSight(y, y + 1.0f);
-                    if (there && row < 3)
-                        Log("ui: route row %d centre at %.0f, %.0f", row + 1, x, y);
-                    if (there && picked)
-                        Log("ui: picked row centre at %.0f, %.0f", x, y);
+                    if (row < 3)
+                        LogRowSpot(frame, "ui: route row " + std::to_string(row + 1), spot);
+                    if (picked)
+                        LogRowSpot(frame, "ui: picked row", spot);
                 }
                 if (logPlaces && row < 6)
                     LogRow(index, route, std::to_string(row + 1));
                 if (logPlaces && picked)
                     LogRow(index, route, "as picked");
-                if (picked && s.reveal > 0) {
-                    // The strip that opens for a route must not cover the very row it is about.
-                    const float below = ImGui::GetItemRectMax().y - ImGui::GetCurrentWindow()->InnerRect.Max.y;
-                    if (below > 0.0f)
-                        ImGui::SetScrollY(ImGui::GetScrollY() + below);
-                }
-                if (!picked && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {  // the strip tells all of the picked one
-                    pointed = true;
-                    RouteTooltip(frame, route);
-                }
+                if (picked)
+                    Reveal();
+                PointedAt(frame, route, picked);
                 ImGui::PopID();
                 if (DrawIcon(frame, leg.good, spot) && row == 0 && s.logPicture) {
                     s.logPicture = false;
@@ -1540,11 +1968,11 @@ void DrawTradeRoutes(const Frame& frame)
                         Log("ui: first route's scan mark (none)");
                 }
                 ImGui::TableNextColumn();
-                BaseCell(frame, leg.buyBase, logPlaces && row == 0 ? "buys at" : nullptr, logPlaces ? "Buy at" : nullptr);
+                BaseCell(frame, leg.buyBase, s.shortNames, logPlaces && row == 0 ? "buys at" : nullptr, logPlaces ? "Buy at" : nullptr);
                 ImGui::TableNextColumn();
                 NumberCell(leg.buyPrice);
                 ImGui::TableNextColumn();
-                BaseCell(frame, leg.sellBase, logPlaces && row == 0 ? "sells at" : nullptr, logPlaces ? "Sell at" : nullptr);
+                BaseCell(frame, leg.sellBase, s.shortNames, logPlaces && row == 0 ? "sells at" : nullptr, logPlaces ? "Sell at" : nullptr);
                 ImGui::TableNextColumn();
                 NumberCell(leg.sellPrice);
                 ImGui::TableNextColumn();
@@ -1570,12 +1998,163 @@ void DrawTradeRoutes(const Frame& frame)
             }
         }
         PopTallRows(frame);
-        if (!pointed)
-            s.pointedAt = fl::Route();  // pointed at again, it is told to the log again
-        if (s.reveal > 0)
-            --s.reveal;
         ImGui::EndTable();
     }
+}
+
+}  // namespace
+
+void LetGoOfPickedRoute(const Frame& frame)
+{
+    if (g_state.picked)
+        DropPick(frame);
+}
+
+void ClearTheMap(const Frame& frame)
+{
+    LetGoOfPickedRoute(frame);
+    TakeOffTheMap(frame.shared);
+    if (frame.diagnostics)
+        Log("ui: map: cleared");
+}
+
+void KeepPickedRouteCurrent(const Frame& frame)
+{
+    const State& s = g_state;
+    if (s.picked && OutOfDate(frame))
+        Recompute(frame);  // the tab itself, if it is the one on screen, then finds nothing left to do
+}
+
+bool RouteOnTheMap(const Frame& frame, PickNow* now)
+{
+    const State& s = g_state;
+    if (!s.picked || frame.shared->routeOwner != kTabRoutes)
+        return false;
+    using Kind = data::KeptPick::Kind;
+    now->kind = Aboard(s.pick) ? Kind::Hold : s.pickRoundTrip ? Kind::RoundTrip : Kind::Route;
+    now->good = s.pick.out.good;
+    now->from = s.pick.out.buyBase;
+    now->to = s.pick.out.sellBase;
+    now->gatesOnly = s.shownFilter.gatesOnly;
+    if (Aboard(s.pick))
+        return true;  // the rest is what it is when it is picked again
+    now->units = s.pick.out.units;
+    now->hold = s.pickMeans.hold;
+    now->credits = s.pickMeans.credits;
+    if (s.pickRoundTrip && s.pick.hasBack) {
+        now->goodBack = s.pick.back.good;
+        now->unitsBack = s.pick.back.units;
+    }
+    return true;
+}
+
+std::string PickRouteAgain(const Frame& frame, const PickNow& was)
+{
+    State& s = g_state;
+    if (Locked(frame, kTabRoutes))
+        return "its page is off";
+    using Kind = data::KeptPick::Kind;
+    fl::Route route;
+    route.out.good = was.good;
+    route.out.buyBase = was.from;
+    route.out.sellBase = was.to;
+    route.out.units = was.units;
+    if (was.goodBack >= 0) {
+        route.hasBack = true;
+        route.back.good = was.goodBack;
+        route.back.buyBase = was.to;
+        route.back.sellBase = was.from;
+        route.back.units = was.unitsBack;
+    }
+    s.pick = route;
+    if (!StillOne(frame)) {
+        s.pick = fl::Route();
+        return was.kind == Kind::Hold ? "there is none of it aboard any more, or nobody this pilot can sell it to there" : "it is no route to fly for this pilot any more";
+    }
+    s.picked = true;
+    s.pickRow = -1;
+    s.pickRoundTrip = was.kind == Kind::RoundTrip;
+    s.pickMeans = {was.hold, was.credits};
+    // The settings it was found under, or it would turn into something else as soon as the list is made.
+    s.gatesOnly = was.gatesOnly;
+    if (was.kind != Kind::Hold)
+        s.roundTrip = s.pickRoundTrip;
+    frame.shared->routeOwner = kTabRoutes;
+    Recompute(frame);
+    return std::string();
+}
+
+void DrawTradeRoutes(const Frame& frame)
+{
+    State& s = g_state;
+    TakePatrols(frame);
+    if (OutOfDate(frame))
+        Recompute(frame);  // before the settings are drawn: it puts the pilot's own into them
+    TakeHistory(frame);
+    if (const int asked = std::exchange(frame.shared->showHold, -1); asked >= 0 && SaleOf(asked) != nullptr)
+        ListBuyers(frame, asked);
+    // A page of its own: in a window dragged very small it is taller than its room, and scrolls.
+    ImGui::BeginChild("page");
+    const float sight = ImGui::GetContentRegionAvail().y;
+    if (Controls(frame) || s.stale)
+        Recompute(frame);
+
+    if (FollowWaypointsNote(frame, kTabRoutes, &s.note))
+        s.settle = 3;
+    // Places are logged once nothing has moved for a moment: a strip that opens or a list that
+    // grows takes a frame or two to settle.
+    if (frame.tabFrames == 1)
+        s.settle = 3;
+    const bool logPlaces = s.settle > 0 && --s.settle == 0 && frame.diagnostics;
+    s.pointed = false;
+    HoldTable(frame, logPlaces);
+    const bool routes = s.buyersOf < 0;
+    if (routes)
+        CountLine(frame, logPlaces);
+    else
+        BuyersLine(frame, logPlaces);
+    if (routes && s.routes.empty() && !s.note.text.empty())
+        NoteText(s.note);
+    if (frame.asked != nullptr && !(routes ? s.routes.empty() : s.buyers.empty()))
+        PricesHaveMoved(frame, true, logPlaces);
+
+    // The picked route is spelled out under the table, which gives up the room for it; never more
+    // than about half, with the rest of the words a scroll away.
+    std::string title;
+    std::vector<StripButton> buttons;
+    StripLayout strip;
+    float stripHeight = 0.0f;
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    const bool back = s.shownRoundTrip;
+    Measure(frame, back);
+    // A table that has too little room for its names cuts them; in a window that is dragged very small it keeps to
+    // what they need, and scrolls sideways.
+    const float needs = LeastWidth(frame, back), bar = ImGui::GetStyle().ScrollbarSize;
+    const bool sideways = routes && room.x < kNarrow * frame.scale && needs > room.x - bar;
+    float tableHeight = room.y;
+    if (s.picked) {
+        title = StripTitle(frame);
+        buttons = StripButtons(frame);
+        strip = LayOutStrip(title, buttons, room.x);
+        stripHeight = std::min(strip.height, room.y * 0.55f);
+        const float apart = ImGui::GetStyle().ItemSpacing.y;
+        const float least = std::floor(ImGui::GetTextLineHeight() + ImGui::GetStyle().CellPadding.y * 2.0f + 2.5f * RowHeight(frame) + (sideways ? bar : 0.0f));  // its head and two rows
+        tableHeight = room.y - stripHeight - apart;
+        if (tableHeight < least) {
+            tableHeight = least;
+            stripHeight = std::min(strip.height, std::max(stripHeight, sight - least - apart));
+        }
+    }
+    const bool showStrip = s.picked && s.reveal > 0;
+
+    if (s.buyersOf >= 0)
+        BuyersTable(frame, std::max(1.0f, tableHeight), logPlaces);
+    else
+        RoutesTable(frame, std::max(1.0f, tableHeight), sideways ? needs : 0.0f, logPlaces);
+    if (s.reveal > 0)
+        --s.reveal;
+    if (!s.pointed)
+        s.pointedAt = fl::Route();  // pointed at again, it is told to the log again
     if (s.picked && stripHeight > 0.0f)
         DrawStrip(frame, title, buttons, strip, stripHeight, logPlaces);
     if (showStrip && ImGui::GetScrollMaxY() > 0.0f)

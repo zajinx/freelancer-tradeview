@@ -24,8 +24,9 @@ struct Config {
     bool      testFaultThrow = false;       // self-test only (test_fault_throw): that fault is a C++
                                             // exception and not an access violation
     int       testFaultStack = 0;           // self-test only (test_fault_stack): run out of stack instead, in the
-                                            // drawing (1; test_fault_frame says when), at a message (2), or as the
-                                            // game reads its mouse (3 polled, 4 buffered); and in the sounds. 0 = never
+                                            // drawing (1; test_fault_frame says when), at a message (2), as the
+                                            // game reads its mouse (3 polled, 4 buffered), or at a key typed into
+                                            // a text box (5); and in the sounds. 0 = never
     wchar_t   testExeDir[MAX_PATH] = L"";   // self-test only (test_exe_dir): read the data of the install
                                             // whose EXE folder this is, not of the folder the game runs from
     bool      showAll = false;              // show = all: the whole universe; otherwise (show = visited)

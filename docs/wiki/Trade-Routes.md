@@ -56,6 +56,33 @@ first the two prices, then the units, then the jumps. The column the list is sor
 systems go too. What is left out is in the details of the route. In a very narrow one the table can be scrolled sideways. A name
 that is cut off all the same ends in dots: point at the row to read it whole.
 
+## What is in your hold
+
+If your newest save has commodities in the hold, they stand above the list, one line for each. It does not matter where you bought them,
+or whether you still have money.
+
+| Column | Meaning |
+|---|---|
+| **In your hold** | How many, and of what |
+| **Scan** | As in the list below, for the way to that base |
+| **Sells best at**, **Price** | The base that gives the most for one unit, and how much. Of two that give the same, the nearer one |
+| **Jumps** | From where the game last saved you. 0 is the system you are in |
+| **Brings** | What all of it sells for there |
+| **Per jump** | That, divided by the jumps |
+| **Buyers** | **All 5** lists every base that takes it, in place of the routes: click the heading of a column to sort them. **Back to the routes** brings the list back |
+
+Only bases that the list below would sell at as well are in it: known to you, where you can land, not closed by the story. **Max jumps**, **Jump
+gates only**, **Avoid locked gates** and **Skip hostile bases** count here too. Hold, Credits and Start in do not. If nobody is left, the line says why: "No base you know takes it", "No buyer
+with these settings".
+
+Click a line, or a base in the long list, to pick it. It is then the picked route like any other, and begins where you are: **Show on map** draws the way from
+there, and [Set waypoints](Map.md#waypoints-in-the-game) works for it. With each save the way begins where you are by then, and once the load is sold the pick is let go of.
+
+**What you paid** is not in the list, because a save does not say it. The strip under the list says what the [ship's log](The-Ships-Log.md) can tell: "You paid
+about 1,200 for this load: a profit of about 2,300." or "What you paid for this load is not known."
+
+Equipment, ammunition and the levels of the ship's computer are not in the block, also if they lie in the hold. If there is nothing to sell, the block is not there.
+
 ## Details of a route
 
 Point at a row to read it in full: what to pay, who owns each base, the way, and who scans for the cargo. Where your money and not your
@@ -80,6 +107,11 @@ Click the route in the list again for figures as of now.
 
 If you tick or untick **Round trip**, and the new list has the same load, the strip goes over to that trip. If it does not, the strip
 stays as it was and begins with "As picked, one way." or "As picked, there and back."
+
+**It is still there when you start the game again,** the route, the round trip or the load from your hold, with the figures it was picked
+with. TradeView keeps it in a small file: see [How it works](How-It-Works.md#what-it-writes). It comes back for the pilot it was picked for, by name, and only if
+the route is still one for them. If you load the game of a pilot of another name first, it waits. The waypoints in the game do not come back: press
+**Set waypoints** again.
 
 It is let go of when you press **Clear** here or on the Map, when you pick something else, or when you load the game of a pilot who does not know one of its
 bases.
@@ -167,13 +199,14 @@ page says why:
 
 | What it says | Meaning |
 |---|---|
-| "No save game was found, so nothing counts as visited yet. A route needs two bases you have landed on." | The game has not saved yet, or its saves were not found |
+| "No save game was found, so nothing counts as visited yet. A route needs two bases you have landed on." | The game has not saved yet, its saves were not found, or you play on a server |
+| "Multiplayer game: the server keeps your pilot, so nothing counts as visited." | There is no single-player save to go by. See [Multiplayer](Multiplayer.md) |
 | "You have not landed anywhere yet. A route needs two bases you have landed on." | Land, and let the game save |
 | "You have landed on one base so far, and a route needs two." | One more |
 | "Between the 2 bases you have landed on there is nothing worth carrying." | Land on more bases |
 | "What could be carried between the bases you have landed on is out of your reach for now: a station is closed, or does not sell to you." | Land on more bases, or see [Stations](Stations.md) for what they ask of you |
 
-Behind each of these stands "To see everything instead, set show = all in TradeView.ini." See
+Behind each of these stands how to see everything instead: with `show = all` in `TradeView.ini`. See
 [Showing everything](First-Steps.md#showing-everything).
 
 **Otherwise it is the settings:**

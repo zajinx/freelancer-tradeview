@@ -262,5 +262,19 @@ TEST(ledger_what_is_lost_is_a_loss)
     if (!ledger.goods.empty()) {
         CHECK_EQ(Say(ledger.goods[0]), std::string("Gold: bought 10, picked up 0, sold 0, lost 6, held 4, profit -300"));
         CHECK_EQ(ledger.goods[0].heldCost, 200.0);
+        CHECK_EQ(ledger.goods[0].heldFree, 0);
     }
+}
+
+// What lies in the hold is not all paid for: some of it was aboard before anything is known.
+TEST(ledger_tells_how_much_of_the_hold_it_has_no_price_for)
+{
+    const std::vector<fl::Snapshot> saves = {At("Aa01_01_Base", 0, 1000, {{"commodity_gold", 3}}), At("Aa01_01_Base", 10, 500, {{"commodity_gold", 13}})};
+    const Ledger ledger = Of(saves, {0, 1});
+    CHECK_EQ(ledger.goods.size(), size_t(1));
+    if (ledger.goods.empty())
+        return;
+    CHECK_EQ(ledger.goods[0].held, 13);
+    CHECK_EQ(ledger.goods[0].heldCost, 500.0);
+    CHECK_EQ(ledger.goods[0].heldFree, 3);
 }

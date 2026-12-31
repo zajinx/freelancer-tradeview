@@ -44,6 +44,7 @@ struct WayToFly {
     std::vector<int> jumps;      // one for each step from system to system (Universe::jumps), in order
     uint32_t in = 0;             // CreateId of the system the pilot is in; 0: not known, and it is the whole way
     std::vector<int> before = {};  // with beginAtFrom, from another system than the first base's: the jumps that take the pilot to that one
+    int fromSystem = -1;         // with `from` -1: the way begins in this system and at no base (Universe::systems), for what is aboard already
 };
 
 // The object of each jump, in the system it is left by, and where a ship docks at the base at the end. The game marks nothing but the

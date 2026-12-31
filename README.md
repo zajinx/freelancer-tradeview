@@ -16,7 +16,7 @@ have been from the game's save games, which it only reads. As it ships, it chang
 
 *Test runs with the real game's data and a made-up pilot, the first two with everything shown.*
 
-**Version 0.6.0.** It is not released yet. Its author flew it for half an hour on 29 December 2026, with the settings it ships with. Every page was
+**Version 0.6.1.** It is tested outside the game; in the game, only typing into its boxes was tried, on 31 December 2026 on a copy of the game. What it adds to 0.6.0 is small: what is in your hold, a pick that is kept, words about multiplayer, and boxes that take every key. Version 0.6.0 is released; its author flew it for half an hour on 29 December 2026, with the settings it ships with. Every page was
 opened, and nothing went wrong. Version 0.5.0 was flown before that, on 27 and 28 December, both at 2560 x 1600 with DxWrapper and ReShade. The
 button **Set waypoints**, the levels of the ship's computer and the living market's own prices were tried on 30 December, on a copy of the game, in part.
 Some things nobody has tried yet: see [Not tested, and known limits](#not-tested-and-known-limits).
@@ -129,16 +129,31 @@ More: [Settings](docs/wiki/Settings.md).
 sound volume.
 
 **Writes:** only in the folder `%LOCALAPPDATA%\TradeView`: its log, `TradeView.log`, and its memory, `computer.db`, with up to two small
-files beside it while it is in use. A memory that cannot be used is renamed, not deleted. The memory holds what your saves say, so your
+files beside it while it is in use. A memory that cannot be used is renamed, not deleted. While something is picked, `picked-route.txt` holds it for the
+next start of the game. The memory holds what your saves say, so your
 pilot's name, places and credits, and is not encrypted. Nothing is written into the game's folder or your saves. TradeView does not use
 the network. Every file it can make is listed in [How it works](docs/wiki/How-It-Works.md#what-it-writes).
 
 **In the running game** it changes no credits, no cargo, no standing and, as it ships, nothing else of the game's data. If you set `economy = on`, it
 changes the prices of trade goods, in single player only, until the game is closed: see [Market](docs/wiki/Market.md#in-the-game-as-well). If you press
 **Set waypoints** on the Map, it replaces the waypoints of the game's navigation, in single player only: see [Map](docs/wiki/Map.md#waypoints-in-the-game). The calls for the picture and
-the mouse, and the messages for the game's window, pass through TradeView first. And there is one thing it asks of Windows: to keep 32 KB
+the mouse, and the messages for the game's window, pass through TradeView first. While you type into a box of the window, the game does not get those keys. And there is one thing it asks of Windows: to keep 32 KB
 of the game's stack in reserve, which is memory that every running program works with. If TradeView ever used that memory up by a mistake
 of its own, the fault can then be caught and the window switched off, where otherwise the game would end. You notice nothing of it.
+
+## Multiplayer
+
+On a server your pilot is kept by the server, and TradeView knows pilots only from the single-player saves on your computer. So:
+
+- **Without a single-player save** the window says that nothing counts as visited, and the lists are empty. Set `show = all` in `EXE\TradeView.ini` and start the
+  game again: Trade Routes, Stations, Items, Map and Black Market then list everything. Type in your hold and credits yourself. Reputation and the Log stay empty.
+- **With one** the window shows that pilot, not the one you are flying. The line at the top says so.
+- **Prices and goods are those of your own game's files.** A server can have others.
+- TradeView sends the server nothing. `economy = on` and **Set waypoints** work in single player only.
+- A server may refuse an added DLL, or have rules against helpers like this one. Ask first.
+
+One player has reported that the window opens on a server. Nobody has reported more, and the words about multiplayer have not been seen on a real server. What works on each page is in the wiki, under
+[Multiplayer](docs/wiki/Multiplayer.md).
 
 ## Not tested, and known limits
 
@@ -159,8 +174,7 @@ of its own, the fault can then be caught and the window switched off, where othe
 - Prices are worked out from the game's files. Nobody has compared them with the trading screen yet. The log uses today's prices for old
   flights too: after a mod has changed prices, what it says of old trades can change.
 - What used equipment brings, 0.3 of its price, was read in the game's code. The equipment dealer's screen shows it for some parts of a ship; no save has yet.
-- Multiplayer has not been tried. TradeView knows only single-player saves, so on a server it would show the pilot of the newest of those.
-  A server may also refuse an added DLL, or have rules against helpers like this one.
+- Hardly anybody has tried it on a server: see [Multiplayer](#multiplayer).
 - HD Edition with dgVoodoo or the old Direct3D 8 file has not been tried, only DxWrapper with ReShade.
 - Everything about scans, patrols and bribes comes from the game's files and from studies of its code. None of it has been
   checked in the game. "Quiet" and "watched" are estimates, and so is what radiation and minefields take off a ship.

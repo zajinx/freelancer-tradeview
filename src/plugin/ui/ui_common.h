@@ -9,6 +9,7 @@
 #include "fit.h"
 #include "fldata/index.h"
 #include "fldata/starmap.h"
+#include "head_line.h"
 #include "imgui.h"
 #include "ui.h"
 
@@ -21,10 +22,9 @@ const std::string& SystemOfBase(const fl::Index& index, int base);
 // --- the pilot -----------------------------------------------------------------------------------
 // All of these do nothing special while no save game has been read (frame.pilot is null).
 
-// What a page without anything to list begins with then: the same as the line above the tabs says.
-constexpr char kNoSave[] = "No save game was found, so nothing counts as visited yet.";
-// Why a page that lists only what the pilot has been to has nothing at all to list, and then `goesOn`. Empty where
-// there is a base it can list.
+// Why a page that lists only what the pilot has been to has nothing at all to list, and then `goesOn`. Without a save it begins
+// as the line above the tabs does (head_line.h), and ends with what can be done about it, on a server as well. Empty where there
+// is a base it can list.
 std::string NothingYet(const Frame& frame, const char* goesOn);
 
 // "Liberty Navy": the game's name for a faction of the index; "" for -1 or anything out of range.
@@ -76,6 +76,8 @@ void LeadTo(const Frame& frame, Leads leads, int index);  // brings the page up
 // The name as an item of its own. True when it is pressed, and then its page is on the way already. Plain
 // text if there is no page for it.
 bool NameLink(const Frame& frame, Leads leads, int index, const char* text, const ImVec4& colour);
+// Words that can be pressed and look like such a name, for what leads somewhere else than to a name's page.
+bool PressableWords(const char* text, const ImVec4& colour);
 // The line alone, for a name that is drawn or pressed in another way: `at` is where its letters begin.
 void NameLine(ImVec2 at, float width, const ImVec4& colour, bool pointed);
 // The same under a name somewhere in a text that is already broken into lines, from `at`.
@@ -93,6 +95,9 @@ void HeadingText(const char* text);
 void SectionText(const char* text);
 // The header row of a table, in place of ImGui::TableHeadersRow.
 void HeadersRow();
+// The box above a list to type a part of a name into, as wide as there is room, and while there is something in it a
+// cross at its right end that empties it and leaves the keyboard in the box. True when the text has changed.
+bool FilterBox(const Frame& frame, const char* id, char* text, size_t size);
 // An entry of a list or a drop-down; the selected one is in the colour of what is selected.
 bool ListSelectable(const char* label, bool selected);
 
@@ -163,7 +168,7 @@ void TakeWaypointsOut(Shared* shared, int page);
 // For when "Set waypoints" is pressed. `first`: the base they lead to before the way on the map begins; empty if they begin with that.
 void PutWaypointsIn(Shared* shared, const fl::WaypointList& list, const std::string& first);
 // Why the running game cannot be given waypoints just now, whatever is on the map. Null if it can.
-const char* GameSaysNo(live::WaypointsState state);
+const char* GameSaysNo(const Frame& frame);
 // Once in every frame of a page with such a button, before it draws: what it is to say of the last press. That stands until something else is
 // on the map; until the game has let go of them, where they were set; else until the page is left. True if it is another than before.
 bool FollowWaypointsNote(const Frame& frame, int page, WaypointsNote* note);

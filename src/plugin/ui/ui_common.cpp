@@ -127,7 +127,12 @@ std::string NothingYet(const Frame& frame, const char* goesOn)
 {
     if (frame.known == nullptr || std::find_if(frame.known->bases.begin(), frame.known->bases.end(), [](char landed) { return landed != 0; }) != frame.known->bases.end())
         return std::string();
-    return std::string(frame.visited == nullptr ? kNoSave : "You have not landed anywhere yet.") + " " + goesOn;
+    const std::string then = *goesOn != '\0' ? std::string(" ") + goesOn : std::string();
+    if (frame.visited != nullptr)
+        return "You have not landed anywhere yet." + then;
+    const std::string everything = " to see everything, with the prices of your own game's files.";
+    return frame.multiplayer ? std::string(kServerKeepsPilot) + " Set show = all in EXE\\TradeView.ini and start the game again" + everything
+                             : kNoSave + then + " In multiplayer the server keeps your pilot and no save comes: set show = all in EXE\\TradeView.ini then, and start the game again," + everything;
 }
 
 void DimText(const std::string& text)
@@ -301,6 +306,12 @@ bool NameLink(const Frame& frame, Leads leads, int index, const char* text, cons
     return pressed;
 }
 
+bool PressableWords(const char* text, const ImVec4& colour)
+{
+    bool pointed = false;
+    return PressableText(text, colour, &pointed);
+}
+
 fl::Words ListedNames(const fl::Words& names, size_t most)
 {
     const size_t shown = std::min(names.size(), most);
@@ -416,6 +427,42 @@ void HeadersRow()
     ImGui::TableHeadersRow();
     ImGui::PopStyleColor();
     ImGui::PopFont();
+}
+
+bool FilterBox(const Frame& frame, const char* id, char* text, size_t size)
+{
+    ImGui::PushID(id);
+    ImGuiStorage& kept = *ImGui::GetStateStorage();
+    const ImGuiID cleared = ImGui::GetID("cleared"), crossed = ImGui::GetID("crossed");
+    if (kept.GetBool(cleared)) {
+        kept.SetBool(cleared, false);
+        ImGui::SetKeyboardFocusHere();  // the press on the cross took the keyboard from the box
+    }
+    const bool cross = text[0] != '\0';
+    const float side = ImGui::GetFrameHeight(), gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    ImGui::SetNextItemWidth(cross ? -(side + gap) : -1.0f);
+    bool changed = ImGui::InputTextWithHint("##text", "Filter by name", text, size);
+    const ImGuiLastItemData box = ImGui::GetCurrentContext()->LastItemData;  // what the page asks next is about the box
+    if (cross) {
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("##clear", ImVec2(side, side))) {
+            text[0] = '\0';
+            changed = true;
+            kept.SetBool(cleared, true);
+        }
+        ImGui::SetItemTooltip("Empty the box");
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax(), middle((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f);
+        const float arm = side * 0.18f, thick = 1.4f * frame.scale;
+        const ImU32 ink = ImGui::GetColorU32(ImGui::IsItemHovered() ? style::Bright : style::Text);
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(middle.x - arm, middle.y - arm), ImVec2(middle.x + arm, middle.y + arm), ink, thick);
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(middle.x - arm, middle.y + arm), ImVec2(middle.x + arm, middle.y - arm), ink, thick);
+        if (frame.diagnostics && !kept.GetBool(crossed))
+            LogCentre("ui: cross that empties the box");
+    }
+    kept.SetBool(crossed, cross);
+    ImGui::GetCurrentContext()->LastItemData = box;
+    ImGui::PopID();
+    return changed;
 }
 
 bool ListSelectable(const char* label, bool selected)
@@ -833,7 +880,7 @@ bool IconSelectable(const Frame& frame, int good, const char* text, bool selecte
 
 void TakeOffTheMap(Shared* shared)
 {
-    shared->routeGood = shared->routeFrom = shared->routeTo = -1;
+    shared->routeGood = shared->routeFrom = shared->routeTo = shared->routeFromHere = -1;
     shared->routeWay.clear();
     shared->routeJumps.clear();
     shared->routeNote.clear();
@@ -858,6 +905,15 @@ void AskFor(Shared* shared, live::GameWaypoints::Wish wish, int page)
 
 Drawn OnTheMapNow(const Shared& shared) { return {shared.routeGood, shared.routeFrom, shared.routeTo, shared.routeWay, shared.routeJumps}; }
 
+// Whether the map still draws what it did. The way of a load that is aboard begins where the pilot is, and so it gets shorter
+// with every save on it: that is still the same one.
+bool StillThat(const Drawn& then, const Drawn& now)
+{
+    const bool shorter = then.from < 0 && now.from < 0 && then.good == now.good && then.to == now.to && !now.way.empty() && now.way.size() <= then.way.size() &&
+                         std::equal(now.way.rbegin(), now.way.rend(), then.way.rbegin());
+    return then == now || (then.good >= 0 && shorter);
+}
+
 }  // namespace
 
 const char* WaypointsGoToo(const Shared& shared, int page)
@@ -879,9 +935,12 @@ void PutWaypointsIn(Shared* shared, const fl::WaypointList& list, const std::str
     shared->waypointsFirst = first;
 }
 
-const char* GameSaysNo(live::WaypointsState state)
+const char* GameSaysNo(const Frame& frame)
 {
     using To = live::WaypointsState;
+    To state = frame.shared->waypoints.state;
+    if (state == To::Nobody && frame.multiplayer)
+        state = To::OtherPlayers;  // the pilot is looked for in server.dll, which need not be there on a server
     switch (state) {
     case To::Ready: return nullptr;
     case To::NotAsked: return "The game has not been asked yet.";  // for one frame
@@ -901,7 +960,7 @@ bool FollowWaypointsNote(const Frame& frame, int page, WaypointsNote* note)
     live::GameWaypoints& game = shared.waypoints;
     const Answer answer = std::exchange(game.answer, Answer::None);
     if (answer != Answer::None) {
-        const char* const no = GameSaysNo(game.state);
+        const char* const no = GameSaysNo(frame);
         shared.noteFor = OnTheMapNow(shared);
         shared.noteOfSet = answer == Answer::Set;
         shared.note.warns = answer == Answer::NotSet || answer == Answer::NotEmptied;
@@ -915,7 +974,7 @@ bool FollowWaypointsNote(const Frame& frame, int page, WaypointsNote* note)
             Log("ui: %s: the waypoints' note: %s", shared.waypointsAskedOn == kTabRoutes ? "routes" : shared.waypointsAskedOn == kTabBlackMarket ? "black market" : "map", shared.note.text.c_str());
     } else if (!shared.note.text.empty()) {
         const bool left = page == shared.waypointsAskedOn && frame.tabFrames == 1;  // and come back to
-        if (!(shared.noteFor == OnTheMapNow(shared)) || (shared.noteOfSet ? !game.ours : left))
+        if (!StillThat(shared.noteFor, OnTheMapNow(shared)) || (shared.noteOfSet ? !game.ours : left))
             shared.note = WaypointsNote();
     }
     const WaypointsNote now = page == shared.waypointsAskedOn ? shared.note : WaypointsNote();

@@ -10,7 +10,7 @@ Start here when something does not work. The log is a text file:
 
 Type `%LOCALAPPDATA%\TradeView` into the address bar of Windows Explorer to open its folder. The file is
 replaced each time the game starts, so **copy it before you start the game again**. It stops at 16 MB; its last line then
-says so. If Windows does not say where `%LOCALAPPDATA%` is, which hardly ever happens, the log and the ship's memory are in a folder
+says so. If Windows does not say where `%LOCALAPPDATA%` is, which hardly ever happens, the log, the ship's memory and the picked route are in a folder
 `TradeView` in the folder for temporary files, `%TEMP%`.
 
 The first line names the version of TradeView and when it was built, in UTC, which can be some hours off your own clock:
@@ -82,11 +82,22 @@ If neither of the first two is there, another program may be taking the key. Set
 |---|---|
 | "Reading the game's data files..." | Wait a second |
 | "The game's data files could not be read: ..." | The text after it is the reason. The log has more, on lines with `data:` |
-| "No save game was found, so nothing counts as visited yet." | Save the game once. If you have saves, the log says where TradeView looks for them: "save games are looked for in" |
+| "No save game was found, so nothing counts as visited yet." | See [below](#no-save-game-was-found-so-nothing-counts-as-visited-yet) |
+| "Multiplayer game: the server keeps your pilot, so nothing counts as visited." | Set `show = all` in `EXE\TradeView.ini` and start the game again. See [Multiplayer](Multiplayer.md) |
 | "You have not landed anywhere yet.", or "0 bases ..." at the right end of the line at the top | Land on a base and save, or [show everything](First-Steps.md#showing-everything) |
 
 For an empty list in Trade Routes see
 [When the list is empty](Trade-Routes.md#when-the-list-is-empty).
+
+### "No save game was found, so nothing counts as visited yet."
+
+TradeView knows who you are and where you have been from the game's single-player saves on your computer. It found none it could read. Which of these is it?
+
+- **You have just begun a game.** Save once, or take off from a base, which makes the game save. The lists fill within a few seconds.
+- **You play on a server.** The server keeps your pilot, and there will be no save. Close the game, set `show = all` in `EXE\TradeView.ini` and start it again:
+  Trade Routes, Stations, Items, Map and Black Market then have every base, with the prices in your own game's files. Reputation and the Log stay empty.
+  [Multiplayer](Multiplayer.md) says what works there, page by page.
+- **You have saves, and it does not find them.** The log says where it looks: "save games are looked for in".
 
 ## The log does not go back far enough
 
@@ -127,6 +138,18 @@ switch it off for a mod: it guards the whole computer. Leave TradeView out then.
 - Too fast or too slow: change `mouse_speed` in the [settings](Settings.md).
 - It does not move at all: try `mouse = window`. The game then keeps receiving the mouse while the window is
   open, so the ship may turn with it.
+
+## A key does nothing in a search box
+
+Up to version 0.6.0 this was so for the keys that the game uses itself, Backspace and N among them. Version 0.6.1 puts it right. If it still happens, look
+in the log for the last line with `keys for a text box`. It says how many presses came the usual way, how many TradeView had to find by itself, and how many it kept from the game. Send that line along with your report, and say whether you were docked,
+and which screen of the base was open.
+
+## The ship does something while I type
+
+While a box of the window has the keyboard, the game should hear nothing of what you type. See that the cursor blinks in the box: when none has the keyboard, the game's keys work as always. If the
+game acts on what you type all the same, look in the log for a line with `WH_GETMESSAGE`. If it says that Windows refused the hook, TradeView cannot keep these keys from the game on your
+computer. Send that line along with your report.
 
 ## ReShade, DxWrapper and other overlays
 
@@ -221,11 +244,11 @@ plant, scanner and tractor beam of a ship you traded in. The credits in your sav
 report it, with the base, the good, both prices and the line at the top of Market.
 Prices have not been compared with the trading screen yet.
 
-**Does it work in multiplayer?** It has not been tried, and it knows only single-player saves. On a server it would show the pilot of
-your newest single-player save, not the one you are flying. It sends nothing to the server and changes nothing in the game: `economy = on` counts in single
-player only. But a server
+**Does it work in multiplayer?** In part, and hardly anybody has tried. It knows only single-player saves. If you have one, it shows that pilot on a server too, not
+the one you are flying, and says so at the top. If you have none, set `show = all`. The prices are those of your own files. It sends nothing to the server and changes nothing
+in the game there. But a server
 may look at your files and refuse an added DLL, or have rules against helpers like this one. Ask whoever runs it, or take TradeView out
-before you play there. See [What is not tested](How-It-Works.md#what-is-not-tested).
+before you play there. See [Multiplayer](Multiplayer.md).
 
 **Does the game stop while the window is open?** No.
 

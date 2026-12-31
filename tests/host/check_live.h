@@ -20,8 +20,9 @@ using LiveGetModuleHandleW_t = HMODULE(WINAPI*)(LPCWSTR);
 using LiveGetProcAddress_t = FARPROC(WINAPI*)(HMODULE, LPCSTR);
 LiveGetModuleHandleW_t g_liveGetModuleHandleW = nullptr;
 LiveGetProcAddress_t g_liveGetProcAddress = nullptr;
-int g_liveModuleLookups = 0;    // times the plugin asked Windows for server.dll or common.dll
-int g_liveFunctionLookups = 0;  // times it asked for one of the game's functions
+int g_liveModuleLookups = 0;    // times the plugin asked Windows for server.dll
+int g_liveFunctionLookups = 0;  // times it asked for one of the game's functions, but for the next one
+int g_liveQuestions = 0;        // times it asked for SinglePlayer of common.dll: whether this is a multiplayer game (src/plugin/live/multiplayer), while the window is open
 
 HMODULE g_fakeCommon = nullptr, g_fakeServer = nullptr;
 FakeGame* g_fake = nullptr;
@@ -29,7 +30,7 @@ std::wstring g_fakeFolder;
 
 HMODULE WINAPI CountingGetModuleHandleW(LPCWSTR name)
 {
-    if (name != nullptr && (_wcsnicmp(name, L"server", 6) == 0 || _wcsnicmp(name, L"common", 6) == 0))
+    if (name != nullptr && _wcsnicmp(name, L"server", 6) == 0)
         ++g_liveModuleLookups;
     return g_liveGetModuleHandleW(name);
 }
@@ -37,7 +38,7 @@ HMODULE WINAPI CountingGetModuleHandleW(LPCWSTR name)
 FARPROC WINAPI CountingGetProcAddress(HMODULE module, LPCSTR name)
 {
     if (reinterpret_cast<UINT_PTR>(name) > 0xFFFF && name[0] == '?')  // a decorated C++ name; nothing else has one
-        ++g_liveFunctionLookups;
+        ++(strcmp(name, "?SinglePlayer@@YA_NXZ") == 0 ? g_liveQuestions : g_liveFunctionLookups);
     return g_liveGetProcAddress(module, name);
 }
 
@@ -302,8 +303,8 @@ void CheckLiveOff()
     C3hKeyOrders();
     C3hKeysAtRandom();
     Check(LiveLines() == 0 && !LogHas("live:"), "live: unless the ini says live = probe there is no line about it (%d)", LiveLines());
-    Check(g_liveModuleLookups == 0, "live: server.dll and common.dll were not looked for (%d)", g_liveModuleLookups);
-    Check(g_liveFunctionLookups == 0, "live: none of the game's functions was looked for (%d)", g_liveFunctionLookups);
+    Check(g_liveModuleLookups == 0, "live: server.dll was not looked for (%d)", g_liveModuleLookups);
+    Check(g_liveFunctionLookups == 0, "live: none of the game's functions was looked for, but for the one that knows a multiplayer game (%d)", g_liveFunctionLookups);
     Check(g_fake->calls == 0, "live: and none was called (%d)", g_fake->calls);
 }
 

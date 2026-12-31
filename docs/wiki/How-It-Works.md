@@ -39,9 +39,17 @@ game. TradeView looks for a newer save when you open the window and once a secon
 it is closed. The log and the
 charts use all your saves, and those in the [ship's memory](The-Ships-Memory.md).
 
+**One thing in the running game, as it ships:** whether it is a multiplayer game, through a function the game has for it (`SinglePlayer` in `common.dll`). TradeView asks four times
+a second while the window is open, so that it can say that the pilot it shows is not the one on the server. See [Multiplayer](Multiplayer.md). With a route on the Map it also asks whether
+**Set waypoints** can be used, and with `economy = on` what the traders ask.
+
 **One of the game's option files**, `PerfOptions.ini`, for the volume of the interface sounds.
 
 **Its own settings,** `EXE\TradeView.ini`. It never writes to them; the script that installs it does.
+
+**The keyboard:** the key messages that Windows sends to the game's window. While you type in one of the boxes of the window they go to the box and are kept from the game. TradeView then also looks at which
+keys are down in the game, in case a message did not arrive. The log counts such presses. With
+`diagnostics` on, as it ships, it also has what you searched for in Items. Keys you press in other programs are not looked at, except whether the key that opens the window is down.
 
 **The clipboard,** only when you press Ctrl+V (or Shift+Insert) while you type in one of the boxes of the window. Ctrl+C and Ctrl+X there
 put text from the box into it. Nothing else looks at the clipboard or changes it.
@@ -53,6 +61,7 @@ Only in the folder `%LOCALAPPDATA%\TradeView`:
 | File | What it is |
 |---|---|
 | `TradeView.log` | The [log file](Troubleshooting-and-FAQ.md#the-log-file). A new one is started every time the game starts. It stops at 16 MB |
+| `picked-route.txt` | What you have picked: the route, the load or the smuggling run that is on the map, and your pilot's name. It is there to be picked again at the next start, and is deleted as soon as nothing is picked. `picked-route.txt.new` is the same while it is being written |
 | `computer.db` | The [ship's memory](The-Ships-Memory.md): what each of your saves said. It is kept. `remember = off` switches it off |
 | `computer.db-wal`, `computer.db-shm` | Beside the memory while it is in use. They belong to it |
 | `computer.db.damaged-` and a date | A memory that could not be used, renamed. A second file, with `-wal` behind that name, may belong to it |
@@ -136,6 +145,7 @@ Version 0.6.0 was flown for half an hour on 29 December 2026, with the settings 
   round trips keeps, where the ledger says "about", and what the parts of a ship bring that you trade in.
 - What was changed in 0.5.0 after its author flew it, on 27 and 28 December 2026. The same holds for that. Most of all:
   prices are cut to whole credits, and a flight's amount in the log leaves out what was bought at its end.
+- Typing into the boxes of the window with keys that the game uses itself, which was put right in 0.6.1, and that the game no longer acts on them meanwhile.
 - Prices against the trading screen.
 - What used equipment brings, the engine, power plant, scanner and tractor beam of a ship you trade in among it. The 0.3 of the price that the
   log counts was read in the game's code. The equipment dealer's screen has it beside these four parts, but no sale in a save has borne it out.
@@ -146,9 +156,9 @@ Version 0.6.0 was flown for half an hour on 29 December 2026, with the settings 
   does not save. When you land it saves only where the story asks for it. In the flight with 0.5.0 it saved at take-off, on arriving and
   on leaving Freelancer while docked, and on 30 December on loading another game while docked. Nobody has watched the other cases yet.
 - What radiation, minefields and the like take off a ship.
-- **Multiplayer.** TradeView reads single-player saves only. On a server it would show the pilot of your newest single-player
-  game, and a server can have its own prices. A server may also look at the files of whoever joins. Nobody knows what any of them makes
-  of one more DLL.
+- **[Multiplayer](Multiplayer.md).** One player reported that the window opens on a server and finds no save. Nobody has reported more. TradeView reads single-player saves only. On a server it shows
+  the pilot of your newest one, and a server can have its own prices. That the line at the top then says so was tested outside the game only. A server may also look at the files of whoever joins. Nobody
+  knows what any of them makes of one more DLL.
 - Freelancer without HD Edition, and other mods.
 - HD Edition with dgVoodoo or with the old Direct3D 8 file as its graphics option. The tests and the runs in the
   game used DxWrapper, with ReShade.
@@ -164,6 +174,8 @@ Version 0.6.0 was flown for half an hour on 29 December 2026, with the settings 
 - What it changes while the game runs, it changes in memory only: the calls with which the game shows its picture and
   reads the mouse, and the messages for its window, pass through TradeView first. That is gone when the game
   closes.
+- From the first time you type into one of the boxes, the messages also pass through TradeView before the game's own look at them (Windows calls this a message hook). It is set for the game alone,
+  for the one thread its window belongs to, and never sees what you type in other programs. It is used for one thing: what you type into a box does not act in the game as well.
 - With `economy = on`, and only then, it also changes prices in the running game: those of trade goods, in single player, through a function the
   game has for it. It ships as `preview`, which changes nothing. That too is gone when the game closes. See [Market](Market.md#in-the-game-as-well).
 - If you press **Set waypoints** on the [Map](Map.md#waypoints-in-the-game), and only then, it hands the game waypoints for its own navigation, in single player,

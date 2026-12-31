@@ -19,6 +19,7 @@
 #include "imgui_impl_win32.h"
 #include "icons.h"
 #include "live/economy_run.h"
+#include "live/multiplayer.h"
 #include "live/probe.h"
 #include "live/waypoints_run.h"
 #include "log.h"
@@ -27,6 +28,7 @@
 #include "style.h"
 #include "ui/fit.h"
 #include "ui/head_line.h"
+#include "ui/kept_route.h"
 #include "ui/tab_icons.h"
 #include "ui/tabs.h"
 #include "ui/title_bar.h"
@@ -83,7 +85,8 @@ std::shared_ptr<const data::PricesInForce> g_pricesInForce;
 ui::TabFit g_tabFit;                         // how the tabs share their bar in this frame
 ui::TabMeasures g_tabMeasures;               // the sizes they are made of
 float g_tabWidths[ui::kTabDiagnostics + 1];  // and how wide each is
-ui::Shared g_shared;                         // what the tabs hand to each other
+ui::Shared g_shared;
+ui::PickKeeper g_pickKeeper;  // what is picked, from one start of the game to the next                         // what the tabs hand to each other
 int g_pilotLineLogged = 0;                   // the save version whose pilot line was last written to the log
 std::string g_headLogged;                    // what the line at the top last told the log, places included
 ImGuiID g_hoveredBefore = 0;                 // what the pointer was over the frame before
@@ -240,6 +243,8 @@ void LogMeasurements(const char* when)
     Log("measure (%s): pointer via %s; DirectInput reads: mouse polled %u (%u bytes), mouse buffered %u, keyboard %u; window messages: mouse move %u, raw input %u, key down %u, character %u",
         when, input::MouseSourceName(), in.mouseStateReads, in.mouseStateSize, in.mouseDataReads, in.keyboardReads,
         in.mouseMoveMessages, in.rawInputMessages, in.keyDownMessages, in.charMessages);
+    Log("measure (%s): keys for a text box: Backspace %u by message and %u without; other editing keys %u and %u; keys that type %u and %u; Backspace characters without the key %u; messages that came late %u; kept from the game %u",
+        when, in.backspaces, in.backspacesMissed, in.edits, in.editsMissed, in.letters, in.lettersMissed, in.bareBackspaces, in.lateMessages, in.keptFromGame);
     float pointerX = 0.0f, pointerY = 0.0f;
     if (input::PointerPosition(&pointerX, &pointerY))
         Log("measure (%s): pointer at %.0f, %.0f", when, pointerX, pointerY);
@@ -338,9 +343,10 @@ std::string PilotLine(const fl::Index& index, const fl::Situation& pilot)
 // The line above the tabs: who is flying and, at its right-hand end, how far the pages reach. It is there
 // from the first frame, so that the tabs do not move when the data arrives. Where there is not room for
 // both, the right-hand end gets shorter first; the pointer brings everything in full.
-void DrawHeadLine(const fl::Index* index)
+void DrawHeadLine(const fl::Index* index, bool multiplayer)
 {
     ui::HeadState state;
+    state.multiplayer = multiplayer;
     state.read = index != nullptr && g_scope != nullptr;
     state.failed = data::GetState() == data::State::Failed;
     state.showAll = g_cfg.showAll;
@@ -658,11 +664,13 @@ void DrawWindow()
         if (frame.index != nullptr)
             icons::Prepare(frame.iconSize);
         frame.mapPicture = frame.index != nullptr ? icons::MapPicture() : 0;
-        DrawHeadLine(frame.index);
+        frame.multiplayer = live::InMultiplayer(GetTickCount64());
+        DrawHeadLine(frame.index, frame.multiplayer);
         g_tabChanged = false;
         g_pointerOnTab = false;
         g_tabAsked = false;
         if (frame.index != nullptr) {
+            g_pickKeeper.PickAgain(frame);
             ui::KeepWithinModules(frame);
             ui::KeepRunOnMapCurrent(frame);
             ui::KeepPickedRouteCurrent(frame);
@@ -696,6 +704,8 @@ void DrawWindow()
             }
             ImGui::EndTabBar();
         }
+        if (frame.index != nullptr)
+            g_pickKeeper.KeepWhatIsPicked(frame);
 
         // The game's own sounds for the pointer: a faint one as it comes over something that can
         // be pressed, another when that is pressed. A change of tab makes its own, a frame or two
@@ -767,6 +777,7 @@ void DrawFrame(IDirect3DDevice8* device)
     // The platform backend sizes itself from the window; we draw in back buffer pixels.
     io.DisplaySize = ImVec2(static_cast<float>(g_width), static_cast<float>(g_height));
     input::FeedMouse(io, static_cast<float>(g_width), static_cast<float>(g_height));
+    input::FeedKeys(io);
 
     ++g_framesSinceOpen;
     ImGui::GetStyle().Alpha = FadeIn();  // everything of ours but the pointer, tooltips and drop-downs included
@@ -915,6 +926,7 @@ void OnDeviceGone(IDirect3DDevice8* device)
         return;
     ReleaseDeviceObjects();
     g_device = nullptr;
+    input::RemoveKeyHook();  // no box can lose the keyboard while nothing is drawn; a next device has it back
 }
 
 static void SwitchOff(unsigned long exceptionCode)
@@ -932,6 +944,7 @@ static void SwitchOff(unsigned long exceptionCode)
     }
     if (wasOpen)
         input::OnOverlayOpenChanged(false);  // a button held in the window must not turn into a press in the game
+    input::RemoveKeyHook();
     Log("overlay: fault 0x%08lX in TradeView's own drawing; the overlay is switched off for this session, the game carries on", exceptionCode);
 }
 

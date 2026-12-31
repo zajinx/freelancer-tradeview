@@ -1585,7 +1585,10 @@ void DrawLog(const Frame& frame)
 
     if (!saves) {
         const bool unread = history != nullptr && !history->problems.empty();
-        DimText(std::string(unread ? "No save game could be read." : kNoSave) + " The log starts when the game " + (unread ? "next saves." : "first saves."));
+        DimText(unread              ? "No save game could be read. The log starts when the game next saves."
+                : frame.multiplayer ? "Multiplayer game: the server keeps your pilot, and the log is made from the saves on this computer. So it stays empty."
+                                    : std::string(kNoSave) + " The log starts when the game first saves. In multiplayer it stays empty: it is made from the saves on this computer, "
+                                                             "and the server keeps your pilot.");
         if (unread) {
             ImGui::TextColored(style::Warning, "%s", s.unread.c_str());
             for (const std::string& problem : history->problems)

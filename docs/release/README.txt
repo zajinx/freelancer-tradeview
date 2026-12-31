@@ -1,4 +1,4 @@
-TradeView 0.6.0
+TradeView 0.6.1
 ===============
 
 A ship's computer for Freelancer: HD Edition. In the game, F11 opens a
@@ -18,23 +18,35 @@ copy of the game only. The prices were set and put back, but no trader
 has been seen asking them yet. The waypoints were shown by the game and
 taken out again, but nobody has seen how it goes on as you pass them.
 
+While you type into a box of TradeView's window, those keys are kept
+from the game. For that it sets a message hook in Windows, for the game
+alone. It does not see what you type in other programs.
+
 One thing it asks of Windows while the game runs: to keep 32 KB of the
 game's stack, memory that every program works with, in reserve. If
 TradeView ever used that memory up by mistake, its window can then be
 switched off, and the game goes on. None of the game's data is changed
 by it.
 
-The author of this version flew it for half an hour on 29 December 2026,
-with the settings it ships with, and nothing went wrong. What came after
-that flight, the button "Set waypoints" and the levels of the ship's
-computer, was tried on 30 December on a copy of the game, in part. All
-of it is tested outside the game, in a stand-in for it.
+The author flew the version before this one for half an hour on
+29 December 2026, with the settings it ships with, and nothing went
+wrong. What came after that flight, the button "Set waypoints" and the
+levels of the ship's computer, was tried on 30 December on a copy of the
+game, in part. Typing into the boxes of this version was tried there on
+31 December, in space and at a trader. Its other additions, what is in
+your hold, the pick that is kept and the words about multiplayer, have
+not been seen in the game yet. All of it is tested outside the game, in
+a stand-in for it.
 
 You need Freelancer: HD Edition, installed and working. The original
 game without it, and other mods, have not been tried.
 
-It knows single-player saves only. Multiplayer has not been tried, and a
-server may refuse an added DLL.
+Multiplayer: hardly anybody has tried it. A server keeps your pilot
+itself, and TradeView knows single-player saves only. So on a server
+write  show = all  into TradeView.ini, or the lists are empty, and type
+in your hold and credits. If you have a single-player save, the window
+shows that pilot and not the one you fly. Prices are those of your own
+game's files. A server may refuse an added DLL: ask first.
 
 
 INSTALLING WITH THE SCRIPT
@@ -42,7 +54,7 @@ INSTALLING WITH THE SCRIPT
 
 1. Close the game.
 
-2. Unpack the whole archive. It holds one folder, TradeView-0.6.0. That
+2. Unpack the whole archive. It holds one folder, TradeView-0.6.1. That
    folder can be anywhere, but not in the game.
 
 3. Open PowerShell in that folder, the one this file is in: type
@@ -127,9 +139,9 @@ Two things stay, and you may delete both:
 - EXE\dacom.ini.bak, the copy made before the line was added. It may be
   older than TradeView or come from another mod, so look at it before
   you use it.
-- The folder %LOCALAPPDATA%\TradeView with the log file and computer.db,
-  from which the log of your career is made. Keep it if you may install
-  TradeView again.
+- The folder %LOCALAPPDATA%\TradeView with the log file, the route you
+  have picked (picked-route.txt) and computer.db, from which the log of
+  your career is made. Keep it if you may install TradeView again.
 
 Nothing is left in your saves.
 
@@ -137,7 +149,7 @@ Nothing is left in your saves.
 THE MODULE PACK
 ---------------
 
-TradeView-modules-0.6.0 is a second archive, and an extra that nobody
+TradeView-modules-0.6.1 is a second archive, and an extra that nobody
 needs. With it the ship's computer has to be bought in the game, as
 equipment: six levels, and each adds a page. Without it every page works
 from the start.

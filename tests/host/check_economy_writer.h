@@ -91,9 +91,14 @@ void CheckEconomyPreview()
     RenderSeconds(2.5);
     CheckOverlayCarriesOn();
     Check(!LogHas("] economy: "), "economy: with economy = preview the writer says nothing");
-    Check(g_liveModuleLookups == 0 && g_liveFunctionLookups == 0, "economy: the game's DLLs and functions were not looked for (%d, %d)", g_liveModuleLookups, g_liveFunctionLookups);
+    Check(g_liveModuleLookups == 0 && g_liveFunctionLookups == 0, "economy: the server and the game's functions for prices were not looked for (%d, %d)", g_liveModuleLookups, g_liveFunctionLookups);
     const FakeMarket& market = TheFakeMarket();
-    Check(market.calls == 0 && market.singlePlayerCalls == 0 && market.setCalls == 0 && g_fake->calls == 0, "economy: and none was called");
+    Check(market.calls == 0 && market.setCalls == 0 && g_fake->calls == 0, "economy: and none was called");
+    // Whether it is a multiplayer game is asked while the window is open, whatever the settings.
+    const int asked = market.singlePlayerCalls;
+    RenderSeconds(1.0);
+    Check(asked > 0 && g_liveQuestions > 0 && market.singlePlayerCalls == asked, "multiplayer: the game was asked whether it is one while the window was open, and not since (%d, %d)", asked,
+          market.singlePlayerCalls);
     Check(FakePrice("Bb01_01_Base", "commodity_gold") == 150.0f, "economy: every price is the game's");
 }
 

@@ -183,9 +183,16 @@ void CheckWaypoints(const Run& run)
     SetFakeMultiPlayer(true);
     TheButtonIs("grey: Only in a single-player game.");
     Check(PressSetWaypoints(), "waypoints: the grey button is pressed among other players");
-    RenderFrames(6);
+    RenderFor(400);
+    const std::string among = HeadSays().left;
+    Check(among.find("Multiplayer game, but this is your single-player pilot: ") == 0 && LogCount("] multiplayer: this is a multiplayer game") == 1,
+          "multiplayer: the line above the tabs says whose pilot it shows ('%s')", among.c_str());
+    SaveView(L"6h-multiplayer.png");
     SetFakeMultiPlayer(false);
     TheButtonIs("ready");
+    RenderFor(400);
+    const std::string alone = HeadSays().left;
+    Check(!alone.empty() && alone.find("Multiplayer") == std::string::npos && LogCount("] multiplayer: this is a single-player game again") == 1, "multiplayer: and no more once it is over ('%s')", alone.c_str());
     Check(ClickLogged("ui: map: button 'Clear'"), "waypoints: and Clear");
     RenderFrames(6);
     Check(g_fake->pathCalls == handed + 1 && g_fake->waypointCount == 6, "waypoints: neither of them reaches the game (%d calls)", g_fake->pathCalls);

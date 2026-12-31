@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(TradeView VERSION 0.6.0 LANGUAGES CXX RC)
+project(TradeView VERSION 0.6.1 LANGUAGES CXX RC)
 
 # Freelancer is a 32-bit game, so the plugin can only ever be a 32-bit DLL.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
@@ -54,12 +54,14 @@ add_library(TradeView SHARED
     src/plugin/hooks/iat.cpp
     src/plugin/hooks/d3d8_hook.cpp
     src/plugin/hooks/input_hook.cpp
+    src/plugin/hooks/text_keys.cpp
     src/plugin/render/imgui_impl_dx8.cpp
     src/plugin/render/overlay.cpp
     src/plugin/render/icons.cpp
     src/plugin/render/style.cpp
     src/plugin/data/game_data.cpp
     src/plugin/data/page_data.cpp
+    src/plugin/data/kept_pick.cpp
     src/plugin/data/memory.cpp
     src/plugin/data/economy.cpp
     src/plugin/data/prices_in_force.cpp
@@ -71,6 +73,7 @@ add_library(TradeView SHARED
     src/plugin/ui/head_line.cpp
     src/plugin/ui/title_bar.cpp
     src/plugin/ui/trade_routes_tab.cpp
+    src/plugin/ui/kept_route.cpp
     src/plugin/ui/station_browser_tab.cpp
     src/plugin/ui/item_search_tab.cpp
     src/plugin/ui/map_tab.cpp
@@ -139,6 +142,7 @@ add_library(fldata STATIC
     src/fldata/eventwords.cpp
     src/fldata/modules.cpp
     src/fldata/waypoints.cpp
+    src/fldata/holdsales.cpp
 )
 target_include_directories(fldata PUBLIC src)
 target_compile_options(fldata PRIVATE /W4)
@@ -200,6 +204,7 @@ if(TRADEVIEW_BUILD_TESTS)
         tests/test_market.cpp
         tests/test_landing.cpp
         tests/test_routes.cpp
+        tests/test_holdsales.cpp
         tests/test_search.cpp
         tests/test_savegame.cpp
         tests/test_pilot.cpp
@@ -276,6 +281,8 @@ if(TRADEVIEW_BUILD_TESTS)
     target_sources(fldata_tests PRIVATE tests/test_reputation_view.cpp src/plugin/ui/reputation_view.cpp)
     # What the window leaves out where there is not room for everything, and the words of its first line.
     target_sources(fldata_tests PRIVATE tests/test_fit.cpp src/plugin/ui/fit.cpp src/plugin/ui/head_line.cpp)
+    # Which presses of a key a text box is told of although no window message was.
+    target_sources(fldata_tests PRIVATE tests/test_text_keys.cpp src/plugin/hooks/text_keys.cpp)
     # The time in the first line of the log, against the DLL as it was linked: the test loads it.
     target_sources(fldata_tests PRIVATE tests/test_built.cpp)
     add_dependencies(fldata_tests TradeView)
@@ -338,6 +345,8 @@ if(TRADEVIEW_BUILD_TESTS)
     # The computer's modules: which are aboard, the setting, the bar's table and the page of a tab that is locked.
     target_sources(fldata_tests PRIVATE tests/test_modules.cpp tests/test_modules_saves.cpp tests/test_pages_modules.cpp src/plugin/ui/tabs.cpp src/plugin/ui/locked_page.cpp)
 
+    # What is aboard on the pages, and what is picked from one start of the game to the next.
+    target_sources(fldata_tests PRIVATE tests/test_pages_hold.cpp tests/test_kept_pick.cpp src/plugin/data/kept_pick.cpp src/plugin/ui/kept_route.cpp)
     # The tabs' icons, drawn through Dear ImGui without a graphics device; gdiplus writes the sheets.
     target_sources(fldata_tests PRIVATE tests/test_tab_icons.cpp src/plugin/ui/tab_icons.cpp)
     target_link_libraries(fldata_tests PRIVATE imgui gdiplus ole32)
@@ -408,6 +417,9 @@ target_sources(TradeView PRIVATE ${TV_ECONOMY_WRITER} src/plugin/live/economy_ru
 # The Map's button that hands the game its waypoints.
 set(TV_WAYPOINTS src/plugin/live/waypoints.cpp src/plugin/live/waypoints_run.cpp)
 target_sources(TradeView PRIVATE ${TV_WAYPOINTS})
+# Whether the running game is a multiplayer game: the window says whose pilot it shows then.
+set(TV_MULTIPLAYER src/plugin/live/multiplayer.cpp)
+target_sources(TradeView PRIVATE ${TV_MULTIPLAYER})
 
 if(TRADEVIEW_BUILD_TESTS)
     set(TV_FAKE_GAME "${CMAKE_BINARY_DIR}/fake-game/$<CONFIG>")
@@ -452,6 +464,7 @@ if(TRADEVIEW_BUILD_TESTS)
 
     target_sources(fldata_tests PRIVATE tests/test_live.cpp ${TV_LIVE})
     target_sources(fldata_tests PRIVATE tests/test_waypoints.cpp tests/test_pages_waypoints.cpp ${TV_WAYPOINTS})
+    target_sources(fldata_tests PRIVATE tests/test_multiplayer.cpp ${TV_MULTIPLAYER})
     # From the saves to the game's prices and the page that tells of them.
     target_sources(fldata_tests PRIVATE tests/test_economy_joined.cpp tests/test_prices_in_force.cpp src/plugin/data/prices_in_force.cpp src/plugin/live/economy_run.cpp src/plugin/live/probe.cpp)
     target_compile_definitions(fldata_tests PRIVATE

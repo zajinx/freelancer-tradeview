@@ -98,6 +98,7 @@ struct State {
     ImVec2 room = ImVec2(0.0f, 0.0f);      // the whole tab
     bool onPicture = false;
     int routeGood = -1, routeFrom = -1, routeTo = -1;
+    int routeFromHere = -1;                // the load is aboard: the system the way begins in, and no base
     std::vector<int> routeWay;
     bool routeByGates = false;
     std::string routeNote;
@@ -310,12 +311,13 @@ void ListWaypoints(const Frame& frame)
     s.dashesPlaced = false;
     if (s.routeLine.empty() || s.way.systems.empty() || frame.patrols == nullptr)
         return;
-    const bool there = dockedAt != 0 && dockedAt == fl::CreateId(frame.index->universe.bases[At(s.routeFrom)].nickname);
+    const bool aboard = s.routeFromHere >= 0;  // the way begins where the pilot is, at no base
+    const bool there = aboard || (dockedAt != 0 && dockedAt == fl::CreateId(frame.index->universe.bases[At(s.routeFrom)].nickname));
     const bool loaded = frame.pilot != nullptr && std::any_of(frame.pilot->cargo.begin(), frame.pilot->cargo.end(), [&s](const auto& stack) { return stack.good == s.routeGood && stack.count > 0; });
     s.beginsAtFrom = !there && !loaded;
     if (s.beginsAtFrom)
         FindWayThere(frame, in);
-    s.list = fl::FindWaypoints(frame.index->universe, *frame.patrols, {s.routeFrom, s.routeTo, s.beginsAtFrom, JumpsOnTheWay(frame), in, s.wayThere});
+    s.list = fl::FindWaypoints(frame.index->universe, *frame.patrols, {s.routeFrom, s.routeTo, s.beginsAtFrom, JumpsOnTheWay(frame), in, s.wayThere, s.routeFromHere});
     if (s.list.state == fl::WaypointList::State::Ready)
         DashTheWayThere(frame);
 }
@@ -330,17 +332,20 @@ void WorkOutRoute(const Frame& frame)
     s.wayLine.clear();
     s.routePage = {{{{NoRoute(frame), style::Dim}}}};
     s.onRoute.assign(index.universe.systems.size(), 0);
-    const int from = SystemOf(index, s.routeFrom), to = SystemOf(index, s.routeTo);
+    const bool aboard = s.routeFromHere >= 0 && At(s.routeFromHere) < index.systemNames.size();
+    const int from = aboard ? s.routeFromHere : SystemOf(index, s.routeFrom), to = SystemOf(index, s.routeTo);
     if (from < 0 || to < 0 || s.routeGood < 0 || At(s.routeGood) >= index.goodNames.size())
         return;
     s.fromSystem = from;
     s.toSystem = to;
     s.way = fl::WayToDraw(index.universe, s.routeWay, from, to, frame.known, frame.pilot != nullptr ? &frame.pilot->closedJumps : nullptr, s.routeByGates);
-    s.routeLine = index.goodNames[At(s.routeGood)] + ", " + BaseAndSystem(index, s.routeFrom) + " to " + BaseAndSystem(index, s.routeTo);
+    s.routeLine = index.goodNames[At(s.routeGood)] + (aboard ? " aboard, " + index.systemNames[At(from)] : ", " + BaseAndSystem(index, s.routeFrom)) + " to " + BaseAndSystem(index, s.routeTo);
     const auto end = [&index](const char* lead, int base) {
         return Paragraph{{{lead, style::Dim}, {index.baseNames[At(base)], style::Text, false, Leads::Base, base}, {"(" + SystemOfBase(index, base) + ")", style::Text}}};
     };
-    s.routePage = {{{{index.goodNames[At(s.routeGood)], style::Accent, true, Leads::Good, s.routeGood}}}, end("from", s.routeFrom), end("to", s.routeTo)};
+    s.routePage = {{{{index.goodNames[At(s.routeGood)], style::Accent, true, Leads::Good, s.routeGood}}},
+                   aboard ? Paragraph{{{"aboard, from where you are", style::Dim}, {"(" + index.systemNames[At(from)] + ")", style::Text}}} : end("from", s.routeFrom),
+                   end("to", s.routeTo)};
     if (s.smuggled)
         s.routePage[0].pieces.push_back({kSmuggled, style::Warning});
     const int jumps = static_cast<int>(s.way.systems.size()) - 1;
@@ -388,7 +393,7 @@ int PlaceNames(const Frame& frame, bool tagged, const std::vector<char>& first =
         s.names[i] = index.systemNames[i];
         const bool from = system == s.fromSystem, to = system == s.toSystem;
         if (tagged && (from || to))
-            s.names[i] += from && to ? " (buy, sell)" : from ? " (buy)" : " (sell)";
+            s.names[i] += s.routeFromHere >= 0 ? (to ? " (sell)" : "") : from && to ? " (buy, sell)" : from ? " (buy)" : " (sell)";
         const ImVec2 size = ImGui::CalcTextSize(s.names[i].c_str());
         s.nameSizes[i] = {std::ceil(size.x) + 2.0f, std::ceil(size.y)};
         room[i] = (kDot + 3.0f) * u;
@@ -456,6 +461,7 @@ void LayOut(const Frame& frame, ImVec2 room)
     s.onPicture = frame.mapPicture != 0;
     s.routeGood = frame.shared->routeGood;
     s.routeFrom = frame.shared->routeFrom;
+    s.routeFromHere = frame.shared->routeFrom < 0 ? frame.shared->routeFromHere : -1;
     s.routeTo = frame.shared->routeTo;
     s.routeWay = frame.shared->routeWay;
     s.routeByGates = frame.shared->routeByGates;
@@ -1090,10 +1096,12 @@ const char* WhyNoWaypoints(const Frame& frame)
         return "The game's files do not say where every gate and base on this way is.";
     if (s.list.state == List::TooMany)
         return "This way has more points than the game's navigation takes.";
-    if (const char* const no = GameSaysNo(frame.shared->waypoints.state))
+    if (const char* const no = GameSaysNo(frame))
         return no;
     if (s.list.state == List::Elsewhere)
-        return s.beginsAtFrom ? s.noWayThere.c_str() : "This way does not go through the system you are in.";
+        return s.beginsAtFrom           ? s.noWayThere.c_str()
+               : s.routeFromHere >= 0 ? "This way begins where the game last saved, and does not go through the system you are in."
+                                      : "This way does not go through the system you are in.";
     return frame.storyPath ? "The story is showing you the way to the next meeting, and your own waypoints would hide it." : nullptr;
 }
 
@@ -1366,7 +1374,7 @@ void DrawMap(const Frame& frame)
     const ImVec2 avail = ImGui::GetContentRegionAvail(), room(std::floor(avail.x), std::floor(avail.y));
     const fl::Index* const index = frame.index;
     if (s.builtFor != index || s.knownVersion != frame.knownVersion || s.room.x != room.x || s.room.y != room.y || s.onPicture != (frame.mapPicture != 0) ||
-        s.routeGood != frame.shared->routeGood || s.routeFrom != frame.shared->routeFrom || s.routeTo != frame.shared->routeTo || s.routeWay != frame.shared->routeWay ||
+        s.routeGood != frame.shared->routeGood || s.routeFrom != frame.shared->routeFrom || (s.routeFrom < 0 && s.routeFromHere != frame.shared->routeFromHere) || s.routeTo != frame.shared->routeTo || s.routeWay != frame.shared->routeWay ||
         s.routeByGates != frame.shared->routeByGates || s.routeNote != frame.shared->routeNote ||
         s.routeJumps != frame.shared->routeJumps || s.smuggled != IsRun(frame) || (news && !s.plan.beside)) {
         LayOut(frame, room);

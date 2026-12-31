@@ -1,4 +1,4 @@
-TradeView modules 0.6.0
+TradeView modules 0.6.1
 =======================
 
 An extra for TradeView, the ship's computer for Freelancer: HD Edition.
@@ -31,7 +31,7 @@ fitted. The new one works in the hold just as well. Sell the old one
 yourself.
 
 You do not need this pack. Without it every page works from the start.
-With it you need TradeView 0.6.0, which is a download of its own: the
+With it you need TradeView 0.6.1, which is a download of its own: the
 modules alone do nothing.
 
 On 30 December 2026 this pack was tried on a copy of the game. The dealer
@@ -46,7 +46,7 @@ INSTALLING
 ----------
 
 1. Close the game.
-2. Unpack the whole archive. It holds one folder, TradeView-modules-0.6.0.
+2. Unpack the whole archive. It holds one folder, TradeView-modules-0.6.1.
    That folder can be anywhere, but not in the game. Keep it: you need it
    to take the modules out again.
 3. Run  Install modules.bat  and give it your Freelancer folder, the one

@@ -522,36 +522,45 @@ TEST(c3p_fable_look_at_the_longest_warning_of_damage)
             ++count;
         return count;
     };
-    // The pilot as saved, put down where a run of that kind is on the list.
+    // The pilot as saved, put down where a run of that kind is on the list. Which ways differ hangs on who is hostile,
+    // and so on the day's save: where it has no such run, the same pilot with nobody for or against them, who has many.
     fl::Situation pilot = now.pilot;
     std::string row, warning;
-    int listed = 0, withThree = 0, withAny = 0;
-    for (size_t base = 0; base < index.universe.bases.size(); ++base) {
-        fl::Situation there = now.pilot;
-        there.base = static_cast<int>(base);
-        there.system = index.universe.bases[base].system;
-        const sm::Asker asker = sm::MakeAsker(index, &world->patrols, nullptr, &there);
-        const sm::Offers offers = sm::FindOffers(asker);
-        for (const fl::RunOffer& offer : offers.open) {
-            ++listed;
-            bool any = false;
-            for (const sm::Phrase& phrase : sm::RunWords(asker, offer)) {
-                if (!Has(phrase.text, "takes a lot off the ship on"))
-                    continue;
-                any = true;
-                if (named(phrase.text) != 3)
-                    continue;
-                ++withThree;
-                if (phrase.text.size() > warning.size()) {
-                    warning = phrase.text;
-                    pilot = there;
-                    row = "ui: black market: row '" + index.baseNames[static_cast<size_t>(offer.run.buyBase)] + " > " + index.baseNames[static_cast<size_t>(offer.run.sellBase)] + "'";
+    fl::Situation neutral = now.pilot;
+    for (const fl::Faction& faction : index.factions.factions)
+        neutral.standing[faction.nickname] = 0.0;
+    const struct { const char* name; fl::Situation pilot; } pilots[] = {{"as saved", now.pilot}, {"with neutral standings", neutral}};
+    for (const auto& one : pilots) {
+        if (!row.empty())
+            break;
+        int listed = 0, withThree = 0, withAny = 0;
+        for (size_t base = 0; base < index.universe.bases.size(); ++base) {
+            fl::Situation there = one.pilot;
+            there.base = static_cast<int>(base);
+            there.system = index.universe.bases[base].system;
+            const sm::Asker asker = sm::MakeAsker(index, &world->patrols, nullptr, &there);
+            const sm::Offers offers = sm::FindOffers(asker);
+            for (const fl::RunOffer& offer : offers.open) {
+                ++listed;
+                bool any = false;
+                for (const sm::Phrase& phrase : sm::RunWords(asker, offer)) {
+                    if (!Has(phrase.text, "takes a lot off the ship on"))
+                        continue;
+                    any = true;
+                    if (named(phrase.text) != 3)
+                        continue;
+                    ++withThree;
+                    if (phrase.text.size() > warning.size()) {
+                        warning = phrase.text;
+                        pilot = there;
+                        row = "ui: black market: row '" + index.baseNames[static_cast<size_t>(offer.run.buyBase)] + " > " + index.baseNames[static_cast<size_t>(offer.run.sellBase)] + "'";
+                    }
                 }
+                withAny += any ? 1 : 0;
             }
-            withAny += any ? 1 : 0;
         }
+        std::printf("    the pilot %s, with everything shown, from every base: %d runs listed, %d with a warning of damage, %d of them with all three ways named apart\n", one.name, listed, withAny, withThree);
     }
-    std::printf("    with everything shown, from every base: %d runs listed, %d with a warning of damage, %d of them with all three ways named apart\n", listed, withAny, withThree);
     std::printf("    the longest: %s\n    its row: %s, the pilot at %s\n", warning.c_str(), row.c_str(), index.baseNames[static_cast<size_t>(pilot.base)].c_str());
     CHECK(!row.empty());
     if (row.empty())

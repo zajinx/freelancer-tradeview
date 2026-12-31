@@ -38,6 +38,18 @@ void SetData(const fl::Index* index, const fl::Lore* lore)
     g_lore = lore;
 }
 
+std::shared_ptr<const tv::data::KeptPick>& KeptPick()
+{
+    static std::shared_ptr<const tv::data::KeptPick> pick;
+    return pick;
+}
+
+std::vector<tv::data::KeptPick>& PicksStored()
+{
+    static std::vector<tv::data::KeptPick> picks;
+    return picks;
+}
+
 bool LoggedLine(const char* beginning)
 {
     for (const std::string& line : Logged())
@@ -74,5 +86,7 @@ const char* DescribeAddress(const void*, char* buffer, size_t size)
 
 const fl::Index* data::GetIndex() { return g_index; }
 const fl::Lore* data::GetLore() { return g_lore; }
+std::shared_ptr<const data::KeptPick> data::GetKeptPick() { return stand_ins::KeptPick(); }
+void data::StoreKeptPick(const KeptPick& pick) { stand_ins::PicksStored().push_back(pick); }
 
 }  // namespace tv

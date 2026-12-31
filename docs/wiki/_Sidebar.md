@@ -5,6 +5,7 @@
 - [Installing and removing](Installing-and-Removing.md)
 - [First steps](First-Steps.md)
 - [Settings](Settings.md)
+- [Multiplayer](Multiplayer.md)
 - [Troubleshooting and FAQ](Troubleshooting-and-FAQ.md)
 
 **The tabs**

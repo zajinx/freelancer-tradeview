@@ -357,6 +357,27 @@ std::string RouteOnTheMap()
     return log.substr(at + marker.size(), log.find('\r', at) - at - marker.size());
 }
 
+// What the plugin's file says is picked, so that it is picked again when the game is next started: "route", "run"; empty without that
+// file. The thread that reads the data writes it, a moment after the press: there is time for it to say what is expected.
+std::string KeptInTheFile(const std::string& expected)
+{
+    const std::wstring file = LogPath().substr(0, LogPath().find_last_of(L'\\')) + L"\\picked-route.txt";
+    std::string kept;
+    const ULONGLONG started = GetTickCount64();
+    do {
+        RenderFrame();
+        kept.clear();
+        if (FILE* const in = _wfopen(file.c_str(), L"rb")) {
+            char text[4096] = "";
+            fread(text, 1, sizeof(text) - 1, in);
+            fclose(in);
+            const char* const at = strstr(text, "picked = ");
+            kept = at != nullptr ? std::string(at + 9, strcspn(at + 9, "\r\n")) : "(a file that does not say)";
+        }
+    } while (kept != expected && GetTickCount64() - started < 5000);
+    return kept;
+}
+
 // A route is picked and then flown: its cargo is paid for, the pilot is in one system after another,
 // a gate closes to them and a jump hole opens. All that time it stays on the Map, with what it was
 // picked with, by the way there is. Starts on Trade Routes with the run's later save read and all six
@@ -380,6 +401,8 @@ void CheckPickWhileItIsFlown(const Run& run)
     Check(clicked && picked == "Gold, Planet Alpha to Gamma Outpost" && ClickRoutes("ui: tab 'Map'") && RouteOnTheMap() == byGates,
           "flown: a picked route is on the Map (%s)", RouteOnTheMap().c_str());
     picture(L"2k-map-before-buying.png");
+    std::string kept = KeptInTheFile("route");
+    Check(kept == "route", "flown: and in the file for the next start of the game (%s)", kept.c_str());
 
     // 35 gold at 50 each are in the hold, and what is left does not pay for one more.
     const int drops = LogCount(dropped);
@@ -414,6 +437,8 @@ void CheckPickWhileItIsFlown(const Run& run)
     // Another game is loaded, by a pilot who has never been to Gamma.
     Check(GameSaves(run, MadeUpSave(run, L"two-systems.fl")) && LogCount(dropped) == drops + 1 && RouteOnTheMap().empty(),
           "flown: a save that has never been to one of its bases lets go of it");
+    kept = KeptInTheFile("");
+    Check(kept.empty(), "flown: and the file is gone (%s)", kept.c_str());
 
     // The start follows the pilot, who takes water from Beta and is in Delta when the game next saves.
     ClickRoutes("ui: tab 'Trade Routes'");
@@ -597,6 +622,7 @@ void CheckTheSorting()
             const std::vector<std::vector<std::string>> rows = RowsListed(before);
             const bool downwards = LogLastLine("ui: trade routes sorted by column ").find(" downwards; ") != std::string::npos;
             bool ordered = clicked && rows.size() >= 2 && LogHasSince(before, "ui: trade routes sorted by column ");
+            const char* const few = clicked && rows.size() < 2 ? ", with fewer than two rows to go by" : "";
             for (size_t i = 1; ordered && i < rows.size(); ++i) {
                 const std::string &above = rows[i - 1][column.cell], &below = rows[i][column.cell];
                 const double step = column.name ? _stricmp(below.c_str(), above.c_str()) : Figure(below) - Figure(above);
@@ -604,7 +630,7 @@ void CheckTheSorting()
             }
             (downwards ? down : up) = true;
             if (!ordered && wrong.empty())
-                wrong = std::string("; not so by '") + column.header + (downwards ? "', downwards" : "', upwards");
+                wrong = std::string("; not so by '") + column.header + (downwards ? "', downwards" : "', upwards") + few;
         }
         ++pressed;
         if ((!up || !down) && wrong.empty())
@@ -614,6 +640,28 @@ void CheckTheSorting()
           left.c_str(), wrong.c_str());
     if (LogLastLine("ui: trade routes sorted by column ").find(" downwards; ") == std::string::npos)
         ClickRoutes("ui: routes: header 'Profit'");
+}
+
+// The same with a list of its own where the pilot's is too short: one row is in any order. With next to no
+// money nothing starts where the pilot is, which brings the button to look anywhere; a 0 then means that
+// money is no object. Afterwards the list is the one it was.
+void CheckTheSortingOnMoreThanOne()
+{
+    const char* const listed = "ui: trade routes: ";
+    const bool more = LogLastNumber(listed) < 2;
+    if (more) {
+        TypeOver("ui: 'Credits' box", "1");
+        if (!RouteSettings("from -1"))
+            ClickRoutes("ui: 'Look anywhere' button");
+        TypeOver("ui: 'Credits' box", "0");
+        Say("note  the pilot's own list has fewer than two routes; sorted instead: %s", LogLastLine(listed).c_str());
+    }
+    CheckTheSorting();
+    if (more) {
+        ClickRoutes("ui: 'My ship' button");
+        if (LogLastNumber(listed) == 0)
+            ClickRoutes("ui: 'Look anywhere' button");
+    }
 }
 
 // Who patrols where is read last of all. Until it is there the Scan column must not say that somebody
@@ -690,7 +738,7 @@ void CheckRoutesMore(const Run& run)
         Check(placed && PixelIs(shot, x, y, kHostileRed), "routes: the mark is there, in red (0x%06lX at %.0f, %.0f)", PixelAt(shot, x, y), x, y);
     }
 
-    CheckTheSorting();
+    CheckTheSortingOnMoreThanOne();
 
     const bool longList = LogLastNumber("ui: trade routes: ") > 40;
     const int picks = LogCount("ui: route picked: ");
@@ -745,7 +793,9 @@ void CheckRoutesMore(const Run& run)
 
     float x = 0, y = 0, first = 0, second = 0;
     const std::string says = "ui: route tooltip says: ";
-    const bool more = LogLastPoint("ui: route row 1 centre at ", &x, &first) && LogLastPoint("ui: route row 2 centre at ", &x, &second) && second > first;
+    // (By the list that is up: a longer one before it has left the place of a second row in the log.)
+    const bool more = LogLastNumber("ui: trade routes: ") > 1 && LogLastPoint("ui: route row 1 centre at ", &x, &first) &&
+                      LogLastPoint("ui: route row 2 centre at ", &x, &second) && second > first;
     const bool placed = Check(LogLastPoint("ui: picked row centre at ", &x, &y), "routes: the picked row can be pointed at");
     // Pointing at another row brings its details up, with all that the table can have left out for want of room.
     if (placed && more) {

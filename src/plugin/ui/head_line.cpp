@@ -27,15 +27,21 @@ HeadLine MakeHeadLine(const HeadState& state)
     }
 
     const std::string everything = "\nTo see everything instead, set  show = all  in TradeView.ini.";
+    const std::string prices = "The prices are those of your own game's files; a server can have others.";
     if (!state.haveSave) {
+        const std::string why = state.multiplayer ? "This is a multiplayer game. The server keeps your pilot, and TradeView knows only the single-player saves on\n"
+                                                    "this computer, of which it could read none.\n"
+                                                  : "TradeView reads who is flying, and where they have been, from the game's newest save on this computer, and\n"
+                                                    "it could read none. That is so until a new game is first saved, and in multiplayer, where the server keeps your pilot.\n";
         if (state.showAll) {
-            line.left = "No save game could be read, so who is flying is not known.";
+            line.left = state.multiplayer ? "Multiplayer game: the server keeps your pilot, so who is flying is not known." : "No save game could be read, so who is flying is not known.";
             line.tone = HeadLine::Tone::Dim;
+            line.more = why + "So your credits, hold, place and standings are not known.\n" + line.more + "\n" + prices;
         } else {
-            line.left = "No save game was found, so nothing counts as visited yet.";
+            line.left = state.multiplayer ? kServerKeepsPilot : kNoSave;
             line.tone = HeadLine::Tone::Warning;
-            line.more = "TradeView lists the bases you have landed on, and reads which those are, and who is flying, from the\n"
-                        "game's newest save. No save game could be read, so who is flying is not known either." + everything;
+            line.more = why + "So nothing counts as visited, and who is flying is not known either.\n"
+                              "To see everything, set  show = all  in EXE\\TradeView.ini and start the game again.\n" + prices;
         }
         return line;
     }
@@ -45,7 +51,15 @@ HeadLine MakeHeadLine(const HeadState& state)
         line.left = "The save does not say who is flying.";
         line.tone = HeadLine::Tone::Dim;
     }
-    const std::string from = "Read from the game's newest save (" + state.saveName + ", " + state.savedAt + "); changes when the game writes one.";
+    std::string from = "Read from the game's newest save (" + state.saveName + ", " + state.savedAt + "); changes when the game writes one.";
+    if (state.multiplayer) {
+        // All the window knows of a pilot is about one the player is not flying now, and looks as if it were not.
+        line.left = state.pilot.empty() ? "Multiplayer game, and the single-player save does not say who is flying." : "Multiplayer game, but this is your single-player pilot: " + state.pilot;
+        line.tone = HeadLine::Tone::Warning;
+        from = "This is a multiplayer game. The server keeps your pilot there, and TradeView does not know them.\n"
+               "The pilot, credits, hold, standings, visited places and log in this window are those of your newest single-player save\n"
+               "(" + state.saveName + ", " + state.savedAt + "). " + prices;
+    }
     if (state.showAll) {
         line.more = from + "\n" + line.more;
         return line;

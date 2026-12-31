@@ -1,5 +1,5 @@
 // Overlay test: the plugin runs out of stack (run-host-test.ps1 -Fault -OutOfStack ...), on the game's own thread in one
-// of four places, and twice on the thread that plays the sounds. Included by host.cpp inside its unnamed namespace,
+// of five places, and twice on the thread that plays the sounds. Included by host.cpp inside its unnamed namespace,
 // after the helpers; RunFaultTest calls it, and checks everything else that must hold after any fault.
 //
 // The page at the end of a stack that tells of its running out works once. Whoever catches that has to put it back
@@ -28,6 +28,11 @@ void MakeItRunOut(int where, int frame)
         turned.dwOfs = DIMOFS_Z;
         turned.dwData = 120;
         g_script.buffered.push_back(turned);
+    }
+    if (where == 5) {
+        WaitForLogSeconds("data: index ready", 20);
+        Check(BringUp("Items") && WaitForLogSeconds("hook: what is typed into a text box is kept from the game", 5), "stack: Items comes up, and its box has the keyboard");
+        PostKey('V');
     }
 }
 
@@ -70,11 +75,13 @@ bool CatchesItsOwn()
 
 void CheckTheStack(int where)
 {
-    static const char* const kWhere[] = {"", "the drawing", "a message to the game's window", "the game's look at its mouse", "the game's reading of its mouse"};
+    static const char* const kWhere[] = {"", "the drawing", "a message to the game's window", "the game's look at its mouse", "the game's reading of its mouse", "a key typed into a text box"};
     Check(LogCount("self-test: running out of stack on purpose, in ") == 3 && LogHas((std::string("self-test: running out of stack on purpose, in ") + kWhere[where]).c_str()),
           "stack: the plugin ran out of stack in %s", kWhere[where]);
     Check(LogCount("sound: fault while playing") == 2, "stack: and twice on the thread that plays the sounds, which was caught both times (%d)", LogCount("sound: fault while playing"));
-    if (where == 2)
+    if (where == 5)
+        Check(LogHas("hook: the one for keys typed into a text box is taken out"), "stack: the hook it happened in is taken out");
+    if (where == 2 || where == 5)
         Check(g_keyDowns['V'] == 1 && g_keyUps['V'] == 1, "stack: the key it happened at is the game's (down %d, up %d)", g_keyDowns['V'], g_keyUps['V']);
     // Without that page the next line would be the last: so it is asked for first.
     if (Check(StackEndIsGuarded(), "stack: the game's thread would be told of its stack running out again"))
