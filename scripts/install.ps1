@@ -13,7 +13,7 @@
     Running it again updates the DLL and keeps the settings in the ini.
 
 .PARAMETER GameDir
-    The install: the folder that holds EXE and DATA.
+    The install: the folder that holds EXE and DATA. Left out, it is asked for.
 
 .PARAMETER Show
     What the window shows.
@@ -34,7 +34,7 @@
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(Position = 0)]
     [string]$GameDir,
     [ValidateSet('visited', 'all')]
     [string]$Show,
@@ -45,11 +45,33 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $latin1 = [Text.Encoding]::GetEncoding(28591)  # reads and writes every byte as it is
 
-$exe = Join-Path $GameDir 'EXE'
-$dacom = Join-Path $exe 'dacom.ini'
-if (-not (Test-Path -LiteralPath (Join-Path $exe 'Freelancer.exe')) -or -not (Test-Path -LiteralPath $dacom)) {
-    throw "'$GameDir' does not look like a Freelancer install: EXE\Freelancer.exe or EXE\dacom.ini is missing."
+# The reason alone, in a line a player can read, and not where in this script it was found out.
+trap { Write-Host $_.Exception.Message -ForegroundColor Red; exit 1 }
+
+function Test-Game([string]$Dir) {
+    return $Dir -and (Test-Path -LiteralPath "$Dir\EXE\Freelancer.exe") -and (Test-Path -LiteralPath "$Dir\EXE\dacom.ini")
 }
+# As it comes out of the Explorer: in quotes, with a \ at its end, or one folder too deep.
+function Get-GameDir([string]$Typed) {
+    $dir = $Typed.Trim(' ', '"', "'").TrimEnd('\')
+    $above = $dir -replace '\\(EXE|DATA)$', ''
+    return $(if (-not (Test-Game $dir) -and (Test-Game $above)) { $above } else { $dir })
+}
+if ($GameDir -eq '') {
+    while ($true) {
+        Write-Host 'Your Freelancer folder, the one that holds EXE and DATA: paste it here, or drag it into this window, and press Enter.'
+        try { $typed = "$(Read-Host 'Folder')" } catch { throw 'Say which folder the game is in: -GameDir "C:\Games\Freelancer HD Edition". Nothing was changed.' }
+        $GameDir = Get-GameDir $typed
+        if ($GameDir -eq '') { throw 'Cancelled. Nothing was changed.' }
+        if (Test-Game $GameDir) { break }
+        Write-Host "That is not a Freelancer: HD Edition folder, EXE\Freelancer.exe or EXE\dacom.ini is not in it: $GameDir" -ForegroundColor Yellow
+    }
+}
+$GameDir = Get-GameDir $GameDir
+if (-not (Test-Game $GameDir)) {
+    throw "'$GameDir' does not look like a Freelancer install: EXE\Freelancer.exe or EXE\dacom.ini is missing. Nothing was changed."
+}
+$exe = Join-Path $GameDir 'EXE'
 $exe = (Resolve-Path -LiteralPath $exe).ProviderPath  # .Path is not one for a folder on the network
 $dacom = Join-Path $exe 'dacom.ini'
 $dll = Join-Path $exe 'TradeView.dll'
@@ -135,7 +157,7 @@ function Get-Advice([Exception]$Cause) {
         return " $changing is in use: close the game, or the program that has it open, and run this again."
     }
     if ($Cause -is [UnauthorizedAccessException]) {
-        return " Writing to $exe needs administrator rights: start PowerShell as administrator and run this again."
+        return " Writing to $exe needs administrator rights. Right-click the .bat file and choose `"Run as administrator`", or start PowerShell as administrator and run this again."
     }
     return ''
 }
@@ -290,7 +312,7 @@ $hadBackup = Test-Path -LiteralPath $backup
 try {
     Remember $dll
     Copy-Item -LiteralPath $source -Destination $dll -Force
-    if ((Get-FileHash -LiteralPath $dll).Hash -ne (Get-FileHash -LiteralPath $source).Hash) { throw "TradeView.dll did not arrive whole in $exe." }
+    if (-not (Test-Same ([IO.File]::ReadAllBytes($dll)) ([IO.File]::ReadAllBytes($source)))) { throw "TradeView.dll did not arrive whole in $exe." }
     Save-Lines $ini $iniFile
     if ($ours -lt 0) {
         if (-not $hadBackup) {
@@ -302,7 +324,9 @@ try {
 } catch {
     Undo $_.Exception
 }
-Write-Host "Copied TradeView.dll ($((Get-FileHash -LiteralPath $dll).Hash.Substring(0, 16)))"
+# Not with Get-FileHash: Windows PowerShell does not find it when it was started from PowerShell 7 by way of a .bat file.
+$hash = [Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($dll))
+Write-Host "Copied TradeView.dll ($([BitConverter]::ToString($hash, 0, 8).Replace('-', '')))"
 Write-Host $(if ($hadIni) { "Kept the settings in $ini" } else { "Copied TradeView.ini" })
 if ($noSection) { Write-Host "That file had no [TradeView] line, and without it the plugin reads none of its settings. The line is at its end now, with every setting as it ships: whatever you had set goes below it." }
 if ($ours -ge 0) {

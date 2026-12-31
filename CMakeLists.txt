@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(TradeView VERSION 0.6.1 LANGUAGES CXX RC)
+project(TradeView VERSION 0.6.2 LANGUAGES CXX RC)
 
 # Freelancer is a 32-bit game, so the plugin can only ever be a 32-bit DLL.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)

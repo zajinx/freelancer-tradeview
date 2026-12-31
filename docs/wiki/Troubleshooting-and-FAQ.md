@@ -28,6 +28,7 @@ Report a problem on ModDB or on GitHub, where everybody can read it, and add the
 | What it says | What to do |
 |---|---|
 | "running scripts is disabled on this system", or "is not digitally signed" | Type the whole line from [Installing and removing](Installing-and-Removing.md#with-the-script), with `powershell -ExecutionPolicy Bypass -File` in front |
+| "The term '-ExecutionPolicy' is not recognized" | The first word of the line is missing. It begins with `powershell` |
 | "needs administrator rights" | Most often the game is under `C:\Program Files`. See [If the game is under Program Files](Installing-and-Removing.md#if-the-game-is-under-program-files) |
 | "Freelancer is running from this install" | Close the game. If you see no game, look for `Freelancer.exe` in Windows' Task Manager |
 | "... is in use" | Close the game, or the program that has this file open |

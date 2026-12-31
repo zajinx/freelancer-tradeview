@@ -62,10 +62,11 @@ In `EXE\TradeView.ini`:
 
 ### In the game as well
 
-**`economy = on` has been tried twice, on a copy of the game, and no trader has been seen asking such a price yet.** On 29 December 2026 it was with a setting for
-tests that makes every trade good a quarter dearer. On 30 December it was with the living market's own prices and `economy_strength = 2.0`: after take-off 14 prices
-were set and read back, TradeView's pages went by them, and all 14 were put back when another game was loaded. Nothing went wrong either time. But nobody landed while
-the prices were in force. Everything else here was read in the game's code and tested outside the game.
+**`economy = on` has been tried on a copy of the game only, for a few minutes at a time, from 29 to 31 December 2026.** With the living market's own prices and
+`economy_strength = 2.0`, 14 prices were set and read back after take-off, TradeView's pages went by them, and all 14 were put back when another game was loaded. With a setting for
+tests that makes every trade good a quarter dearer, the trader on Planet Kyushu asked the new price for each of his eight goods after the next landing, and that is what the game took for a purchase.
+Its own "Best Known Price" went by the new prices too. Nothing went wrong. Nobody has landed yet at a base with a shortage or a glut. Everything else here was read in the game's code and tested
+outside the game.
 
 With `economy = on`, TradeView sets the prices in the running game, through a function that the game has for it.
 

@@ -4,6 +4,7 @@
 
 # The exception to LF: what a player of the module pack starts or opens. cmd.exe can misread a .bat file with LF alone, and an older
 # Notepad shows such a README as one line. pack\make_pack.py writes them so too, and pack\test_pack.py looks.
+/docs/release/*.bat text eol=crlf
 /pack/player/*.bat text eol=crlf
 /pack/player/README.txt text eol=crlf
 /pack/TradeView-modules/*.bat text eol=crlf

@@ -28,10 +28,21 @@ user name.
 
 Below, `<your Freelancer folder>` is the folder that holds the folders `EXE` and `DATA`.
 
+## With a double click
+
+*New in version 0.6.2. The archives before it have no such file: with one of those, [type the line](#with-the-script).*
+
+1. Close the game.
+2. Double-click `Install TradeView.bat` in the TradeView folder, the one that holds `README.txt`. Windows may warn you of a file that was
+   downloaded. Run it only if you trust where you got it from.
+3. Give it your Freelancer folder: paste its name, or drag the folder into the window, and press Enter.
+
+It starts the script below, which asks the same question and does the same.
+
 ## With the script
 
 Close the game. Open PowerShell in the TradeView folder, the one that holds `README.txt`: type `powershell` into the address bar of
-Windows Explorer there and press Enter. Then type this, all on one line:
+Windows Explorer there and press Enter. Then type this, all on one line and with the first word, `powershell`, too:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "<your Freelancer folder>"
@@ -64,7 +75,8 @@ changed before and says "Nothing was changed.", and what to do if it can tell. I
 ### If the game is under Program Files
 
 In `C:\Program Files` and `C:\Program Files (x86)` only an administrator may write. The script then stops and says: "Nothing was
-changed. Writing to ...\EXE needs administrator rights: start PowerShell as administrator and run this again." Do it so:
+changed. Writing to ...\EXE needs administrator rights." Right-click `Install TradeView.bat` and choose "Run as administrator". Paste the
+name of your Freelancer folder there: Windows does not let you drag a folder into such a window. With the line it goes so:
 
 1. Look for Windows PowerShell in the Start menu, right-click it and choose "Run as administrator".
 2. Go to the folder you unpacked: `cd "<the TradeView folder>"`.
@@ -114,7 +126,7 @@ TradeView is gone. Run the script again.
 
 ## Removing it
 
-Close the game, then type the same line with `-Uninstall` behind it:
+Close the game, double-click `Remove TradeView.bat` and give it your Freelancer folder. Or type the same line with `-Uninstall` behind it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "<your Freelancer folder>" -Uninstall

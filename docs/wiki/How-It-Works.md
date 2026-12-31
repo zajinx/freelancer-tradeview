@@ -98,7 +98,7 @@ that mod's files. A plugin that changes the rule itself is not noticed: see
 
 | What | How sure |
 |---|---|
-| **Prices** | Worked out from the game's files, by the rule in the game's own code: what is behind the point is left off. One purchase in a real game came out to the credit that way. Not compared with the trading screen in the game yet |
+| **Prices** | Worked out from the game's files, by the rule in the game's own code: what is behind the point is left off. One purchase in a real game came out to the credit that way, and nine prices on the trading screens of two bases agreed |
 | **Prices of the living market** | Not the game's at all: TradeView makes them up by rules of its own. See [Market](Market.md). With `economy = on` the other pages go by them too, but only by those that were read back in the running game after they had been set |
 | **Hostile and friendly** (-0.60 and 0.60) | The figures players and modders have long given. Both are in the game's own code. Not tried out in flight for this mod |
 | **The Scan column** | Counts the factions that patrol in a system. It does not know how near to a patrol you pass. See [Trade Routes](Trade-Routes.md#the-scan-column) |
@@ -135,18 +135,17 @@ that mod's files. A plugin that changes the rule itself is not noticed: see
 
 Version 0.6.0 was flown for half an hour on 29 December 2026, with the settings it ships with, and nothing went wrong. That does not show that these are right:
 
-- The button [Set waypoints](Map.md#waypoints-in-the-game). It came after that flight. On a copy of the game its waypoints were set once, on 30 December, shown by the game and taken out
-  again. Nobody has flown along them, and that they lead to where you buy first, if that is in another system, has not been in the game.
-- The higher levels of the ship's computer. The Mk1 and the Mk2 were bought on a copy of the game on 30 December, worked, and were taken out again with the pack.
+- What a mission or the story does to the waypoints of the button [Set waypoints](Map.md#waypoints-in-the-game), and ways of more than one jump flown to their end. A way of one jump was
+  flown on a copy of the game on 31 December, and it went as it should.
+- The Mk4 and the Mk5 of the ship's computer. The others were bought on a copy of the game and worked.
   What has not been seen of them is on the page [Modules](Modules.md#what-has-been-seen-in-the-game).
-- That a trader asks the prices of `economy = on`. On a copy of the game they were set twice, the second time those of the living market. They were read back in the
-  game, the pages went by them, and they were put back later. But nobody landed at a trader in between. See [Market](Market.md#in-the-game-as-well).
+- What a trader asks where the living market has a shortage or a glut. That he asks the prices that `economy = on` sets was seen on a copy of the game, with a setting for tests. See
+  [Market](Market.md#in-the-game-as-well).
 - What was changed in 0.5.1. It was in that flight, but nobody has checked it there: which bases your ship can land at, which columns a list of
   round trips keeps, where the ledger says "about", and what the parts of a ship bring that you trade in.
 - What was changed in 0.5.0 after its author flew it, on 27 and 28 December 2026. The same holds for that. Most of all:
   prices are cut to whole credits, and a flight's amount in the log leaves out what was bought at its end.
-- Typing into the boxes of the window with keys that the game uses itself, which was put right in 0.6.1, and that the game no longer acts on them meanwhile.
-- Prices against the trading screen.
+- Prices against the trading screen, but for nine of them at two bases.
 - What used equipment brings, the engine, power plant, scanner and tractor beam of a ship you trade in among it. The 0.3 of the price that the
   log counts was read in the game's code. The equipment dealer's screen has it beside these four parts, but no sale in a save has borne it out.
 - Bribes: neither the price nor the effect.

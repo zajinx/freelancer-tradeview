@@ -152,7 +152,7 @@ click into it: that can make a run fail.
 ```
 
 It runs `install.ps1` on a made-up install under `build\` and checks, among other things, that taking TradeView out
-leaves `dacom.ini` exactly as it was: 107 checks. This one needs PowerShell 7 (`pwsh`).
+leaves `dacom.ini` exactly as it was: 125 checks. This one needs PowerShell 7 (`pwsh`).
 
 ### The module pack
 
@@ -172,7 +172,7 @@ compares. `make-release.ps1` asks it before it packs anything.
 ```powershell
 .\scripts\run-release-test.ps1             # opens a window, for about two minutes
 .\scripts\run-release-test.ps1 -NoWindow   # without starting the DLL
-.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.1.zip   # the file you are going to upload
+.\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.2.zip   # the file you are going to upload
 ```
 
 It needs PowerShell 7. It brings the build up to date, then goes through these:
@@ -301,7 +301,8 @@ Remove-Item Env:FLHDE_EVERY_CUT
 In the first archive there is one folder, `TradeView-<version>`. In it, in the folders they have here, because `install.ps1` looks for the DLL
 in `dist` beside its own folder:
 
-- `README.txt`, a short guide for players. Here it is `docs\release\README.txt`;
+- `README.txt`, a short guide for players, and `Install TradeView.bat` and `Remove TradeView.bat`, which start `scripts\install.ps1` with a
+  double click. Here all three are in `docs\release`;
 - `dist\TradeView.dll` and `dist\TradeView.ini`;
 - `scripts\install.ps1`;
 - `LICENSE`;

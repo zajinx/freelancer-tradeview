@@ -2,12 +2,24 @@
 
 All versions so far date from December 2026.
 
+## 0.6.2
+
+**The window is that of 0.6.1.** New is how it gets into the game; that was tried on a made-up game folder, by an automated test. Its log calls it `TradeView 0.6.2 (ship's computer)`.
+
+- **[Installing with a double click](Installing-and-Removing.md#with-a-double-click):** the archive has `Install TradeView.bat` and `Remove TradeView.bat`. They ask for your
+  Freelancer folder; paste it or drag it into the window. Until now a line had to be typed into PowerShell, and it was easy to leave out its first word.
+- **The script takes the folder as you give it:** with quotes, with a `\` at the end, or `EXE` instead of the folder that holds it. When it stops it says why in one line, without the insides
+  of the script.
+- **More has been seen in the game,** on 31 December 2026 on a copy of it, steered by the AI that writes TradeView. With `economy = on` a trader asked the prices that TradeView had set, and
+  that is what the game took for a purchase. The game went on from one waypoint to the next after a jump, and none was left after the landing. What is in the hold, **Where to sell it** and
+  the kept pick worked. The Mk3 and the Mk6 of the ship's computer were bought and worked. What the traders of two bases asked was what the pages said, to the credit.
+
 ## 0.6.1
 
 **Tested outside the game. In the game, only the typing was tried:** on 31 December 2026, on a copy of the game, by the AI that writes TradeView,
 which steered the game itself. In space, "engine" arrived whole in the box and Backspace took letters away without folding the HUD; keys of the ship typed into the box did nothing to the ship; a key
-held down while the window was opened was let go of properly; at a trader, digits typed into the box left the trader's quantity alone. What is in your hold, the kept pick and the words about multiplayer
-have not been seen in the game yet.
+held down while the window was opened was let go of properly; at a trader, digits typed into the box left the trader's quantity alone. What is in your hold and the kept pick were seen there after the
+release, on the same day. The words about multiplayer have not been seen on a server yet.
 
 - **[What is in your hold](Trade-Routes.md#what-is-in-your-hold)** is new in Trade Routes. For every commodity you carry it says which base gives the most for it,
   what all of it brings, and how many jumps away that is from where you are. **All** lists every base that takes it. A click picks the load like a route: the Map draws the way from

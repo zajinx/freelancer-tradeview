@@ -1,6 +1,6 @@
 # TradeView for Freelancer: HD Edition — design
 
-Last brought up to date: 2026-12-30, for version 0.6.1 (not released; 0.6.0 is).
+Last brought up to date: 2026-12-31, for version 0.6.2.
 
 | Version | What it brought | State |
 |---|---|---|
@@ -11,6 +11,8 @@ Last brought up to date: 2026-12-30, for version 0.6.1 (not released; 0.6.0 is).
 | 0.5.0 | Reputation, Black Market, a new Log, the ship's memory | Run in the game: [0.5.0 in the game](#050-in-the-game-2026-12-27-and-28) |
 | 0.5.1 | [Corrections to 0.5.0](#corrections-to-050-051-2026-12-28): where a ship can land, the columns of round trips, prices in the log | Never run in the game by itself; what it brought was flown with 0.6.0 |
 | 0.6.0 | A living market, on a page and, if the player wants it, in the game; the computer as a thing to buy, in six levels that each add a page | Run in the game as it ships: [0.6.0 in the game](#060-in-the-game-2026-12-29). What came after that flight was tried [on a copy of the game](#on-a-copy-of-the-game-2026-12-30), in part |
+| 0.6.1 | [What is in the hold, a pick that is kept, typing](#what-is-aboard-and-what-stays-picked-061-2026-12-30) | Tried [on a copy of the game](#on-a-copy-of-the-game-2026-12-31) |
+| 0.6.2 | Two files that install and remove with a double click; the window is that of 0.6.1 | Tested outside the game |
 
 No file of the game or of HD Edition is changed except for the one line in `dacom.ini`.
 
@@ -1645,7 +1647,34 @@ A player's report from 0.6.0: a name typed into a search box is hard to correct,
 - **The log says how many** at the end of the same line: `; kept from the game N`.
 - **A cross at the end of the three boxes for a name** (`FilterBox`) empties them and leaves the keyboard in the box.
 - **Tested** in `tests/test_text_keys.cpp`, and in the window test, whose loop peeks, takes and looks as the game's does and writes down every key it is shown. The plugin without the table fails eight
-  of those checks, the one without the hook ten others. One run (`-Fault -OutOfStack keys`) lets the stack run out inside the hook. **Not seen in the game yet.**
+  of those checks, the one without the hook ten others. One run (`-Fault -OutOfStack keys`) lets the stack run out inside the hook. Tried on a copy of the game on 2026-12-31: see [below](#on-a-copy-of-the-game-2026-12-31).
+
+### On a copy of the game (2026-12-31)
+
+A copy of the install that keeps its saves to itself, with 0.6.1 and the module pack, steered from outside by keys and mouse. Each test began with a save of its own.
+
+| What | What was seen |
+|---|---|
+| Typing | "engine" arrives whole, Backspace takes letters away and the HUD stays; a strafing or an afterburner key held over the opening is let go of; a trader's quantity stays as it was. After Alt+Tab the box has to be clicked again |
+| In the hold | 10 x H-Fuel: the best buyer, what it brings, all 25 buyers, the way on the Map. "Where to sell it" on Items leads there |
+| The kept pick | There again after the game was ended and started; gone for good after "Clear" |
+| Waypoints | Kyushu to Shinkaku Station: two handed over. After the jump the game went on to the second one by itself; after the landing its list was empty |
+| Prices of the files | Eight goods at Planet Kyushu and Water at Shinkaku Station: the trading screen has what the pages have, to the credit. 35 x Water at 75 brought 2,625 |
+| `economy = on`, strength 2.0 | 14 prices set after take-off. None of them was in the system flown in, and the eight of the base landed at again were as before |
+| `test_economy_factor = 1.25` | While docked, the 12 prices of that base wait; they are set at take-off. After the next landing the trader asked 217, 430, 62, 187, 518, 6, 298 and 18 where the files give 174, 344, 50, 150, 415, 5, 239 and 15. One Water was charged at 18. The game's "Best Known Price" went by the new prices |
+| The computer | The Mk3 is fitted; the Mk6 bought after it goes into the hold and adds the rest. The dealer takes the Mk3 back at its full price in the same visit |
+| Faults | None |
+
+**Not seen:** a landing where the living market has a shortage or a glut; waypoints over more than one jump, or with a mission; what a dealer pays for a computer on a later visit; anything on a server.
+
+### Two files to start with a double click: 0.6.2 (2026-12-31)
+
+A player pasted the line of the instructions without its first word, `powershell`, and got an error that says nothing to a player. `docs/release/Install TradeView.bat` and
+`Remove TradeView.bat` start `scripts/install.ps1` with the same switches as the line. The script asks for the folder if it is left out, and says in one line why it stops. It compares files
+byte by byte itself: started from PowerShell 7 by way of `cmd`, Windows PowerShell does not find `Get-FileHash`. `.gitattributes` keeps both files with Windows' line ends, which `cmd` needs.
+
+Tested on December 31, 2026: build 0 warnings; 1,467 unit tests on fixtures, 0 failed (410,598 checks); install test 125 checks; release test 74, with 617 checks in the window among them. The rest of the
+list was not run again, as nothing in the DLL changed but its version.
 
 ## Intent
 

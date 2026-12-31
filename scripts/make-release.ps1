@@ -15,6 +15,8 @@
 
         README.txt         docs\release\README.txt: how to install and remove it, made for the archive
         LICENSE
+        Install TradeView.bat, Remove TradeView.bat
+                           both from docs\release: they start scripts\install.ps1 with a double click
         dist\TradeView.dll, dist\TradeView.ini
         scripts\install.ps1
         third_party\...    what is in the DLL from others, and under which licence
@@ -72,6 +74,8 @@ $dll = 'dist\TradeView.dll'
 $files = [ordered]@{  # the name in the archive, and the file here
     'README.txt'                          = 'docs\release\README.txt'
     'LICENSE'                             = 'LICENSE'
+    'Install TradeView.bat'               = 'docs\release\Install TradeView.bat'
+    'Remove TradeView.bat'                = 'docs\release\Remove TradeView.bat'
     $dll                                  = $null  # the one built below
     'dist\TradeView.ini'                  = 'dist\TradeView.ini'
     'scripts\install.ps1'                 = 'scripts\install.ps1'

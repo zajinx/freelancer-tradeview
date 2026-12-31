@@ -374,6 +374,35 @@ Check ($code -eq 0 -and (Dacom) -ceq $expected -and (Bytes $iniFile) -ceq $first
 $code = InstallWith 'powershell' @('-Uninstall')
 Check ($code -eq 0 -and (Dacom) -ceq $original -and (Files) -eq 'dacom.ini dacom.ini.bak Freelancer.exe') 'Windows PowerShell: and it uninstalls'
 
+# --- the folder left out: it is asked for, as when the .bat file is started with a double click ---
+# The answers come from a file, one a line, as if they were typed.
+function InstallAsking([string]$Shell, [string[]]$Answers, [string]$More = '') {
+    $typed = Join-Path $root 'build\x86\install-answers.txt'
+    [IO.File]::WriteAllText($typed, (($Answers + '') -join "`r`n"), [Text.Encoding]::ASCII)
+    # The line goes into a file: handed over as it is, its quotes are lost as soon as there is a space in a folder's name.
+    $line = Join-Path $root 'build\x86\install-line.cmd'
+    [IO.File]::WriteAllText($line, "@$Shell -NoProfile -ExecutionPolicy Bypass -File `"$install`" $More < `"$typed`"`r`n", [Text.Encoding]::ASCII)
+    $script:said = & cmd.exe /d /c $line *>&1 | Out-String
+    return $LASTEXITCODE
+}
+foreach ($shell in 'pwsh', 'powershell') {
+    foreach ($way in @(@($fake), 'as it is'), @(@("`"$fake\`""), 'in quotes, with a \ at its end'), @(@($exe), 'one folder too deep'), @(@("$fake\no-such", $fake), 'after one that is wrong')) {
+        New-FakeInstall
+        $code = InstallAsking $shell $way[0] '-Show visited'
+        Check ($code -eq 0 -and (Dacom) -ceq $expected -and (Bytes $dllFile) -ceq (Bytes (Join-Path $dist 'TradeView.dll'))) "${shell}: asked for the folder, and given it $($way[1]): installs (exit $code)"
+    }
+    Check ((Said) -match 'That is not a Freelancer: HD Edition folder.*no-such') "${shell}: and it said what was wrong with the first"
+    $code = InstallAsking $shell @($fake) '-Uninstall'
+    Check ($code -eq 0 -and (Dacom) -ceq $original) "${shell}: asked for the folder, it uninstalls as well (exit $code)"
+    New-FakeInstall
+    $code = InstallAsking $shell @('')
+    Check ($code -ne 0 -and (Said) -match 'Cancelled\. Nothing was changed\.' -and (Files) -eq 'dacom.ini Freelancer.exe') "${shell}: asked for the folder and given nothing: stops, and nothing was changed (exit $code)"
+    $script:said = & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $install *>&1 | Out-String
+    Check ($LASTEXITCODE -ne 0 -and (Said) -match '-GameDir') "${shell}: with nobody to ask it says how to name the folder"
+    $script:said = & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $install -GameDir "$fake\no-such" *>&1 | Out-String
+    Check ($LASTEXITCODE -ne 0 -and (Said) -match 'does not look like a Freelancer install' -and (Said) -notmatch 'install\.ps1|At line|throw|CategoryInfo') "${shell}: a wrong folder: the reason is said, and nothing of the script's insides"
+}
+
 # --- refusing what is not an install ---------------------------------------------------------------
 Remove-Item (Join-Path $exe 'dacom.ini')
 Check ((Install @('-Show', 'all')) -ne 0) 'a folder without EXE\dacom.ini is refused'

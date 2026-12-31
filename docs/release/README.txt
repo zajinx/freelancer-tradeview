@@ -1,4 +1,4 @@
-TradeView 0.6.1
+TradeView 0.6.2
 ===============
 
 A ship's computer for Freelancer: HD Edition. In the game, F11 opens a
@@ -14,9 +14,8 @@ Two things in the running game it can change, both in single player.
 If you write  economy = on  into TradeView.ini: the prices of trade
 goods, until you close the game. If you press "Set waypoints" on the
 Map: the waypoints of the game's own navigation. Both were tried on a
-copy of the game only. The prices were set and put back, but no trader
-has been seen asking them yet. The waypoints were shown by the game and
-taken out again, but nobody has seen how it goes on as you pass them.
+copy of the game only. There a trader asked the prices that were set,
+and the game went on from one waypoint to the next by itself.
 
 While you type into a box of TradeView's window, those keys are kept
 from the game. For that it sets a message hook in Windows, for the game
@@ -28,15 +27,15 @@ TradeView ever used that memory up by mistake, its window can then be
 switched off, and the game goes on. None of the game's data is changed
 by it.
 
-The author flew the version before this one for half an hour on
-29 December 2026, with the settings it ships with, and nothing went
-wrong. What came after that flight, the button "Set waypoints" and the
-levels of the ship's computer, was tried on 30 December on a copy of the
-game, in part. Typing into the boxes of this version was tried there on
-31 December, in space and at a trader. Its other additions, what is in
-your hold, the pick that is kept and the words about multiplayer, have
-not been seen in the game yet. All of it is tested outside the game, in
-a stand-in for it.
+The author flew an earlier version for half an hour on 29 December 2026,
+with the settings it ships with, and nothing went wrong. What came after
+that flight was tried on 30 and 31 December on a copy of the game, in
+part: "Set waypoints", four levels of the ship's computer, what is in
+your hold, the pick that is kept, and typing into the boxes. New in this
+version are the two .bat files, which were tried on a made-up game
+folder; its window is that of the version before. The words about
+multiplayer have not been seen on a server yet. All of it is tested
+outside the game too, in a stand-in for it.
 
 You need Freelancer: HD Edition, installed and working. The original
 game without it, and other mods, have not been tried.
@@ -49,38 +48,50 @@ shows that pilot and not the one you fly. Prices are those of your own
 game's files. A server may refuse an added DLL: ask first.
 
 
-INSTALLING WITH THE SCRIPT
---------------------------
+INSTALLING
+----------
 
 1. Close the game.
 
-2. Unpack the whole archive. It holds one folder, TradeView-0.6.1. That
+2. Unpack the whole archive. It holds one folder, TradeView-0.6.2. That
    folder can be anywhere, but not in the game.
 
-3. Open PowerShell in that folder, the one this file is in: type
-   powershell  into the address bar of Windows Explorer and press Enter.
+3. Double-click  Install TradeView.bat  in that folder, the one this
+   file is in.
 
-4. Type this, all on one line. Between the quotes goes your Freelancer
-   folder, the one that holds EXE and DATA, without a \ at its end:
-
-powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "C:\Games\Freelancer HD Edition"
+4. It asks for your Freelancer folder, the one that holds EXE and DATA.
+   Paste it, or drag the folder into the window, and press Enter.
 
 5. It asks whether to show only the bases you have visited or
    everything. Press Enter for "visited". You can change it later.
 
 6. Start the game and press F11.
 
-"-ExecutionPolicy Bypass" is there because Windows does not run scripts
-that were downloaded unless it is told to. Without it you are told that
-"running scripts is disabled on this system" or that the file "is not
-digitally signed". It counts for this one line and changes no setting of
-Windows. The line works in the Command Prompt too.
+Windows may warn you of a file that was downloaded. Run it only if you
+trust where you got it from.
 
-The script copies TradeView.dll and TradeView.ini into EXE, adds one
-line to EXE\dacom.ini, the game's list of plugins, and keeps a copy of
-that file as EXE\dacom.ini.bak. It changes nothing else.
+It copies TradeView.dll and TradeView.ini into EXE, adds one line to
+EXE\dacom.ini, the game's list of plugins, and keeps a copy of that file
+as EXE\dacom.ini.bak. It changes nothing else.
 
 To update, do the same again. Your settings are kept.
+
+
+THE SAME BY TYPING A LINE
+-------------------------
+
+The .bat file starts a script. You can start it yourself: open
+PowerShell in the folder this file is in (type  powershell  into the
+address bar of Windows Explorer and press Enter), and type this, all on
+one line and with the first word too. Between the quotes goes your
+Freelancer folder:
+
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "C:\Games\Freelancer HD Edition"
+
+"-ExecutionPolicy Bypass" is there because Windows does not run scripts
+that were downloaded unless it is told to. It counts for this one line
+and changes no setting of Windows. The .bat file does the same. The line
+works in the Command Prompt too.
 
 
 IF WINDOWS DENIES ACCESS
@@ -90,12 +101,9 @@ If the game is in C:\Program Files or C:\Program Files (x86), only an
 administrator may write there. The script then stops and says "Nothing
 was changed. Writing to ...\EXE needs administrator rights".
 
-Look for Windows PowerShell in the Start menu, right-click it and choose
-"Run as administrator". Go to the folder this file is in:
-
-cd "<the folder of this file>"
-
-Then type the line from step 4 again.
+Right-click  Install TradeView.bat  and choose "Run as administrator".
+Paste the name of your Freelancer folder there: Windows does not let you
+drag a folder into such a window.
 
 If it says that a file "is in use", close the game or the program that
 has it open. If a file "is read-only", take that mark off in the file's
@@ -126,7 +134,8 @@ from there. Otherwise Windows does not let you save it.
 REMOVING IT
 -----------
 
-Close the game, then the same line with -Uninstall behind it:
+Close the game, double-click  Remove TradeView.bat  and give it your
+Freelancer folder. Or type the same line with -Uninstall behind it:
 
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "C:\Games\Freelancer HD Edition" -Uninstall
 
@@ -149,7 +158,7 @@ Nothing is left in your saves.
 THE MODULE PACK
 ---------------
 
-TradeView-modules-0.6.1 is a second archive, and an extra that nobody
+TradeView-modules-0.6.2 is a second archive, and an extra that nobody
 needs. With it the ship's computer has to be bought in the game, as
 equipment: six levels, and each adds a page. Without it every page works
 from the start.

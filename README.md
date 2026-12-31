@@ -16,9 +16,9 @@ have been from the game's save games, which it only reads. As it ships, it chang
 
 *Test runs with the real game's data and a made-up pilot, the first two with everything shown.*
 
-**Version 0.6.1.** It is tested outside the game; in the game, only typing into its boxes was tried, on 31 December 2026 on a copy of the game. What it adds to 0.6.0 is small: what is in your hold, a pick that is kept, words about multiplayer, and boxes that take every key. Version 0.6.0 is released; its author flew it for half an hour on 29 December 2026, with the settings it ships with. Every page was
+**Version 0.6.2.** It has the window of 0.6.1 and is installed with a double click. What 0.6.1 added was tried on 31 December 2026 on a copy of the game: what is in your hold, a pick that is kept, and boxes that take every key; only its words about multiplayer were not. The author flew version 0.6.0 for half an hour on 29 December 2026, with the settings it ships with. Every page was
 opened, and nothing went wrong. Version 0.5.0 was flown before that, on 27 and 28 December, both at 2560 x 1600 with DxWrapper and ReShade. The
-button **Set waypoints**, the levels of the ship's computer and the living market's own prices were tried on 30 December, on a copy of the game, in part.
+button **Set waypoints**, the levels of the ship's computer and the living market's prices were tried on 30 and 31 December, on a copy of the game, in part.
 Some things nobody has tried yet: see [Not tested, and known limits](#not-tested-and-known-limits).
 What is new is in the [version history](docs/wiki/Version-History.md).
 
@@ -44,7 +44,10 @@ of your saves, which usually contains your Windows user name, and your pilot.
 
 Close the game first. `<your Freelancer folder>` is the folder that holds `EXE` and `DATA`.
 
-**With the script:** open PowerShell in that folder and type, all on one line:
+**With a double click:** start `Install TradeView.bat` in the folder you unpacked, and give it your Freelancer folder: paste its name or drag
+it into the window. Windows may warn you of a file that was downloaded; run it only if you trust where you got it from.
+
+**With the script behind it:** open PowerShell in the folder you unpacked and type, all on one line and with the first word too:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "<your Freelancer folder>"
@@ -53,8 +56,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -GameDir "<your F
 Leave out a `\` at the end of the folder's name. Windows does not run scripts that were downloaded; `-ExecutionPolicy Bypass` allows
 this one, this once, and changes no setting. The line works in the Command Prompt too.
 
-The script asks whether to show only the bases you have visited or everything (or say it with `-Show visited` or `-Show all`),
-copies the two files to `EXE`, backs up `EXE\dacom.ini` and adds one line to it. Run it again to update: your settings
+Both ways do the same. You are asked whether to show only the bases you have visited or everything (or say it with `-Show visited` or `-Show all`),
+then the two files are copied to `EXE`, `EXE\dacom.ini` is backed up and one line is added to it. Do it again to update: your settings
 are kept.
 
 **By hand:**
@@ -64,9 +67,9 @@ are kept.
 3. In `EXE\dacom.ini`, in the section `[Libraries]`, add the line `TradeView.dll` after the last DLL named there.
 
 **If the game is under `C:\Program Files` or `C:\Program Files (x86)`,** only an administrator may write there. The script then stops,
-says so, and changes nothing. Start PowerShell as administrator, and by hand the editor too.
+says so, and changes nothing. Right-click `Install TradeView.bat` and choose "Run as administrator", or start PowerShell so, and by hand the editor.
 
-**Removing it:** the same line with `-Uninstall` behind it, or delete the line in `dacom.ini` and the two files. This also deletes
+**Removing it:** `Remove TradeView.bat`, or the same line with `-Uninstall` behind it, or delete the line in `dacom.ini` and the two files. This also deletes
 your settings. Nothing is left in your saves. Two things stay, and you can delete both: `EXE\dacom.ini.bak`, the backup, and the folder
 `%LOCALAPPDATA%\TradeView` with the log and the memory of your career.
 
@@ -157,13 +160,13 @@ One player has reported that the window opens on a server. Nobody has reported m
 
 ## Not tested, and known limits
 
-- The button **Set waypoints** was tried once, on a copy of the game: the game showed the waypoints, and **Clear** took them out. Nobody has flown along them, and what a
-  mission or the story does to them was only read in the game's code. That they lead to where you buy first, if that is in another system, came later and has not been in the game.
-- Of the six levels of the ship's computer only the Mk1 and the Mk2 have been bought, once, on a copy of the game. They worked, and the pack could be
-  taken out again. What a dealer pays for an old level and how it goes with HD-Diversity's armor nobody has seen: see
+- The button **Set waypoints** was tried on a copy of the game: the game showed the waypoints, went on to the next one after a jump, and had none left after the landing; **Clear** took them
+  out. That was one way of one jump. What a mission or the story does to them was only read in the game's code.
+- Of the six levels of the ship's computer the Mk1, Mk2, Mk3 and Mk6 have been bought, on a copy of the game. They worked, and the pack could be
+  taken out again. What a dealer pays for a level you bought on an earlier visit and how it goes with HD-Diversity's armor nobody has seen: see
   [Modules](docs/wiki/Modules.md#what-has-been-seen-in-the-game).
-- `economy = on` was tried twice, for a few minutes each, on a copy of the game, the second time with the living market's own prices. They were set, read back
-  in the game and put back, and TradeView's pages went by them. Nobody landed at a trader while they were in force, so whether he asks them has not been seen.
+- `economy = on` was tried for a few minutes at a time, on a copy of the game. The prices were set, read back in the game and put back, and TradeView's pages went by them. That a trader asks
+  them was seen at one base, with a setting for tests that made every trade good a quarter dearer. Nobody has seen it with a shortage or a glut of the living market.
 - With `economy = on` the log still reckons what a load cost or brought with the prices in the game's files. The credits before and after are exact.
 - What was changed after 0.5.0 was flown was in the flight of 0.6.0, but nobody has checked it there. This holds for everything in 0.5.1: which bases a player's ship
   can land at, which columns a list of round trips keeps, where the log's ledger says "about", and what the parts of a ship bring that is
@@ -171,7 +174,7 @@ One player has reported that the window opens on a server. Nobody has reported m
   credits, as the game does it, and the log leaves out of a flight's amount what was bought at its end for the way on.
 - Where a player's ship can land is worked out from the game's files, by the rule in the game's code. Nobody has tried it in flight. A
   plugin of another mod that changes this rule is not noticed.
-- Prices are worked out from the game's files. Nobody has compared them with the trading screen yet. The log uses today's prices for old
+- Prices are worked out from the game's files. At two bases they were compared with the trading screen, nine goods in all, and agreed to the credit. The log uses today's prices for old
   flights too: after a mod has changed prices, what it says of old trades can change.
 - What used equipment brings, 0.3 of its price, was read in the game's code. The equipment dealer's screen shows it for some parts of a ship; no save has yet.
 - Hardly anybody has tried it on a server: see [Multiplayer](#multiplayer).

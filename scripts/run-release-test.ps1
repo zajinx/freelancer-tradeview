@@ -39,7 +39,7 @@
 
 .EXAMPLE
     .\scripts\run-release-test.ps1
-    .\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.1.zip
+    .\scripts\run-release-test.ps1 -Archive .\build\release\TradeView-0.6.2.zip
 #>
 [CmdletBinding()]
 param([string]$Archive, [switch]$NoWindow)
@@ -71,8 +71,10 @@ function Finish {
 # Written down here once more and not taken from make-release.ps1: a file that gets in there by mistake
 # has to be noticed. The name in the archive, and the file here it is made from.
 $expected = [ordered]@{
+    'Install TradeView.bat'               = 'docs/release/Install TradeView.bat'
     'LICENSE'                             = 'LICENSE'
     'README.txt'                          = 'docs/release/README.txt'
+    'Remove TradeView.bat'                = 'docs/release/Remove TradeView.bat'
     'dist/TradeView.dll'                  = $null
     'dist/TradeView.ini'                  = 'dist/TradeView.ini'
     'scripts/install.ps1'                 = 'scripts/install.ps1'
@@ -325,6 +327,34 @@ $ok = $code -eq 0 -and (Is-Installed)
 if ($ok) { $code = Type-LineInCmd $forRemoving; $ok = $code -eq 0 -and (Is-Removed) }
 Check $ok 'both lines do the same in the command prompt'
 if (-not $ok) { Write-Host $script:said }
+
+# The two .bat files, started as from the Explorer: with a double click, where the folder is typed and Enter chooses "visited",
+# and with the folder dropped on the file.
+function Start-Ours([string]$Name, [string]$Dropped = '') {
+    $answers = Join-Path $work 'answers.txt'
+    Write-Text $answers ($(if ($Dropped) { '' } else { "$install`r`n" }) + "`r`n`r`n")
+    $line = '@call "{0}"' -f (Join-Path $unpacked $Name)
+    if ($Dropped) { $line += ' "{0}"' -f $Dropped }
+    $typed = Join-Path $work 'typed.cmd'
+    Write-Text $typed (($line + ' < "' + $answers + '"') + "`r`n")
+    return From-Explorer { & cmd.exe /d /c $typed }
+}
+foreach ($dropped in '', $install) {
+    $how = if ($dropped) { 'with the game''s folder dropped on it' } else { 'with a double click, the folder typed' }
+    $code = Start-Ours 'Install TradeView.bat' $dropped
+    $ok = $code -eq 0 -and (Is-Installed)
+    Check $ok "`"Install TradeView.bat`" installs, $how"
+    if (-not $ok) { Write-Host $script:said }
+    $code = Start-Ours 'Remove TradeView.bat' $dropped
+    $ok = $code -eq 0 -and (Is-Removed)
+    Check $ok "`"Remove TradeView.bat`" removes it, $how"
+    if (-not $ok) { Write-Host $script:said }
+}
+$alone = Join-Path $work 'alone'  # as when it is started from inside the archive
+New-Item -ItemType Directory -Force $alone | Out-Null
+Copy-Item -LiteralPath (Join-Path $unpacked 'Install TradeView.bat') -Destination $alone
+$script:said = 'x' | & cmd.exe /d /c "`"$(Join-Path $alone 'Install TradeView.bat')`"" *>&1 | Out-String
+Check ($LASTEXITCODE -ne 0 -and (Said 'Unpack the whole archive first')) '"Install TradeView.bat" by itself, without the rest of the archive, says to unpack it first'
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'run-install-test.ps1') -Destination (Join-Path $unpacked 'scripts')
 New-Item -ItemType Directory -Force (Join-Path $unpacked 'build\x86') | Out-Null  # for that test's log

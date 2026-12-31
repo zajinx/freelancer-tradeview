@@ -58,10 +58,10 @@ button stands in front of the route's line under it. The game's own Nav Map stay
 **Set waypoints**, beside **Clear**, puts the way that is on the map into the game's own navigation, as if you had set the waypoints
 yourself on the Nav Map. Nothing is set before you press it. A line below the button then says how many there are, and whether they lead to where you buy first.
 
-**Tried once in the game, on a copy of it, on 30 December 2026.** For a route of four jumps from the system the pilot was in, six waypoints were set. The game listed them on its Nav Map
-as "Player Waypoint 1" and so on, with a line from one to the next, and showed the first one in flight with the distance to it. **Clear** took them out again. Nobody has flown along them yet. So what
-is said below about jumps, landings, missions and the story was read in the game's code and tested outside the game. That they lead to another system first, where you buy, came
-after that day and is tested outside the game only.
+**Tried in the game, on a copy of it, on 30 and 31 December 2026.** For a route of four jumps from the system the pilot was in, six waypoints were set. The game listed them on its Nav Map
+as "Player Waypoint 1" and so on, with a line from one to the next, and showed the first one in flight with the distance to it. **Clear** took them out again. The next day a way of one
+jump was flown: after the jump the game went on to the second waypoint, the base, by itself, and after the landing none was left. What is said below about missions and the story was read in the
+game's code and tested outside the game.
 
 - The waypoints are the gates and jump holes the map draws, one after the other, and the base where you sell. They begin with the base where you buy, unless you
   are docked there, or have that commodity aboard in the newest save.

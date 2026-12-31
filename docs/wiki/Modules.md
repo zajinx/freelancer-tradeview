@@ -1,6 +1,6 @@
 # Modules
 
-*New in version 0.6.0. Tried on 30 December 2026 on a copy of the game, with the Mk1 and the Mk2. What was seen there, and what nobody has seen yet, is
+*New in version 0.6.0. Tried on 30 and 31 December 2026 on a copy of the game, with the Mk1, Mk2, Mk3 and Mk6. What was seen there, and what nobody has seen yet, is
 [further down](#what-has-been-seen-in-the-game).*
 
 With the module pack, the ship's computer has to be bought. Equipment dealers sell it in six levels, Mk1 to Mk6. Each level adds a page and
@@ -66,14 +66,14 @@ says where the map is sold. So does "see Market", which other pages show when pr
 - **A new ship:** the computer moves to it with your other equipment, probably into the hold, and goes on working there. Look at the hold before you leave the ship
   dealer all the same.
 - **Selling:** by the game's code a dealer gives you 30 percent of the price, as for other used equipment, and the full price as long as you have not left him since you
-  bought it. Nobody has sold one yet. The pages go off with the next save.
+  bought it. The full price has been seen, the 30 percent not yet. The pages go off with the next save.
 - **Armor from HD-Diversity** and the computer should not get in each other's way. To the game the computer is a repair droid that repairs nothing, and neither the
   game nor HD-Diversity has another item of that kind. Nobody has flown with both yet.
 
 ## Installing the pack
 
 You need Freelancer: HD Edition and [TradeView](Installing-and-Removing.md) 0.6.0 or later. The pack is an archive of its own,
-`TradeView-modules-0.6.1.zip`, beside the one with TradeView. **Make a copy of your save folder first:** the pack has been in the running game
+`TradeView-modules-0.6.2.zip`, beside the one with TradeView. **Make a copy of your save folder first:** the pack has been in the running game
 once, on a copy, and only its two lowest levels were bought.
 
 1. Close the game.
@@ -153,10 +153,13 @@ On 30 December 2026, on a copy of the game that kept its saves to itself:
 - The save had the Mk1 as `equip = 2635534791, , 1` and the Mk2 as `cargo = 3172429255, 1, , , 0`. `Remove modules.bat` took both out. The save could be loaded, ship and
   credits were as before, and no page had a padlock any more. What the two had cost was not given back.
 
+On 31 December, there too: the Mk3 was bought and fitted, and Log, Trade Routes and Map worked while the other three had a padlock. The Mk6, bought after it, went into the hold. The Mk3 was sold
+back in the same visit for its full price. With the Mk6 alone, in the hold, every page worked.
+
 **Nobody has seen yet:**
 
-- the Mk3 to the Mk6 bought, or a level bought anywhere else;
-- what a dealer pays for an old level;
+- the Mk4 or the Mk5 bought, or a level bought anywhere else;
+- what a dealer pays for a level that was bought on an earlier visit;
 - the computer together with armor from HD-Diversity;
 - the computer moving to a new ship;
 - whether damage to the ship can harm it, and what comes of throwing it out of the hold.
