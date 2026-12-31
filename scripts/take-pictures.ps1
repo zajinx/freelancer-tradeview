@@ -87,6 +87,8 @@ foreach ($walk in $Only) {
     Set-IniKey $ini 'test_exe_dir' (Resolve-Path (Join-Path $GameDir 'EXE')).Path
     Set-IniKey $ini 'test_save_dir' $saves
     Set-IniKey $ini 'test_sound_silent' '1'
+    # An install with the modules pack in it would lock the pages of a pilot who has no computer aboard.
+    Set-IniKey $ini 'modules' 'all'
 
     $localBefore = $env:LOCALAPPDATA
     $env:LOCALAPPDATA = $local
